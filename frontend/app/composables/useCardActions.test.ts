@@ -122,7 +122,7 @@ test('there is no Undo when nothing changed: done already, as after a lost answe
 
   answer = acted({ undo: [] });
   await cards.act('restart', some);
-  expect(line).toEqual({ message: '2 cards start over' });
+  expect(line).toEqual({ message: '2 cards forgotten, they are new again' });
 
   answer = acted({ cards: 0 });
   expect(await cards.act('suspend', one)).toEqual(one);

@@ -1,10 +1,9 @@
 <script setup lang="ts">
-import { mdiClose, mdiCloudOffOutline, mdiFlagCheckered, mdiUndoVariant } from '@mdi/js';
+import { mdiClose, mdiCloudOffOutline, mdiDotsVertical, mdiUndoVariant } from '@mdi/js';
 import type { StudyRating } from '@brigadasos/nadeshiko-shared/study';
 import type { ReviewSession } from '~/composables/useReviewSession';
 import { useDayShare } from '~/composables/useDayShare';
 import { useStudyView } from '~/composables/useStudyView';
-import type { ChangedKeys } from '~/utils/studyKeys';
 import { formatClock } from '~/utils/episodePrep';
 import type { RoundsView } from '~/utils/studyRounds';
 
@@ -23,10 +22,10 @@ const props = defineProps<{
   hideWaits?: boolean;
   /** Says how long the session has lasted. */
   clock?: boolean;
-  /** The keys the reader changed. */
-  keys?: ChangedKeys;
   /** The time to answer this card is over, and it is failed. */
   late?: boolean;
+  /** What was just answered to the card before this one. */
+  said?: { id: number; rating: StudyRating } | null;
   /** The rounds of the day, if the session is part of them. */
   round?: RoundsView | null;
   /** It is over, and another page is on its way. */
@@ -54,10 +53,9 @@ const {
   signedOut,
   otherReader,
   isWrappingUp,
-  canWrapUp,
   toWrapUp,
 } = props.session;
-const { width, compact, keys: saysKeys } = useStudyView();
+const { width, compact } = useStudyView();
 
 /** Whose session this is, whoever signs in later. */
 const reader = Number(account.userId);
@@ -117,7 +115,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="review" :class="[`width-${width}`, { 'is-wide': wide, 'is-framed': framed && status === 'card', 'is-compact': compact }]" data-testid="study-review">
+  <div class="review" :class="[`width-${width}`, { 'is-wide': wide, 'is-framed': framed && status === 'card', 'is-compact': compact, 'is-card': status === 'card' && !leaving }]" data-testid="study-review">
     <h1 class="sr-only">{{ title }}</h1>
     <header class="review__bar">
       <NuxtLink :to="localePath('/study')" class="review__icon" :aria-label="t('study.review.exit')" :title="t('study.review.exit')" data-testid="study-exit">
@@ -134,36 +132,23 @@ onBeforeUnmount(() => {
         <i :style="{ width: `${share * 100}%` }" />
         <b v-for="mark in marks" :key="mark" :style="{ left: `${mark * 100}%` }" data-testid="study-round-end" />
       </div>
-      <span v-if="progress.total > 0" class="review__clock" aria-hidden="true" data-testid="study-day-cards">{{ formatNumber(progress.done) }} / {{ formatNumber(progress.total) }}</span>
+      <span v-if="progress.total > 0 && !isWrappingUp" class="review__clock" aria-hidden="true" data-testid="study-day-cards">{{ formatNumber(progress.done) }} / {{ formatNumber(progress.total) }}</span>
       <span v-if="roundNow && !isWrappingUp" class="review__clock" data-testid="study-round">
         {{ t('study.rounds.round', { number: roundNow.index + 1, of: roundNow.rounds.length }) }}
       </span>
       <span v-if="clock" class="review__clock" role="timer" :aria-label="t('study.settings.clock')" data-testid="study-clock">{{ lasted }}</span>
-      <button
-        v-if="status === 'card' && canWrapUp"
-        type="button"
-        class="review__icon is-wide"
-        :class="{ 'is-on': isWrappingUp }"
-        :aria-pressed="isWrappingUp"
-        :title="t(isWrappingUp ? 'study.review.wrapUp.cancel' : 'study.review.wrapUp.about')"
-        data-testid="study-wrap-up"
-        @click="session.wrapUp()"
-      >
-        <UiBaseIcon :path="mdiFlagCheckered" :size="20" />
-        <span v-if="isWrappingUp" class="review__left" role="status">{{ t('study.review.wrapUp.left', { count: toWrapUp }, toWrapUp) }}</span>
-        <span v-else class="review__undo">{{ t('study.review.wrapUp.start') }}</span>
-      </button>
-      <button
-        type="button"
-        class="review__icon is-wide"
-        :disabled="!canUndo"
-        :title="t('study.review.undo')"
-        data-testid="study-undo"
-        @click="emit('undo')"
-      >
-        <UiBaseIcon :path="mdiUndoVariant" :size="20" />
-        <span class="review__undo">{{ t('study.review.undo') }}</span>
-      </button>
+      <span v-if="status === 'card' && isWrappingUp" class="review__clock" role="status" data-testid="study-wrap-up-left">
+        {{ t('study.review.wrapUp.left', { count: toWrapUp }, toWrapUp) }}
+      </span>
+      <StudyAnswerDots v-if="said && status === 'card' && !leaving" :key="said.id" :rating="said.rating" />
+      <div class="review__buttons">
+        <button type="button" class="review__icon" :disabled="!canUndo" :aria-label="t('study.review.undo')" :title="t('study.review.undo')" data-testid="study-undo" @click="emit('undo')">
+          <UiBaseIcon :path="mdiUndoVariant" :size="22" />
+        </button>
+        <StudyMoreMenu id="nd-study-session" :label="t('study.review.more')" :icon="mdiDotsVertical" :size="22" button-class="review__icon" width="min-w-56" test-id="study-session-more">
+          <slot name="menu" />
+        </StudyMoreMenu>
+      </div>
     </header>
 
     <p v-if="signedOut" class="review__notice" role="alert" data-testid="study-signed-out">
@@ -209,7 +194,6 @@ onBeforeUnmount(() => {
           :now="now"
           :busy="busy"
           :late="late"
-          :keys="saysKeys ? (keys ?? {}) : null"
           :compact="compact"
           @reveal="emit('reveal')"
           @answer="(rating) => emit('answer', rating)"
@@ -247,13 +231,19 @@ onBeforeUnmount(() => {
 }
 
 .review__bar {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 10px;
   padding: 10px 12px;
 }
 
-.review__icon {
+.review__buttons {
+  display: flex;
+}
+
+/* The one of the menu is drawn by another component. */
+.review :deep(.review__icon) {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -266,24 +256,11 @@ onBeforeUnmount(() => {
   font-weight: 600;
 }
 
-.review__icon.is-wide {
-  padding: 0 10px;
-}
-
-.review__icon.is-on {
-  background: var(--surface-hover);
-  color: var(--ink);
-}
-
-.review__left {
-  white-space: nowrap;
-}
-
-.review__icon:disabled {
+.review :deep(.review__icon:disabled) {
   opacity: 0.4;
 }
 
-.review__icon:hover:not(:disabled) {
+.review :deep(:is(.review__icon:hover:not(:disabled), .review__icon[aria-expanded='true'])) {
   background: var(--surface-hover);
   color: var(--ink);
 }
@@ -349,7 +326,7 @@ onBeforeUnmount(() => {
   font-weight: 600;
 }
 
-/* On a phone the four tools stay on one line. */
+/* On a phone the tools stay on one line. */
 @media (max-width: 430px) {
   .review :deep(.review__tools) {
     gap: 0;
@@ -391,6 +368,40 @@ onBeforeUnmount(() => {
   background: linear-gradient(to top, var(--background) calc(100% - 10px), transparent);
 }
 
+/* The bar and the buttons stay where they are, as in Anki: what does not fit scrolls inside the card. On a screen with
+ * no room for the three, the page scrolls. */
+@media (min-height: 320px) {
+  :global(html:has(.review.is-card)) {
+    overflow: hidden;
+  }
+
+  /* Whatever an extension leaves under the page would let a focus move it. */
+  :global(html:has(.review.is-card) body) {
+    position: relative;
+    height: 100dvh;
+    overflow: clip;
+  }
+
+  .review.is-card {
+    height: 100dvh;
+  }
+
+  .review.is-card .review__body {
+    min-height: 0;
+  }
+
+  .review.is-card .review__body > :deep(:not(.review-card, .card-stage)) {
+    flex-shrink: 0;
+  }
+}
+
+/* A phone on its side: next to the tools, the card may be left with too little. */
+@media (min-height: 320px) and (max-height: 480px) {
+  .review.is-card .review__body {
+    overflow: hidden auto;
+  }
+}
+
 /* A card in a frame scrolls inside it, and the frame takes all the room there is, as Anki's window does. */
 .review.is-framed {
   height: 100dvh;
@@ -419,6 +430,7 @@ onBeforeUnmount(() => {
 }
 
 .review.is-compact .review__bar {
+  --dots-bottom: 7px;
   padding: 2px 8px;
 }
 
@@ -473,12 +485,6 @@ onBeforeUnmount(() => {
 @keyframes review-spin {
   to {
     transform: rotate(360deg);
-  }
-}
-
-@media (max-width: 520px) {
-  .review__undo {
-    display: none;
   }
 }
 

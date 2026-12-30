@@ -144,7 +144,7 @@ export async function studyAhead(
   ];
   const dayOf = new Map(slots.map(({ slot, day: when }) => [slot.key, when]));
   const firstOf = new Map<number | undefined, () => boolean>();
-  if (!context.plus) {
+  if (!context.personalized) {
     for (const { day: when } of days) firstOf.set(when, firstCards(FREE_DAILY_STUDY_SCENES));
     firstOf.set(today, firstCards(await firstCardsLeft(db, reader.id, settings)));
   }

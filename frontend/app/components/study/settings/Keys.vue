@@ -13,8 +13,6 @@ const emit = defineEmits<{
 
 const { t } = useI18n();
 const keys = optionsOf(props, emit)('keys');
-/** This one is the device's, and not the account's. */
-const { keys: isSaid } = useStudyView();
 const rows = computed(() =>
   keyRows(keys.value, props.settings.options.buttons === 4).map(({ action, text, key }) => ({
     action,
@@ -66,9 +64,6 @@ function onKeyup(event: KeyboardEvent) {
         @keydown="onKeydown($event, action)"
         @keyup="onKeyup"
       >{{ asking === action ? t('study.settings.keysPress') : label }}</button>
-    </StudyLine>
-    <StudyLine :name="t('study.settings.keyHints')" :about="t('study.settings.onlyHere')">
-      <StudySwitch v-model="isSaid" :label="t('study.settings.keyHints')" data-testid="study-set-key-hints" />
     </StudyLine>
   </StudySettingsList>
 </template>

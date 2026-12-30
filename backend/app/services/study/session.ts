@@ -35,7 +35,7 @@ import {
 import { pickScenes, RECENT_SCENES, type SceneReader, type SceneRequest, type StudyScene } from './scenes';
 import { describeOwn, hasOwnScene, loadOwn, ownAddress, type OwnRow, type OwnScene } from './own/scenes';
 import { loadStudySettings, todayOf, type StudySettings } from './settings';
-import { loadDecks, ownSettings } from './decks';
+import { byDeck, loadDecks, ownSettings } from './decks';
 import { inTurn, noClearScene, wordsForEar } from './listening';
 import { countNewLater, loadSupply, type NewWord, newWordsToday } from './newWords';
 import { hasPlus } from '../vocabulary/quota';
@@ -462,10 +462,11 @@ export const vocabularyOf = (db: DataSource, reader: StudyReader): Promise<Cache
   getCachedUserVocabulary(db, reader.id, reader.vocabularyRevision ?? 0);
 
 export async function sceneReader(db: DataSource, reader: StudyReader) {
-  const [vocabulary, familiar, settings, shows, plus] = await Promise.all([
+  const [vocabulary, familiar, settings, decks, shows, personalized] = await Promise.all([
     vocabularyOf(db, reader),
     familiarWords(db, reader.id),
     loadStudySettings(db, reader.id),
+    loadDecks(db, reader.id),
     db.query(
       `SELECT media_id, active AND deck_id IS NOT NULL AND removed_at IS NULL AS current FROM "StudySource"
         WHERE user_id = $1 AND media_id IS NOT NULL`,
@@ -473,18 +474,18 @@ export async function sceneReader(db: DataSource, reader: StudyReader) {
     ) as Promise<Array<{ media_id: number; current: boolean }>>,
     hasPlus(reader),
   ]);
+  /** The shows that a deck learns from now. */
+  const inDecks = new Set(shows.flatMap((show) => (show.current ? show.media_id : [])));
   return {
     user: reader,
-    /** They have Plus: every scene can be picked by what they know. */
-    plus,
-    personalized: plus && settings.options.scenes !== 'new',
+    personalized,
     vocabulary,
     familiar,
     settings,
+    by: byDeck(settings, decks),
     studied: new Set(shows.map((show) => show.media_id)),
-    ...(settings.options.scenes === 'mine'
-      ? { own: new Set(shows.flatMap((show) => (show.current ? show.media_id : []))) }
-      : {}),
+    inDecks,
+    ...(settings.options.scenes === 'mine' ? { own: inDecks } : {}),
   };
 }
 
@@ -593,7 +594,7 @@ export async function nextStudyCards(
   const taken = [...have, ...due.map((slot) => slot.key), ...fresh.map((slot) => slot.key)];
   const byEar = await slotsByEar(db, context, settings, taken, wantedByEar);
   const reviews = due.slice(0, Math.max(0, limit - fresh.length - byEar.length));
-  const isFirst = context.plus ? undefined : firstCards(await firstCardsLeft(db, reader.id, settings, have));
+  const isFirst = context.personalized ? undefined : firstCards(await firstCardsLeft(db, reader.id, settings, have));
 
   // Fewer than asked for means there are no more.
   const newAfter = fresh.length < wanted ? 0 : newLeft - fresh.length;
@@ -708,17 +709,21 @@ export async function completeCards(
   } = {},
 ): Promise<StudySessionCard[]> {
   if (slots.length === 0) return [];
-  const { settings } = context;
+  const { settings, by } = context;
+  const cardSettings = new Map(slots.map((slot) => [slot.key, by.settingsOf(slot.deckId)]));
   const first = new Set<string>();
-  /** Without Plus only some cards look at what their reader knows. */
+  /** Each deck may want its scenes from other places, and without Plus only some cards look at what their reader knows. */
   async function scenesOf(asked: readonly SceneRequest[], only?: typeof within): Promise<Map<string, StudyScene[]>> {
+    const isMine = ({ key }: SceneRequest) => cardSettings.get(key)?.options.scenes === 'mine';
     const isPersonal = ({ key }: SceneRequest) =>
-      context.personalized || (first.has(key) && settings.options.scenes !== 'new');
-    const pick = (personalized: boolean) => {
-      const some = asked.filter((request) => isPersonal(request) === personalized);
-      return some.length > 0 ? pickScenes(db, some, { ...context, personalized }, only) : [];
+      (context.personalized || first.has(key)) && cardSettings.get(key)?.options.scenes !== 'new';
+    const { own: _own, ...reader } = context;
+    const pick = (mine: boolean, personalized: boolean) => {
+      const some = asked.filter((request) => isMine(request) === mine && isPersonal(request) === personalized);
+      const from = mine ? { own: context.inDecks } : {};
+      return some.length > 0 ? pickScenes(db, some, { ...reader, ...from, personalized }, only) : [];
     };
-    const found = await Promise.all([pick(true), pick(false)]);
+    const found = await Promise.all([pick(true, false), pick(true, true), pick(false, false), pick(false, true)]);
     return new Map(found.flatMap((scenes) => [...scenes]));
   }
   const isByEar = (key: string) => parseStudyCardKey(key)?.kind === 'listening';
@@ -755,7 +760,9 @@ export async function completeCards(
       {
         key: slot.key,
         wordId: slot.wordId,
-        segmentId: within ? null : ((made?.shown ? made.segment_id : null) ?? sceneFor(slot, seen, settings)),
+        segmentId: within
+          ? null
+          : ((made?.shown ? made.segment_id : null) ?? sceneFor(slot, seen, by.settingsOf(slot.deckId))),
         recent: seen,
         seed: slot.wordId + slot.schedule.reps * 7919,
         days: slot.schedule.state === 'review' ? slot.schedule.intervalDays : 0,

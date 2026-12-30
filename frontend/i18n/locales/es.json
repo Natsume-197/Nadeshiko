@@ -4469,7 +4469,7 @@
       "more": "Más opciones",
       "known": "Ya la sé",
       "suspend": "Pausar esta palabra",
-      "restart": "Empezar de cero",
+      "restart": "Olvidar",
       "remove": "Borrar",
       "openWord": "Buscar esta palabra",
       "shortcuts": "Atajos de teclado",
@@ -4485,7 +4485,7 @@
       "did": {
         "known": "{word}: marcada como conocida",
         "suspend": "{word}: en pausa",
-        "restart": "{word}: empieza de cero",
+        "restart": "{word}: olvidada, vuelve a ser nueva",
         "remove": "{word}: borrada",
         "later": "{word}: vuelve mañana"
       },
@@ -4498,8 +4498,7 @@
       "goOn": "Seguir",
       "tooLate": "Se acabó el tiempo",
       "wrapUp": {
-        "start": "Acabar pronto",
-        "about": "Terminar solo las que ya empezaste, también las falladas",
+        "start": "Terminar solo las empezadas",
         "left": "Queda {count} y terminas | Quedan {count} y terminas",
         "cancel": "Volver a sacar todas"
       }
@@ -4570,7 +4569,6 @@
       "ownDeleteText": "Tus tarjetas y su historial se quedan, con escenas de Nadeshiko. En Anki no cambia nada. Para recuperarlos, importa el archivo otra vez.",
       "frontHint": "Palabra, frase tapada",
       "frontBoth": "Palabra y frase",
-      "backSound": "Sonido con la respuesta",
       "soundNone": "Ninguno",
       "soundScene": "Frase",
       "soundWord": "Palabra",
@@ -4632,7 +4630,6 @@
       "widthWide": "Ancha",
       "widthFull": "Toda la pantalla",
       "compact": "Vista compacta",
-      "keyHints": "Mostrarlas en los botones",
       "failUnshown": "Contarla entonces como fallada",
       "failAfter": "Darla por fallada tras",
       "failAfterAbout": "Con la respuesta a la vista",
@@ -4682,7 +4679,6 @@
       "longestWait": "Intervalo máximo",
       "longestWaitAbout": "Ninguna palabra tarda más en volver",
       "longestNone": "Sin límite",
-      "shows": "Qué muestran",
       "sound": "Sonido",
       "textSize": "Tamaño del texto",
       "sizeSmall": "Pequeño",
@@ -4767,6 +4763,34 @@
       "settings": "Ajustes",
       "study": "Estudiar"
     },
+    "card": {
+      "title": "Ajustes de la tarjeta",
+      "profile": "Perfil de tarjeta",
+      "usual": "Normal",
+      "add": "Añadir",
+      "addProfile": "Añadir perfil",
+      "manage": "Gestionar",
+      "manageProfile": "Gestionar perfil",
+      "duplicate": "Duplicar",
+      "remove": "Eliminar",
+      "removed": "«{name}» eliminado",
+      "new": "Perfil nuevo",
+      "create": "Crear",
+      "example": "Por ejemplo, Con audio",
+      "copyName": "{name} (copia)",
+      "copyOf": "Empieza como una copia de «{name}».",
+      "copyFor": "Empieza como una copia de «{name}», y {deck} pasa a usarlo.",
+      "usedByNone": "Ningún mazo lo usa",
+      "usedByOne": "Solo lo usa {decks}",
+      "usedBy": "Lo usan {decks}",
+      "andMore": "{count} más",
+      "onlyBasics": "Lo básico",
+      "unseen": "Lo verás al mostrar la respuesta.",
+      "whichScene": "Qué escena",
+      "fold": "Plegar",
+      "unfold": "Desplegar",
+      "change": "Cambiar este perfil"
+    },
     "cards": {
       "search": "Busca en tus tarjetas",
       "searchHint": "Palabra, lectura o significado",
@@ -4825,7 +4849,7 @@
         "suspend": "{count} tarjeta en pausa | {count} tarjetas en pausa",
         "resume": "{count} tarjeta vuelve a tus repasos | {count} tarjetas vuelven a tus repasos",
         "known": "{count} palabra marcada como conocida | {count} palabras marcadas como conocidas",
-        "restart": "{count} tarjeta empieza de cero | {count} tarjetas empiezan de cero",
+        "restart": "{count} tarjeta olvidada, vuelve a ser nueva | {count} tarjetas olvidadas, vuelven a ser nuevas",
         "remove": "{count} tarjeta borrada | {count} tarjetas borradas",
         "restore": "{count} tarjeta recuperada | {count} tarjetas recuperadas",
         "move": "La tarjeta es ahora de {word}",
@@ -4890,7 +4914,7 @@
         "all": "Ver los {count}",
         "date": "Fecha",
         "rating": "Valoración",
-        "restarted": "De cero",
+        "restarted": "Olvidada",
         "brought": "Ya aprendida",
         "anki": "en Anki",
         "import": "importado"
@@ -5209,7 +5233,7 @@
       "everythingAbout": "Todo lo que espera, hoy mismo"
     },
     "later": {
-      "action": "Hoy no",
+      "action": "Dejar para mañana",
       "ahead": "Adelantar 1 palabra de mañana | Adelantar {count} palabras de mañana"
     },
     "slipping": {

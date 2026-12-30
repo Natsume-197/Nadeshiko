@@ -40,6 +40,10 @@ export function useStudy() {
   /** How many changes have begun, and how many are not over yet. */
   let changes = 0;
   let pending = 0;
+  /** The same of the settings. They go one after another: each has the list of profiles as the one before left it. */
+  let saves = 0;
+  let saving = 0;
+  let lastSave: Promise<unknown> = Promise.resolve();
   async function load(): Promise<void> {
     const reader = account.userId;
     const at = changes;
@@ -50,10 +54,12 @@ export function useStudy() {
       const outbox = new StudyOutbox(Number(reader));
       await deliver(outbox).catch(() => {});
       if (account.userId === reader) unsent.value = outbox.size;
+      // It may not know of a setting that is on its way there, nor of one that changes meanwhile.
+      const turn = saving > 0 ? null : saves;
       const overview = await studyApi.overview();
       // One that came after this was asked reads it all again when it is over.
       if (account.userId !== reader || at !== changes) return;
-      settings.value = overview.settings;
+      if (turn === saves) settings.value = overview.settings;
       summary.value = overview.summary;
     } catch (error) {
       failed.value = account.userId === reader;
@@ -63,7 +69,6 @@ export function useStudy() {
     }
   }
 
-  let saves = 0;
   /** Shows the change at once; one that could not be saved goes back to what the server has. */
   async function saveSettings(patch: StudySettingsPatch): Promise<boolean> {
     const turn = ++saves;
@@ -72,8 +77,16 @@ export function useStudy() {
     if (before) {
       settings.value = { ...before, ...patch, options: { ...before.options, ...patch.options } } as StudySettings;
     }
+    const send = () => studyApi.settings(patch, Number(reader));
+    const sent = saving > 0 ? lastSave.then(send) : send();
+    lastSave = sent.catch(() => {});
+    saving += 1;
     try {
-      const saved = (await studyApi.settings(patch, Number(reader))).settings;
+      const saved = (
+        await sent.finally(() => {
+          saving -= 1;
+        })
+      ).settings;
       const template = patch.options?.template;
       if (template) posthog.capture('study_template_chosen', { template });
       const amount = patch.options?.listening;

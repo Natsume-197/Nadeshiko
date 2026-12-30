@@ -205,7 +205,7 @@ describe('the reviews', () => {
       ]),
     ).toEqual([
       ['day 6', 'Easy', '2 months', ''],
-      ['day 5', 'Started over', '', ''],
+      ['day 5', 'Forgotten', '', ''],
       ['day 4', 'Hard', '1 day', '3 sec'],
       ['day 3', 'Again', '10 min', '3 sec'],
       ['day 2', 'Good', '4 days', '3 sec', 'in Anki'],

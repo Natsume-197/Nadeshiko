@@ -11,6 +11,7 @@ import { NOON, settings, studyDeck, studySource, summary } from '../../../../tes
 import { studyI18n, studyI18nPlugin } from '../../../../test/study-i18n';
 import * as news from '~/composables/useAnkiDeckNews';
 import { useKeptShares } from '~/composables/useKeepDeck';
+import * as cardProfiles from '~/composables/useCardProfiles';
 import * as deckActions from '~/composables/useDeckActions';
 import * as dragging from '~/composables/useDragOrder';
 import * as sourceChoices from '~/composables/useSourceChoices';
@@ -23,7 +24,7 @@ import Table from './Table.vue';
 import Windows from './Windows.vue';
 
 vi.mock('~/utils/apiError', () => ({ handleApiError: vi.fn() }));
-importedByNuxt(news, deckActions, dragging, sourceChoices, counting, studyChoices, names);
+importedByNuxt(news, cardProfiles, deckActions, dragging, sourceChoices, counting, studyChoices, names);
 /** The Anki of who reads: the decks that it has said it has. */
 const known = ref<{ names: string[] } | null>({ names: ['Mining::日本語'] });
 vi.stubGlobal('useKnownAnkiDeck', () => ({ known }));

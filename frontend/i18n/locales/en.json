@@ -4469,7 +4469,7 @@
       "more": "More options",
       "known": "I already know it",
       "suspend": "Pause this word",
-      "restart": "Start over",
+      "restart": "Forget",
       "remove": "Delete",
       "openWord": "Search this word",
       "shortcuts": "Keyboard shortcuts",
@@ -4485,7 +4485,7 @@
       "did": {
         "known": "{word}: marked as known",
         "suspend": "{word}: paused",
-        "restart": "{word}: starts over",
+        "restart": "{word}: forgotten, it is new again",
         "remove": "{word}: deleted",
         "later": "{word}: back tomorrow"
       },
@@ -4498,8 +4498,7 @@
       "goOn": "Go on",
       "tooLate": "Time is up",
       "wrapUp": {
-        "start": "Finish early",
-        "about": "Only finish the ones you have begun, the failed ones too",
+        "start": "Only finish started cards",
         "left": "{count} left, then done | {count} left, then done",
         "cancel": "Bring all the cards back"
       }
@@ -4570,7 +4569,6 @@
       "ownDeleteText": "Your cards and their history stay, with scenes from Nadeshiko. Nothing changes in Anki. To have them back, import the file again.",
       "frontHint": "Word, sentence covered",
       "frontBoth": "Word and sentence",
-      "backSound": "Sound with the answer",
       "soundNone": "None",
       "soundScene": "Sentence",
       "soundWord": "Word",
@@ -4632,7 +4630,6 @@
       "widthWide": "Wide",
       "widthFull": "Whole screen",
       "compact": "Compact view",
-      "keyHints": "Show them on the buttons",
       "failUnshown": "Count it as failed then",
       "failAfter": "Fail it after",
       "failAfterAbout": "With the answer in sight",
@@ -4682,7 +4679,6 @@
       "longestWait": "Longest wait",
       "longestWaitAbout": "No word stays away longer",
       "longestNone": "No limit",
-      "shows": "What they show",
       "sound": "Sound",
       "textSize": "Text size",
       "sizeSmall": "Small",
@@ -4767,6 +4763,34 @@
       "settings": "Settings",
       "study": "Study"
     },
+    "card": {
+      "title": "Card settings",
+      "profile": "Card profile",
+      "usual": "Normal",
+      "add": "Add",
+      "addProfile": "Add a profile",
+      "manage": "Manage",
+      "manageProfile": "Manage this profile",
+      "duplicate": "Duplicate",
+      "remove": "Delete",
+      "removed": "“{name}” deleted",
+      "new": "New profile",
+      "create": "Create",
+      "example": "For example, With sound",
+      "copyName": "{name} (copy)",
+      "copyOf": "Starts as a copy of “{name}”.",
+      "copyFor": "Starts as a copy of “{name}”, and {deck} will use it.",
+      "usedByNone": "No deck uses it",
+      "usedByOne": "Used only by {decks}",
+      "usedBy": "Used by {decks}",
+      "andMore": "{count} more",
+      "onlyBasics": "Just the basics",
+      "unseen": "You will see it when you show the answer.",
+      "whichScene": "Which scene",
+      "fold": "Fold",
+      "unfold": "Unfold",
+      "change": "Change this profile"
+    },
     "cards": {
       "search": "Search your cards",
       "searchHint": "Word, reading or meaning",
@@ -4825,7 +4849,7 @@
         "suspend": "{count} card paused | {count} cards paused",
         "resume": "{count} card is back in your reviews | {count} cards are back in your reviews",
         "known": "{count} word marked as known | {count} words marked as known",
-        "restart": "{count} card starts over | {count} cards start over",
+        "restart": "{count} card forgotten, it is new again | {count} cards forgotten, they are new again",
         "remove": "{count} card deleted | {count} cards deleted",
         "restore": "{count} card brought back | {count} cards brought back",
         "move": "The card is for {word} now",
@@ -4890,7 +4914,7 @@
         "all": "Show all {count}",
         "date": "Date",
         "rating": "Rating",
-        "restarted": "Started over",
+        "restarted": "Forgotten",
         "brought": "Already learned",
         "anki": "in Anki",
         "import": "imported"
@@ -5209,7 +5233,7 @@
       "everythingAbout": "All that is waiting, today"
     },
     "later": {
-      "action": "Not today",
+      "action": "Leave for tomorrow",
       "ahead": "Go ahead with 1 word from tomorrow | Go ahead with {count} words from tomorrow"
     },
     "slipping": {

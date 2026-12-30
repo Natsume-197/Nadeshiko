@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { nextTick, reactive, type Ref, ref } from 'vue';
 import { ankiDeckServer, deckCard, deckView, deckWith } from '../../../test/anki-deck-server';
 import { fetchFrom } from '../../../test/fetch-from';
+import { studyStubs } from '../../../test/study-components';
 import {
   DAY,
   NOON,
@@ -71,6 +72,7 @@ vi.stubGlobal('useRouter', () => router);
 vi.stubGlobal('useRoute', () => route);
 vi.stubGlobal('useLoginModal', () => ({ isLoginModalOpen: ref(false), openLoginModal: vi.fn() }));
 vi.stubGlobal('useIsDark', () => ref(true));
+vi.stubGlobal('useActionToast', () => vi.fn());
 vi.stubGlobal('useSceneAudio', () => audio);
 vi.stubGlobal('useStudyRounds', useStudyRounds);
 vi.stubGlobal('useModalState', () => ({ isAnyModalOpen: ref(false) }));
@@ -152,6 +154,8 @@ async function open(deck: AnkiDeckView | null, cards: AnkiDeckCard[] = [], query
         SearchDropdownMainButton: true,
         SearchDropdownContent: true,
         SearchDropdownItem: true,
+        StudyMoreMenu: studyStubs.StudyMoreMenu,
+        StudyMenuItem: studyStubs.StudyMenuItem,
         StudyReviewCard: { props: ['card'], template: '<article>{{ card.key }}</article>' },
         StudyTemplateCard: { props: ['card', 'idle'], template: '<aside :data-idle="idle">{{ card.key }}</aside>' },
         StudyEditCard: { props: ['open'], template: '<i v-if="open" data-testid="editing" />' },
@@ -216,8 +220,8 @@ describe('a card of Anki', () => {
     words.options = { buttons: 4 };
     await review();
     await press(' ');
-    expect(read('study-answer-1')).toMatch(/^Again1 *10.min$/);
-    expect(read('study-answer-4')).toMatch(/^Easy4 *\d+ (days|months)$/);
+    expect(read('study-answer-1')).toMatch(/^Again *10.min$/);
+    expect(read('study-answer-4')).toMatch(/^Easy *\d+ (days|months)$/);
     page.unmount();
 
     server.settings = settings();

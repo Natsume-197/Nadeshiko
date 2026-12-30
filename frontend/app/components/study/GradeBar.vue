@@ -6,11 +6,10 @@ import {
   type StudyRating,
   type StudySchedule,
 } from '@brigadasos/nadeshiko-shared/study';
-import { formatWait, type StudyKey } from '~/utils/study';
-import { type ChangedKeys, keyLabel, keyRows } from '~/utils/studyKeys';
+import { formatWait } from '~/utils/study';
 
-/** The buttons under the card, as in Anki: "Show answer" with what is left above it, and then one per answer with when
- * the card comes back. */
+/** The buttons under the card, as in Anki: "Show answer" with what is left above it, and then one per answer that says
+ * when the card comes back. */
 const props = defineProps<{
   left: CardsLeft;
   /** Which of those the card on the screen is. */
@@ -23,8 +22,6 @@ const props = defineProps<{
   busy?: boolean;
   /** The time to answer is over: the only button goes on, with the word failed. */
   late?: boolean;
-  /** The keys of the review, for each button to say its own. Without them none does. */
-  keys?: ChangedKeys | null;
   compact?: boolean;
 }>();
 const emit = defineEmits<{ reveal: []; answer: [rating: StudyRating] }>();
@@ -45,36 +42,30 @@ const answer = (rating: StudyRating) => !isDoubleTap() && emit('answer', rating)
 const { t, locale } = useI18n();
 
 const answers = computed(() => {
-  const options: Array<{ rating: StudyRating; tone: 'bad' | 'plain' | 'good'; label: string; key: StudyKey }> =
+  const options: Array<{ rating: StudyRating; tone: 'bad' | 'plain' | 'good'; label: string }> =
     props.late
-      ? [{ rating: RATING_FAILED, tone: 'bad', label: t('study.review.goOn'), key: 'reveal' }]
+      ? [{ rating: RATING_FAILED, tone: 'bad', label: t('study.review.goOn') }]
       : props.buttons === 4
         ? [
-            { rating: 1, tone: 'bad', label: t('study.review.again'), key: 'again' },
-            { rating: 2, tone: 'plain', label: t('study.review.hard'), key: 'hard' },
-            { rating: 3, tone: 'good', label: t('study.review.good'), key: 'good' },
-            { rating: 4, tone: 'plain', label: t('study.review.easy'), key: 'easy' },
+            { rating: 1, tone: 'bad', label: t('study.review.again') },
+            { rating: 2, tone: 'plain', label: t('study.review.hard') },
+            { rating: 3, tone: 'good', label: t('study.review.good') },
+            { rating: 4, tone: 'plain', label: t('study.review.easy') },
           ]
         : [
-            { rating: RATING_FAILED, tone: 'bad', label: t('study.review.failed'), key: 'again' },
-            { rating: RATING_KNEW, tone: 'good', label: t('study.review.knew'), key: 'good' },
+            { rating: RATING_FAILED, tone: 'bad', label: t('study.review.failed') },
+            { rating: RATING_KNEW, tone: 'good', label: t('study.review.knew') },
           ];
   return options.map((option) => ({
     ...option,
-    wait: props.previews ? formatWait(props.previews[option.rating], props.now, locale.value) : '',
+    wait: [
+      props.late ? t('study.review.tooLate') : '',
+      props.previews ? formatWait(props.previews[option.rating], props.now, locale.value) : '',
+    ]
+      .filter(Boolean)
+      .join(' · '),
   }));
 });
-
-/** What each key is called on its button, by what it does. */
-const hints = computed(
-  () =>
-    new Map(
-      (props.keys ? keyRows(props.keys, props.buttons === 4) : []).map(({ action, key }) => [
-        action,
-        key && keyLabel(key, t('study.keys.space')),
-      ]),
-    ),
-);
 </script>
 
 <template>
@@ -92,7 +83,7 @@ const hints = computed(
         <span class="is-reviews" :class="{ 'is-now': kind === 'reviews' }">{{ left.reviews }}</span>
       </p>
       <button type="button" class="grade-bar__button" data-testid="study-reveal" @click="reveal">
-        {{ t('study.review.showAnswer') }}<kbd v-if="hints.get('reveal')" class="grade-bar__key" aria-hidden="true">{{ hints.get('reveal') }}</kbd>
+        {{ t('study.review.showAnswer') }}
       </button>
     </template>
     <template v-else>
@@ -100,16 +91,14 @@ const hints = computed(
         v-for="option in answers"
         :key="option.rating"
         type="button"
-        class="grade-bar__answer"
+        class="grade-bar__button is-answer"
         :class="`is-${option.tone}`"
         :disabled="busy"
         :data-testid="`study-answer-${option.rating}`"
         @click="answer(option.rating)"
       >
-        <span class="grade-bar__button">
-          {{ option.label }}<kbd v-if="hints.get(option.key)" class="grade-bar__key" aria-hidden="true">{{ hints.get(option.key) }}</kbd>
-        </span>
-        <span class="grade-bar__wait">{{ late ? [t('study.review.tooLate'), option.wait].filter(Boolean).join(' · ') : option.wait }}</span>
+        <span>{{ option.label }}</span>
+        <span v-if="option.wait" class="grade-bar__wait">{{ option.wait }}</span>
       </button>
     </template>
   </div>
@@ -119,7 +108,10 @@ const hints = computed(
 .grade-bar {
   display: grid;
   grid-auto-columns: minmax(0, 1fr);
+  align-content: end;
   gap: 4px 10px;
+  /* The same with the answer: neither the card nor the buttons move. */
+  min-height: 70px;
 }
 
 .grade-bar.is-revealed {
@@ -132,17 +124,20 @@ const hints = computed(
 
 .grade-bar__left,
 .grade-bar__wait {
-  min-height: 18px;
-  font-size: 13px;
   font-weight: 500;
-  line-height: 18px;
   font-variant-numeric: tabular-nums;
   color: var(--ink-muted);
-  text-align: center;
 }
 
 .grade-bar__left {
   font-size: 14px;
+  line-height: 18px;
+  text-align: center;
+}
+
+.grade-bar__wait {
+  font-size: 12px;
+  line-height: 15px;
 }
 
 .grade-bar__left span {
@@ -166,25 +161,13 @@ const hints = computed(
   text-underline-offset: 3px;
 }
 
-/* The time is above the name, and read after it. */
-.grade-bar__answer {
-  display: flex;
-  flex-direction: column-reverse;
-  gap: 4px;
-  touch-action: manipulation;
-}
-
-.grade-bar__answer:disabled {
-  opacity: 0.5;
-}
-
+/* All of them are as high, whatever they say. */
 .grade-bar__button {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
-  min-height: 48px;
-  padding: 6px;
+  height: 48px;
+  padding: 0 4px;
   border: 1px solid var(--line);
   border-radius: 12px;
   background: var(--surface);
@@ -195,81 +178,68 @@ const hints = computed(
   touch-action: manipulation;
 }
 
+/* The time is above the name, and read after it. */
+.grade-bar__button.is-answer {
+  flex-direction: column-reverse;
+}
+
+.grade-bar__button span {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.grade-bar__button:disabled {
+  opacity: 0.5;
+}
+
 .has-four .grade-bar__button {
   font-size: 15px;
 }
 
-.is-compact .grade-bar__button {
-  min-height: 46px;
-}
-
-.grade-bar__key {
-  min-width: 20px;
-  padding: 2px 5px;
-  border: 1px solid color-mix(in srgb, var(--ink) 22%, transparent);
-  border-radius: 5px;
-  font-family: inherit;
-  font-size: 12px;
-  font-weight: 600;
-  line-height: 1.2;
-  color: var(--ink-muted);
-}
-
-/* Nothing tells of a keyboard, but whoever has a mouse has one. */
-@media not all and (any-pointer: fine) {
-  .grade-bar__key {
-    display: none;
+/* The smallest phones have just enough room for four. */
+@media (max-width: 359px) {
+  .has-four .grade-bar__button {
+    padding-inline: 0;
+    font-size: 14px;
   }
 }
 
-.is-good .grade-bar__button {
+.grade-bar.is-compact {
+  min-height: 0;
+}
+
+.is-compact .grade-bar__button {
+  height: 46px;
+}
+
+.grade-bar__button.is-good {
   border-color: color-mix(in srgb, #2f9e63 55%, transparent);
   background: color-mix(in srgb, #2f9e63 16%, var(--surface));
 }
 
-.is-bad .grade-bar__button {
+.grade-bar__button.is-bad {
   border-color: color-mix(in srgb, var(--accent) 45%, transparent);
   background: color-mix(in srgb, var(--accent) 12%, var(--surface));
 }
 
-.grade-bar__button:hover,
-.grade-bar__answer:hover .grade-bar__button {
+.grade-bar__button:hover {
   background: var(--surface-hover);
 }
 
-.is-good:hover .grade-bar__button {
+.grade-bar__button.is-good:hover {
   background: color-mix(in srgb, #2f9e63 24%, var(--surface));
 }
 
-.is-bad:hover .grade-bar__button {
+.grade-bar__button.is-bad:hover {
   background: color-mix(in srgb, var(--accent) 20%, var(--surface));
 }
 
-/* What is left goes beside its button, and when each word comes back, inside. */
+/* What is left goes beside its button. */
 .is-compact:not(.is-revealed) {
   grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
   column-gap: 14px;
-}
-
-.is-compact .grade-bar__answer {
-  display: grid;
-}
-
-.is-compact .grade-bar__answer > * {
-  grid-area: 1 / 1;
-}
-
-.is-compact .grade-bar__answer:has(.grade-bar__wait:not(:empty)) .grade-bar__button {
-  padding-block: 4px 18px;
-}
-
-.is-compact .grade-bar__wait {
-  z-index: 1;
-  align-self: end;
-  min-height: 0;
-  padding-bottom: 5px;
-  font-size: 12px;
-  line-height: 14px;
 }
 </style>

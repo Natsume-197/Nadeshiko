@@ -1,5 +1,6 @@
 import { RATING_KNEW, type StudyRating } from '@brigadasos/nadeshiko-shared/study';
 import type { StudyKey } from '~/utils/study';
+import { isAside } from '~/utils/reviewAside';
 import { actionOf, type ChangedKeys, ratingOf } from '~/utils/studyKeys';
 
 type AnswerKey = 'reveal' | 'again' | 'hard' | 'good' | 'easy';
@@ -51,7 +52,7 @@ export function useReviewKeys(
   function onKeydown(event: KeyboardEvent) {
     if (event.defaultPrevented || menuOpen) return;
     const target = event.target as HTMLElement;
-    if (target.isContentEditable || EDITABLE.includes(target.tagName)) return;
+    if (target.isContentEditable || EDITABLE.includes(target.tagName) || isAside(target)) return;
     const key = event.key.toLowerCase();
     if ((event.ctrlKey || event.metaKey) && key === 'z' && !event.shiftKey) {
       event.preventDefault();

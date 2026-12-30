@@ -10,6 +10,9 @@ export const optionsOf =
       set: (value: StudyOptions[K]) => emit('save', { options: { [key]: value } }),
     });
 
+/** The usual profile, which is what the settings of all the decks say. The others have the id they were made with. */
+export const USUAL_PROFILE = 0;
+
 export type DeckSettingValue<K extends keyof DeckSettings> = NonNullable<DeckSettings[K]>;
 type UsualSettings = { [K in keyof DeckSettings]-?: DeckSettingValue<K> };
 
@@ -17,6 +20,7 @@ type UsualSettings = { [K in keyof DeckSettings]-?: DeckSettingValue<K> };
 export const usualOf = ({ newPerDay, retention, options }: StudySettings): UsualSettings => ({
   newPerDay,
   retention,
+  profile: USUAL_PROFILE,
   ...options,
 });
 export const isSameSetting = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b);

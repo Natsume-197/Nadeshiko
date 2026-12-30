@@ -16,6 +16,9 @@ import RestScreen from './RestScreen.vue';
 import ReviewCard from './ReviewCard.vue';
 import Verdict from './Verdict.vue';
 
+vi.mock('~/composables/useMotionPreference', () => ({
+  useMotionPreference: () => ({ scrollBehavior: () => 'smooth' }),
+}));
 vi.stubGlobal('useI18n', () => studyI18n);
 vi.stubGlobal('useLocalePath', () => (path: string) => path);
 importedByNuxt(cardSwipe, phone);
@@ -264,7 +267,12 @@ describe('GradeBar', () => {
 
   test('or Anki’s four, for whoever wants them', () => {
     const bar = render({ revealed: true, buttons: 4 });
-    expect(bar.findAll('.grade-bar__button').map((label) => label.text())).toEqual(['Again', 'Hard', 'Good', 'Easy']);
+    expect(bar.findAll('button span:first-child').map((label) => label.text())).toEqual([
+      'Again',
+      'Hard',
+      'Good',
+      'Easy',
+    ]);
   });
 
   test('or without when the word comes back', async () => {
@@ -273,28 +281,10 @@ describe('GradeBar', () => {
     expect(bar.findAll('button').map((button) => button.text())).toEqual(["Didn't know", 'Knew it']);
   });
 
-  test.each<[string, object, 2 | 4, string[]]>([
-    ['the usual ones', {}, 2, ['Space', '1', '2']],
-    ['Anki’s, with its four buttons', {}, 4, ['Space', '1', '2', '3', '4']],
-    ['the ones the reader changed', { reveal: 'enter', good: 'l', again: '' }, 2, ['Enter', '', 'L']],
-  ])('each button says the key that presses it: %s', async (_, keys, buttons, said) => {
-    const bar = render({ revealed: false, buttons });
-    await bar.setProps({ keys });
-    const hints = () =>
-      bar.findAll('button').map((button) => {
-        const key = button.find('kbd');
-        return key.exists() ? key.text() : '';
-      });
-    const front = hints();
-    await bar.setProps({ revealed: true });
-    expect([...front, ...hints()]).toEqual(said);
-    expect(bar.find('kbd').attributes('aria-hidden')).toBe('true');
-  });
-
   test('once the time to answer is over it can only go on, with the word failed', async () => {
     const bar = render({ revealed: true, buttons: 4 });
-    await bar.setProps({ late: true, keys: {} });
-    expect(bar.findAll('button').map((button) => plain(button.text()))).toEqual(['Go onSpaceTime is up · 10 min']);
+    await bar.setProps({ late: true });
+    expect(bar.findAll('button').map((button) => plain(button.text()))).toEqual(['Go onTime is up · 10 min']);
     await bar.find('button').trigger('click');
     expect(bar.emitted('answer')).toEqual([[1]]);
     await bar.setProps({ previews: null });

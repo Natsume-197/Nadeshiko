@@ -22,6 +22,10 @@ export interface Deck extends StudyDeck {
   kept: AnkiKeptDeck | null;
 }
 
+/** Whether all its cards are the ones of their Anki, which says how they look and how many a day has. */
+export const isOnlyAnki = ({ anki, sources, cards }: Pick<StudyDeck, 'anki' | 'sources' | 'cards'>): boolean =>
+  anki !== null && sources.length === 0 && cards === 0;
+
 /** How long before its minutes are up a word can come, with nothing else left. */
 export const earlyFor = (settings: Pick<StudySettings, 'options'> | null): number =>
   (settings?.options.learnAhead ?? DEFAULT_LEARN_AHEAD_MINUTES) * 60_000;

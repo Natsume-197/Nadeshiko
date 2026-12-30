@@ -62,6 +62,8 @@ export function useStudySession({
   let load = new Map<number, number>();
   /** What each deck decides for itself. */
   const own = shallowRef(new Map<number, DeckSettings>());
+  /** The reader has changed them here. What comes with more cards may be from before that. */
+  let isChanged = false;
   const ownOf = (card: StudyCard) => own.value.get(card.deck ?? 0) ?? {};
   /** The settings that a card goes by. */
   const settingsOf = (card: StudyCard) => settings.value && settingsIn(settings.value, ownOf(card));
@@ -79,7 +81,7 @@ export function useStudySession({
     only: deck,
     session: () => session,
     onSettings(read) {
-      settings.value = read;
+      if (!isChanged) settings.value = read;
     },
   });
 
@@ -91,8 +93,10 @@ export function useStudySession({
     refillAt: 5,
     async ask(held) {
       const dealt = await askForCards(held);
-      settings.value = dealt.settings;
-      own.value = new Map(dealt.decks.map((one) => [one.id, one.settings]));
+      if (!isChanged) {
+        settings.value = dealt.settings;
+        own.value = new Map(dealt.decks.map((one) => [one.id, one.settings]));
+      }
       for (const card of dealt.cards) deckOf.set(card.key, card.deck);
       rules = dealt.rules;
       load = new Map(dealt.load);
@@ -157,7 +161,20 @@ export function useStudySession({
     return action ? { action, word: wordOf(last.card) } : null;
   });
 
-  const withLocalMedia = (card: StudyCard) => withKeptMedia(reader, card, localUrls);
+  /** The cards whose pictures and sounds are taken from this device, as they came. */
+  const asTheyCame = new Map<string, StudyCard>();
+  function withLocalMedia(card: StudyCard): Promise<StudyCard> {
+    asTheyCame.set(card.key, card);
+    return withKeptMedia(reader, card, localUrls);
+  }
+  /** The card for a design of the community: it draws on another site, which cannot open what this one keeps. */
+  function forElsewhere(card: StudyCard): StudyCard {
+    const came = asTheyCame.get(card.key);
+    if (!came) return card;
+    const isSameScene = came.scene?.segment.publicId === card.scene?.segment.publicId;
+    const { word, wordSound } = came;
+    return { ...card, word, wordSound, scene: isSameScene ? came.scene : card.scene, own: card.own && came.own };
+  }
 
   /** The next cards: the server's or, while it is out of reach, the ones this device keeps for that. */
   async function askForCards({ here, all }: Held): Promise<StudySession> {
@@ -170,10 +187,9 @@ export function useStudySession({
       if (patience() === 0) throw new Error('No connection');
       const dealt = await ask(patience());
       serverIsBack();
-      const designs = new Map(dealt.decks.map(({ id, settings: { template } }) => [id, template]));
-      // A design of the community draws on another site, which cannot open what this one keeps.
+      const decks = new Map(dealt.decks.map((one) => [one.id, one.settings]));
       const isElsewhere = (card: StudyCard) =>
-        isCardTemplate(designs.get(card.deck ?? 0) ?? dealt.settings.options.template);
+        isCardTemplate(settingsIn(dealt.settings, decks.get(card.deck ?? 0) ?? {}).options.template);
       const cards = dealt.cards.map(async (card) => (isElsewhere(card) ? card : withLocalMedia(card)));
       return { ...dealt, cards: await Promise.all(cards) };
     } catch (error) {
@@ -204,13 +220,13 @@ export function useStudySession({
   async function changeScene(): Promise<boolean | null> {
     const changed = card.value;
     if (!changed || changingScene.value) return null;
-    const { key, schedule } = changed;
+    const { key, schedule, deck } = changed;
     changingScene.value = true;
     try {
       let extraParts: KanjiExercise[] | undefined;
       if (spareScenes.length === 0) {
         const seed = schedule.reps * 101 + scenesTried.value.length;
-        const { scenes, parts } = await studyApi.scenes(key, scenesTried.value, seed);
+        const { scenes, parts } = await studyApi.scenes(key, scenesTried.value, seed, deck);
         if (current.value?.key !== key) return null;
         spareScenes = scenes;
         extraParts = parts;
@@ -290,6 +306,18 @@ export function useStudySession({
     update(key, { scene, own: null, pinned: true });
   }
 
+  /** The settings as the reader leaves them in the middle of it: they show at once. */
+  function changeSettings(now: StudySettings): void {
+    isChanged = true;
+    settings.value = now;
+  }
+  /** The same for how the cards of a deck are. Null is as usual. */
+  function changeProfile(deck: number, profile: number | null): void {
+    isChanged = true;
+    const { profile: _before, ...rest } = own.value.get(deck) ?? {};
+    own.value = new Map(own.value).set(deck, profile === null ? rest : { ...rest, profile });
+  }
+
   /** No help with this word until it slips again. */
   function dismissHelp(): void {
     if (card.value) update(card.value.key, { slipping: false });
@@ -343,6 +371,11 @@ export function useStudySession({
     ankiCard,
     settings,
     cardSettings,
+    /** The profile of a deck, by its id. */
+    profileIn: (deck: number) => own.value.get(deck)?.profile,
+    changeSettings,
+    changeProfile,
+    forElsewhere,
     ankiDeck,
     hasAnki: anki.isIn,
     tooLate: anki.tooLate,

@@ -16,11 +16,13 @@ import * as sourceChoices from '~/composables/useSourceChoices';
 import * as studyChoices from '~/composables/useStudyChoices';
 import * as studyDevice from '~/composables/useStudyDevice';
 import * as cardDictionaries from '~/composables/useCardDictionaries';
+import * as cardProfiles from '~/composables/useCardProfiles';
 import * as studyFace from '~/composables/useStudyFace';
 import * as studyRounds from '~/composables/useStudyRounds';
 import * as studyView from '~/composables/useStudyView';
 import type { DeckSettings, StudyOptions, StudySettings, StudySettingsPatch, StudySummary } from '~/utils/study';
 import { type Deck, decksOf } from '~/utils/studyDecks';
+import { CARD_PARTS, type CardPart } from '~/utils/studyCardParts';
 import type { SettingPart } from '~/utils/studySettingParts';
 import Groups from './Groups.vue';
 import Windows from './Windows.vue';
@@ -39,8 +41,9 @@ vi.mock('@vueuse/core', async (original) => ({
   ...(await original<typeof import('@vueuse/core')>()),
   useElementSize: () => ({ width: ref(195), height: ref(300) }),
 }));
-importedByNuxt(catchUpPaces, daysAhead, ownWays, paceItems, sourceChoices, studyChoices, studyDevice);
-importedByNuxt(sceneChoices, cardDictionaries, studyFace, studyRounds, studyView);
+importedByNuxt(catchUpPaces, daysAhead, ownWays, paceItems, sceneChoices, sourceChoices, studyChoices);
+importedByNuxt(studyDevice);
+importedByNuxt(cardDictionaries, cardProfiles, studyFace, studyRounds, studyView);
 vi.stubGlobal('useI18n', () => studyI18n);
 vi.stubGlobal('useFormat', () => ({
   formatNumber: (value: number) => value.toLocaleString('en'),
@@ -182,7 +185,9 @@ const read = (page: VueWrapper, id: string) => at(page, id).text().replace(/\s+/
 async function change(page: VueWrapper, id: string, to: string | null): Promise<void> {
   const control = at(page, id);
   const isStepper = control.element.tagName === 'FIELDSET';
+  const tile = control.findAll('label').find((label) => label.text() === to);
   if (to === null) await control.trigger('click');
+  else if (tile) await tile.get('input').setValue();
   else await (isStepper ? control.get('input') : control).setValue(to);
 }
 const saved = (page: VueWrapper) => (page.emitted('save') ?? []).map(([patch]) => patch);
@@ -231,7 +236,6 @@ describe('the page', () => {
     ['study-set-order', 'Hardest first', { options: { order: 'hardest' } }],
     ['study-set-paused-wait', null, { options: { pausedWait: true } }],
     ['study-set-memory', null, { options: { autoFit: false } }],
-    ['study-set-scenes', 'From my shows first', { options: { scenes: 'mine' } }],
     ['study-set-buttons-4', null, { options: { buttons: 4 } }],
     ['study-set-waits', null, { options: { waits: false } }],
     ['study-set-clock', null, { options: { clock: true } }],
@@ -449,9 +453,7 @@ describe('the page', () => {
       ['Easy days', 'Sat, Sun'],
       ['Leeches', 'After 1 miss'],
       ['Advanced'],
-      ['Design', 'Kiku'],
-      ['What they show', 'Word, sentence covered'],
-      ['Sound', 'None'],
+      ['Card settings', 'Normal'],
       ['Time and breaks', 'Break every 50'],
       ['Keys'],
       ['Your data', '33%'],
@@ -460,28 +462,20 @@ describe('the page', () => {
     expect(none.findAll('.door__value').map((value) => value.text())).toEqual([
       'None',
       'Off',
-      'Nadeshiko',
-      'Word',
-      'Sentence',
+      'Normal',
       'No breaks',
       '33%',
     ]);
   });
 
-  test.each<[SettingPart]>([
-    ['days'],
-    ['slipping'],
-    ['advanced'],
-    ['look'],
-    ['shows'],
-    ['sound'],
-    ['breaks'],
-    ['data'],
-  ])('the window of %s is asked for with a press', async (part) => {
-    const page = render();
-    await change(page, `study-open-${part}`, null);
-    expect(page.emitted('open')).toEqual([[part]]);
-  });
+  test.each<[SettingPart]>([['days'], ['slipping'], ['advanced'], ['card'], ['breaks'], ['data']])(
+    'the window of %s is asked for with a press',
+    async (part) => {
+      const page = render();
+      await change(page, `study-open-${part}`, null);
+      expect(page.emitted('open')).toEqual([[part]]);
+    },
+  );
 
   test('only what this device can do is offered', async () => {
     has = ['coarse'];
@@ -561,8 +555,12 @@ describe('the windows', () => {
     return {
       page,
       study,
-      open: async (step: SettingPart | number) => {
-        page.vm.go(step);
+      /** What the cards have is in pages of one window. */
+      open: async (step: SettingPart | CardPart | number) => {
+        const part = CARD_PARTS.find(({ id }) => id === step);
+        page.vm.go(part ? 'card' : (step as SettingPart | number));
+        await flushPromises();
+        if (part) await at(page, `study-card-${part.id}`).trigger('click');
         await flushPromises();
       },
       press: async (id: string) => {
@@ -579,20 +577,20 @@ describe('the windows', () => {
     answers['GET sample'] = () => ({ card: studyCard(undefined, { schedule, word } as object) });
   };
 
-  test.each<[SettingPart, string, string | null, Partial<StudyOptions>, Partial<StudyOptions>?]>([
+  test.each<[SettingPart | CardPart, string, string | null, Partial<StudyOptions>, Partial<StudyOptions>?]>([
     ['look', 'study-set-text', 'Extra large', { textSize: 'largest' }],
-    ['shows', 'study-set-front', 'Sentence', { front: 'sentence' }],
-    ['shows', 'study-set-front-reading', 'When it is new', { frontReading: 'new' }],
-    ['shows', 'study-set-picture', 'Also before, covered', { picture: 'covered' }],
-    ['shows', 'study-set-translation', null, { hideTranslation: true }],
-    ['shows', 'study-set-pitch', null, { pitch: false }],
-    ['shows', 'study-set-rank', null, { rank: true }],
-    ['shows', 'study-set-kanji', null, { kanji: true }],
-    ['shows', 'study-set-standing', null, { standing: true }],
+    ['front', 'study-set-front', 'Sentence', { front: 'sentence' }],
+    ['front', 'study-set-front-reading', 'When it is new', { frontReading: 'new' }],
+    ['scene', 'study-set-picture', 'Also before, covered', { picture: 'covered' }],
+    ['scene', 'study-set-scenes', 'From my shows first', { scenes: 'mine' }],
+    ['answer', 'study-set-translation', null, { hideTranslation: true }],
+    ['answer', 'study-set-pitch', null, { pitch: false }],
+    ['answer', 'study-set-rank', null, { rank: true }],
+    ['answer', 'study-set-kanji', null, { kanji: true }],
+    ['answer', 'study-set-standing', null, { standing: true }],
     ['sound', 'study-set-front-sound', 'Word, when it is new', { frontSound: 'new' }],
     ['sound', 'study-set-back-sound', 'Word, then sentence', { backSound: 'both' }],
     ['sound', 'study-set-speed', 'Slow', { soundSpeed: 0.75 }],
-    ['sound', 'study-set-listening', '10 a day', { listening: 10 }],
     ['slipping', 'study-set-slip', '8', { slipAt: 8 }],
     ['slipping', 'study-set-slip-pause', null, { slipPause: true }],
     ['slipping', 'study-set-fails', '3', { failsToday: 3 }],
@@ -627,7 +625,7 @@ describe('the windows', () => {
     test('shows on both sides what each setting does', async () => {
       sample();
       const { page, open } = render();
-      await open('shows');
+      await open('answer');
       expect(sides(page)).toEqual([
         '食べる毎日パンを食べる',
         '食たべるたべる [2]to eat毎日パンを食べるI eat bread every day.',
@@ -652,11 +650,11 @@ describe('the windows', () => {
       expect(at(page, 'study-sample-front').find('img').attributes('src')).toBe('https://cdn.test/scene-1.webp');
     });
 
-    test('is asked for once, whichever of the windows shows it first', async () => {
+    test('is asked for once, whichever of the pages is first', async () => {
       sample();
       const { open, page } = render();
       await open('look');
-      await open('shows');
+      await open('front');
       expect(sent).toEqual([['GET sample', null]]);
       expect(sides(page)[0]).toBe('食べる毎日パンを食べる');
     });
@@ -675,9 +673,8 @@ describe('the windows', () => {
       expect(credit.text()).toMatch(/^Lapis [\d.]+, made by the Anki community \(GPL-3\.0\)\. About this design$/);
       expect(at(page, 'study-design-license').attributes('href')).toBe('https://cards.test/lapis/LICENSE.txt');
       // It decides by itself all but these.
-      await open('shows');
+      await open('answer');
       expect(page.findAll('.study-line__name').map((name) => name.text())).toEqual([
-        'What you see first',
         'Cover the translation',
         'Manage custom dictionaries Upload your own dictionaries to see them on your cards.',
       ]);
@@ -699,7 +696,7 @@ describe('the windows', () => {
     test('without any card the settings are there all the same', async () => {
       answers['GET sample'] = () => ({ card: null });
       const { page, open } = render();
-      await open('shows');
+      await open('front');
       expect(at(page, 'study-sample').text()).toBe('FrontAnswer');
       expect(at(page, 'study-set-front').exists()).toBe(true);
     });
@@ -710,14 +707,8 @@ describe('the windows', () => {
     await open('look');
     await change(page, 'study-set-width', 'Whole screen');
     await change(page, 'study-set-compact', null);
-    await open('keys');
-    await change(page, 'study-set-key-hints', null);
     expect(patches()).toEqual([]);
-    expect(JSON.parse(localStorage.getItem('nd-study-view') ?? '')).toEqual({
-      width: 'full',
-      compact: true,
-      keys: false,
-    });
+    expect(JSON.parse(localStorage.getItem('nd-study-view') ?? '')).toEqual({ width: 'full', compact: true });
     localStorage.clear();
   });
 
@@ -737,7 +728,7 @@ describe('the windows', () => {
 
     test('whoever has only ours is told how to have more', async () => {
       const { page, open } = render();
-      await open('shows');
+      await open('answer');
       expect(at(page, 'study-set-dictionaries-same').exists()).toBe(false);
       expect(at(page, 'study-manage-dictionaries').attributes('href')).toBe('/user/dictionaries');
     });
@@ -745,7 +736,7 @@ describe('the windows', () => {
     test('go as in the search until the reader wants an order of their own', async () => {
       uploaded = [dictionary(1), dictionary(2), dictionary(3, { hasTerms: false })];
       const { page, open, patches } = render();
-      await open('shows');
+      await open('answer');
       await flushPromises();
       expect(names(page)).toEqual([]);
       await change(page, 'study-set-dictionaries-same', null);
@@ -769,7 +760,7 @@ describe('the windows', () => {
       uploaded = [dictionary(1, { enabled: false }), dictionary(2)];
       const dictionaries = [{ id: 'jmdict', on: false }];
       const { page, open } = render(withOptions({ dictionaries }));
-      await open('shows');
+      await open('answer');
       await flushPromises();
       const isStuck = (name: string) =>
         page.find(`[role="switch"][aria-label="${name}"]`).attributes('disabled') !== undefined;
@@ -1248,7 +1239,7 @@ describe('the windows', () => {
 
   test('from the first one there is no way back, and it closes with its cross', async () => {
     const { page, open, press } = render();
-    await open('sound');
+    await open('breaks');
     expect(at(page, 'study-window-back').exists()).toBe(false);
     await press('study-window-close');
     expect(page.find('[role="dialog"]').exists()).toBe(false);

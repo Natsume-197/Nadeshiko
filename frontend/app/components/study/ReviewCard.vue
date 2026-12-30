@@ -1,7 +1,10 @@
 <script setup lang="ts">
+import { useMutationObserver } from '@vueuse/core';
 import { RATING_FAILED, RATING_KNEW, type StudyRating } from '@brigadasos/nadeshiko-shared/study';
+import { useMotionPreference } from '~/composables/useMotionPreference';
 import type { CardDrag } from '~/utils/cardDrag';
-import type { CardLook, StudyCard } from '~/utils/study';
+import { isAside } from '~/utils/reviewAside';
+import { type CardLook, OPEN_LOOK, type StudyCard } from '~/utils/study';
 
 /** The card on the table: tap it to see the answer, then swipe it, or use the buttons and the keyboard. */
 const props = defineProps<{
@@ -52,11 +55,33 @@ watch(
   () => [props.card.key, props.card.schedule.reps, props.revealed],
   async () => {
     await nextTick();
-    face.value?.focus({ preventScroll: true });
+    if (!isAside(document.activeElement)) face.value?.focus({ preventScroll: true });
     face.value?.scrollTo?.({ top: 0 });
   },
 );
-onMounted(() => face.value?.focus({ preventScroll: true }));
+onMounted(() => {
+  if (!isAside(document.activeElement)) face.value?.focus({ preventScroll: true });
+});
+
+const { scrollBehavior } = useMotionPreference();
+const LOOKS = Object.keys(OPEN_LOOK) as Array<keyof CardLook>;
+/** The setting that has just changed, until what it does is in sight: on a phone, next to the settings, there is less of the
+ * card. The kanji take a while to come. */
+let sought: keyof CardLook | null = null;
+watch([() => props.card.key, ...LOOKS.map((one) => () => JSON.stringify(props.look[one]))], ([key, ...now], [last, ...before]) => {
+  const changed = LOOKS.filter((_, i) => now[i] !== before[i]);
+  sought = key === last && changed.length === 1 ? (changed[0] ?? null) : null;
+});
+useMutationObserver(
+  face,
+  () => {
+    const part = sought && face.value?.querySelector(`[data-shows~="${sought}"]`);
+    if (!part) return;
+    sought = null;
+    part.scrollIntoView?.({ behavior: scrollBehavior(), block: 'nearest' });
+  },
+  { childList: true, subtree: true },
+);
 
 /** With a picture in it, the front takes the room it needs. */
 const isTall = computed(() => !!props.card.kanji || props.look.picture === 'front' || props.look.picture === 'covered');
@@ -127,6 +152,10 @@ const isFit = computed(() => !props.card.kanji && !props.card.byEar);
 <style scoped>
 .review-card {
   position: relative;
+  min-height: 88px;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
   border: 1px solid var(--line);
   border-radius: 14px;
   background: var(--surface);
@@ -134,6 +163,7 @@ const isFit = computed(() => !props.card.kanji && !props.card.byEar);
   outline: none;
   touch-action: pan-y;
   transition: transform 0.18s ease-out;
+  scroll-padding-block: 10px;
 }
 
 .review-card.is-front {
@@ -144,12 +174,12 @@ const isFit = computed(() => !props.card.kanji && !props.card.byEar);
 }
 
 .review-card.is-front.is-fit {
-  flex: none;
+  flex: 0 1 auto;
   max-height: none;
 }
 
 .review-card.is-front.is-tall:not(.is-fit) {
-  flex: 1 0 auto;
+  flex: 1 1 auto;
   max-height: none;
 }
 

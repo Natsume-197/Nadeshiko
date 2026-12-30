@@ -449,12 +449,13 @@ export const studyApi = {
       retry: 2,
       retryDelay: 1000,
     }),
-  scenes: (key: string, exclude: string[], seed: number) =>
+  /** `deck` is the one of the card, which may want its scenes from the reader's shows. */
+  scenes: (key: string, exclude: string[], seed: number, deck: number | null) =>
     $fetch<{ scenes: StudyScene[]; parts?: import('@brigadasos/nadeshiko-shared/studyApi').KanjiExercise[] }>(
       `${STUDY_API}/scenes`,
       {
         method: 'POST',
-        body: { key, exclude, seed },
+        body: { key, exclude, seed, deck },
         timeout: TIMEOUT_MS,
       },
     ),

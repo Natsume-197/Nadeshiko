@@ -14,8 +14,6 @@ test('a deck has its own way only of what is not the same as in the settings', (
 });
 
 test('an address can only open what has a window', () => {
-  expect(
-    ['look', 'shows', 'sound', 'days', 'advanced', 'slipping', 'keys', 'breaks', 'anki', 'data'].every(isSettingPart),
-  ).toBe(true);
+  expect(['card', 'days', 'advanced', 'slipping', 'keys', 'breaks', 'anki', 'data'].every(isSettingPart)).toBe(true);
   expect(['', 'dates', 'reminder', 'toString'].some(isSettingPart)).toBe(false);
 });
