@@ -11,7 +11,7 @@ test.describe('Navigation links', () => {
   });
 
   test('Blog link navigates to /blog', async ({ page }) => {
-    await page.getByRole('link', { name: 'Blog', exact: true }).click();
+    await page.locator('footer').getByRole('link', { name: 'Blog', exact: true }).click();
     await expect(page).toHaveURL(/\/blog$/);
   });
 

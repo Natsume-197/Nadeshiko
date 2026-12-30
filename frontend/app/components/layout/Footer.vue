@@ -5,6 +5,7 @@ const localePath = useLocalePath();
 /** `long` names go after the short ones on a phone, so the short ones fill a row instead of leaving steps. */
 const LINKS = [
   { path: '/about', label: 'navbar.buttons.about', testid: 'footer-about' },
+  { path: '/blog', label: 'navbar.buttons.blog', testid: 'footer-blog' },
   { path: '/privacy', label: 'navbar.buttons.privacy', testid: 'footer-privacy', long: true },
   { path: '/terms-and-conditions', label: 'navbar.buttons.terms', testid: 'footer-terms', long: true },
   { path: '/dmca', label: 'navbar.buttons.dmca', testid: 'footer-dmca' },

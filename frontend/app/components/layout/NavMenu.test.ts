@@ -71,7 +71,7 @@ describe('NavMenu', () => {
     expect(links).not.toContain('/es/grammar');
     expect(links).not.toContain('/es/vocabulary');
     expect(links).toContain('/es/polls');
-    expect(links).toContain('/es/blog');
+    expect(links).not.toContain('/es/blog');
     expect(links).not.toContain('/es/about');
     expect(wrapper.text()).toContain('navbar.descriptions.learn');
   });
@@ -114,7 +114,7 @@ describe('NavMenu', () => {
       await wrapper.setProps({ groups: navMenu(signedIn) });
       expect(wrapper.find('[data-testid="nav-menu-tools"]').exists()).toBe(true);
       expect(wrapper.get('[data-testid="nav-polls"]').attributes('href')).toBe('/es/polls');
-      expect(wrapper.findAll('h3')).toHaveLength(6);
+      expect(wrapper.findAll('h3')).toHaveLength(4);
     }
   });
 

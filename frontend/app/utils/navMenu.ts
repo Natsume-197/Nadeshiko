@@ -7,7 +7,6 @@ import {
   mdiChartBar,
   mdiChartBoxOutline,
   mdiMovieOpenOutline,
-  mdiNewspaperVariantOutline,
   mdiSchoolOutline,
   mdiThumbUpOutline,
   mdiTranslate,
@@ -67,18 +66,9 @@ const explore: NavMenuGroup = {
 
 const community: NavMenuGroup = {
   key: 'community',
-  sections: [
-    {
-      title: 'community',
-      items: [
-        { key: 'requests', icon: mdiThumbUpOutline, to: '/requests', testId: 'nav-requests' },
-        { key: 'polls', icon: mdiChartBoxOutline, to: '/polls', testId: 'nav-polls', pollDot: true },
-      ],
-    },
-    {
-      title: 'project',
-      items: [{ key: 'blog', icon: mdiNewspaperVariantOutline, to: '/blog', testId: 'nav-blog' }],
-    },
+  items: [
+    { key: 'requests', icon: mdiThumbUpOutline, to: '/requests', testId: 'nav-requests' },
+    { key: 'polls', icon: mdiChartBoxOutline, to: '/polls', testId: 'nav-polls', pollDot: true },
   ],
 };
 
