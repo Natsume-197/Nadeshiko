@@ -2428,7 +2428,6 @@
       "unlimited": "Unlimited",
       "grammarCombos": "Grammar search",
       "grammarCombosFree": "5 / day",
-      "studyScenes": "Sentences at your level when you study",
       "studyOrder": "Most useful words of a title first",
       "included": "Included"
     },
@@ -4307,8 +4306,7 @@
   "study": {
     "plus": {
       "option": "“{name}” is part of Plus",
-      "trial": "Try it free for 7 days.",
-      "scenes": "Each day, your first {count} cards look for a sentence where that word is the only new one. With Plus, all of them do."
+      "trial": "Try it free for 7 days."
     },
     "kana": {
       "hiragana": "Hiragana",
@@ -5444,7 +5442,7 @@
         "label": "What to learn",
         "all": "All its words",
         "allAbout": "Every word worth learning",
-        "cover": "Enough to understand it",
+        "cover": "Until you understand a percentage",
         "coverAbout": "You say how much of it",
         "times": "The ones it repeats",
         "timesAbout": "You say how many times",

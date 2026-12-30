@@ -19,7 +19,7 @@ export interface Unlocking {
   total: number;
   /** The ones the reader understands now. */
   understood: number;
-  /** Every word they miss, the one that opens the most first. */
+  /** Every word they miss, the one to learn first at the front: the one that opens the most, or as it was asked. */
   words: Int32Array;
   /** Sentences understood after each of them. */
   after: Int32Array;
@@ -84,9 +84,38 @@ function fingerprint(words: ReadonlySet<number>): string {
   return `${words.size}.${sum}.${mix}`;
 }
 
+/** What each of these words opens when they are learned one after another. */
+function inThisOrder(
+  sentences: ReadonlyArray<{ wordIds: readonly number[] }>,
+  understood: ReadonlySet<number>,
+  order: readonly number[],
+  closed: number,
+): Unlocking {
+  const words = Int32Array.from(order.filter((id) => !understood.has(id)));
+  const places = new Map(Array.from(words, (id, i) => [id, i]));
+  const after = new Int32Array(words.length);
+  let total = closed;
+  let now = 0;
+  for (const { wordIds } of sentences) {
+    if (wordIds.length === 0) continue;
+    total += 1;
+    // It opens with the last of its words.
+    const last = Math.max(-1, ...wordIds.map((id) => (understood.has(id) ? -1 : (places.get(id) ?? words.length))));
+    if (last === -1) now += 1;
+    else if (last < words.length) after[last] = (after[last] ?? 0) + 1;
+  }
+  let open = now;
+  for (const [i, count] of after.entries()) {
+    open += count;
+    after[i] = open;
+  }
+  return { total, understood: now, words, after };
+}
+
 /**
  * The order for these shows together. With `only`, no other word will be learned: a sentence that needs one stays
- * closed. Null when their sentences cannot be read now: the usual order will do.
+ * closed. With `said`, its words go in that order instead. Null when their sentences cannot be read now: the usual
+ * order will do.
  */
 export async function unlockOrder(
   db: Db,
@@ -94,9 +123,10 @@ export async function unlockOrder(
   understood: ReadonlySet<number>,
   shows: readonly StudyShow[],
   only?: { key: string; ids: ReadonlySet<number> },
+  said?: readonly number[],
 ): Promise<Unlocking | null> {
   const names = shows.map(nameOf).join('+');
-  const key = [userId, names, only?.key ?? '', fingerprint(understood)].join(':');
+  const key = [userId, names, only?.key ?? '', said ? 'said' : '', fingerprint(understood)].join(':');
   try {
     return await Cache.getOrCompute(UNLOCKINGS, key, KEEP_MS, async () => {
       const read = await Promise.all(
@@ -115,6 +145,7 @@ export async function unlockOrder(
           } else closed += 1;
         }
       }
+      if (said) return inThisOrder(sentences, understood, said, closed);
       const all = { maxSteps: Number.POSITIVE_INFINITY, learnNextLimit: Number.POSITIVE_INFINITY };
       const { totalRated, readable, learnNext } = computeEpisodeImpact(sentences, understood, new Set(), all);
       return {

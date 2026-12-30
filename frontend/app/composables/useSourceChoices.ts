@@ -17,14 +17,14 @@ type First = SourceOptions['order'];
 
 export const isShow = ({ list, collection, kanji }: SourceName) => !list && !collection && !kanji;
 
-/** What a source can be asked for: which of its words, which go first, and how the ones of a deck share the day. Some of
- * it is part of Plus (`withoutPlus`), and says so. */
+/** What a source can be asked for: which of its words, which go first, and how the ones of a deck share the day. The
+ * order that opens the most sentences is part of Plus (`withoutPlus`), and says so. */
 export function useSourceChoices() {
   const { t } = useI18n();
 
-  const whats: Record<What, { icon: string; plus?: boolean }> = {
+  const whats: Record<What, { icon: string }> = {
     all: { icon: mdiFormatListBulleted },
-    cover: { icon: mdiLightbulbOnOutline, plus: true },
+    cover: { icon: mdiLightbulbOnOutline },
     times: { icon: mdiRepeat },
     common: { icon: mdiTrendingUp },
     story: { icon: mdiMovieOpenOutline },
@@ -33,7 +33,7 @@ export function useSourceChoices() {
     const all: What[] = isShow(source) ? ['all', 'cover', 'times', 'common', 'story'] : ['all', 'common'];
     return all.map((value) => ({
       value,
-      ...whats[value],
+      icon: whats[value].icon,
       label: t(`study.source.what.${value}`),
       about: t(`study.source.what.${value}About`),
     }));

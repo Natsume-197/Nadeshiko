@@ -440,11 +440,11 @@ describe('a new deck', () => {
     study.summary.value = summary({ plus: false });
     const it = await open({ way: 'show' });
     await it.press('study-show-note', 'study-new-next');
-    await it.choose('study-source-what', 'Enough to understand it (Plus)');
-    expect(it.text('study-plus-note')).toContain('“Enough to understand it” is part of Plus');
+    await it.choose('study-source-first', 'Most useful first (Plus)');
+    expect(it.text('study-plus-note')).toContain('“Most useful first” is part of Plus');
     await it.press('study-new-next');
     await it.finish();
-    expect(created().sources[0]?.options?.what ?? 'all').toBe('all');
+    expect(created().sources[0]?.options?.order ?? 'usual').toBe('usual');
   });
 
   test('of several: each with words of its own, in the order that they are put', async () => {
@@ -454,7 +454,7 @@ describe('a new deck', () => {
     countOf = ({ media, options }) => (media === 'note' && options?.what === 'cover' ? { total: 313, left: 93 } : {});
     await it.press('study-each-1');
     expect(it.title()).toBe('Death Note: The Beginning');
-    await it.choose('study-source-what', 'Enough to understand it');
+    await it.choose('study-source-what', 'Until you understand a percentage');
     expect(it.text('study-new-next')).toBe('Done');
     await it.press('study-new-next');
     await vi.waitFor(() => expect(it.text('study-each-1')).toContain('313 of 1,560 words93 to learn'));

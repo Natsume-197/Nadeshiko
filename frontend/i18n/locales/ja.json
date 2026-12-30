@@ -2428,7 +2428,6 @@
       "unlimited": "無制限",
       "grammarCombos": "文法検索",
       "grammarCombosFree": "5回 / 日",
-      "studyScenes": "学習カードにレベルに合った例文",
       "studyOrder": "作品の役立つ単語から学習",
       "included": "あり"
     },
@@ -4307,8 +4306,7 @@
   "study": {
     "plus": {
       "option": "「{name}」は Plus の機能です",
-      "trial": "7日間無料で試せます。",
-      "scenes": "毎日、最初の{count}枚には、知らない単語がその1語だけの文を選びます。Plus なら、すべてのカードで選びます。"
+      "trial": "7日間無料で試せます。"
     },
     "kana": {
       "hiragana": "ひらがな",
@@ -5444,7 +5442,7 @@
         "label": "学習する単語",
         "all": "すべての単語",
         "allAbout": "学ぶ価値のある単語すべて",
-        "cover": "理解に必要な分だけ",
+        "cover": "決めた割合を理解できるまで",
         "coverAbout": "どこまで理解したいかを選べます",
         "times": "くり返し出てくる単語",
         "timesAbout": "回数を選べます",

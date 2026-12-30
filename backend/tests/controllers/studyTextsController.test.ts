@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { User } from '@app/models';
+import type { User } from '@app/models';
 import { seedCoreFixtures } from '../fixtures/core';
 import { request } from '../helpers/http';
 import { useRawQueriesAgainstTestDb } from '../helpers/rawQuery';
@@ -130,9 +130,6 @@ describe('a text of the reader’s', () => {
   });
 
   it('gives its words to a deck in their order, with its own name', async () => {
-    // Enough to understand it is part of Plus.
-    await User.update(reader.id, { tierId: 'plus' });
-    await reader.reload();
     const id = await start('  猫\0  ');
     await send(id, 0, LINES);
 

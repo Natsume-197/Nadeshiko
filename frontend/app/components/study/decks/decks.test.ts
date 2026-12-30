@@ -480,21 +480,18 @@ describe('the windows', () => {
       expect(at(it.page, 'study-plus-note').exists()).toBe(false);
       await it.choose('study-source-first', 'Most useful first (Plus)');
       expect(read(it.page, 'study-plus-note')).toContain('“Most useful first” is part of Plus');
-      await it.choose('study-source-what', 'Enough to understand it (Plus)');
-      expect(it.page.findAll('[data-testid="study-plus-note"]').map((one) => one.get('p').text())).toEqual([
-        '“Enough to understand it” is part of Plus',
-      ]);
-      expect(at(it.page, 'study-source-cover').exists()).toBe(false);
       // Any other can be chosen.
       await it.choose('study-source-first', 'As they come up');
       expect(at(it.page, 'study-plus-note').exists()).toBe(false);
-      expect(await it.saved()).toEqual({ ...BOCCHI.options, order: 'story' });
+      await it.choose('study-source-what', 'Until you understand a percentage');
+      expect(at(it.page, 'study-source-cover').exists()).toBe(true);
+      expect(await it.saved()).toEqual({ ...BOCCHI.options, what: 'cover', amount: 80, order: 'story' });
     });
 
     test('what they chose with it waits for it, whatever else they change', async () => {
       const options = { ...BOCCHI.options, what: 'cover', amount: 80 } as const;
       const it = await open({ ...BOCCHI, options });
-      expect(it.chosen()).toEqual(['all', 'said']);
+      expect(it.chosen()).toEqual(['cover', 'said']);
       await at(it.page, 'study-source-kind-noun').trigger('click');
       expect(await it.saved()).toEqual({ ...options, without: ['noun'] });
     });

@@ -2428,7 +2428,6 @@
       "unlimited": "Tak terbatas",
       "grammarCombos": "Pencarian tata bahasa",
       "grammarCombosFree": "5 / hari",
-      "studyScenes": "Kalimat sesuai level Anda saat belajar",
       "studyOrder": "Kata paling berguna dari sebuah judul dulu",
       "included": "Termasuk"
     },
@@ -4307,8 +4306,7 @@
   "study": {
     "plus": {
       "option": "“{name}” adalah bagian dari Plus",
-      "trial": "Coba gratis 7 hari.",
-      "scenes": "Setiap hari, {count} kartu pertamamu mencari kalimat yang kata barunya hanya kata itu. Dengan Plus, semua kartu begitu."
+      "trial": "Coba gratis 7 hari."
     },
     "kana": {
       "hiragana": "Hiragana",
@@ -5444,7 +5442,7 @@
         "label": "Yang dipelajari",
         "all": "Semua katanya",
         "allAbout": "Semua kata yang layak dipelajari",
-        "cover": "Secukupnya untuk memahaminya",
+        "cover": "Sampai memahami persentase tertentu",
         "coverAbout": "Kamu tentukan seberapa banyak",
         "times": "Yang sering diulang",
         "timesAbout": "Kamu tentukan berapa kali",

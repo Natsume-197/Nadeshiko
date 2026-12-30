@@ -2428,7 +2428,6 @@
       "unlimited": "Ilimitadas",
       "grammarCombos": "Búsqueda por gramática",
       "grammarCombosFree": "5 / día",
-      "studyScenes": "Frases a tu nivel al estudiar",
       "studyOrder": "Primero las palabras más útiles de una obra",
       "included": "Incluido"
     },
@@ -4307,8 +4306,7 @@
   "study": {
     "plus": {
       "option": "«{name}» es parte de Plus",
-      "trial": "Pruébalo gratis 7 días.",
-      "scenes": "Cada día, tus {count} primeras tarjetas buscan una frase en la que solo te falte esa palabra. Con Plus, todas."
+      "trial": "Pruébalo gratis 7 días."
     },
     "kana": {
       "hiragana": "Hiragana",
@@ -5444,7 +5442,7 @@
         "label": "Qué aprender",
         "all": "Todas sus palabras",
         "allAbout": "Todas las que merece la pena aprender",
-        "cover": "Las justas para entender",
+        "cover": "Hasta entender un porcentaje",
         "coverAbout": "Tú dices cuánto",
         "times": "Las que se repiten",
         "timesAbout": "Tú dices cuántas veces",

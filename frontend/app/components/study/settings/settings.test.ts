@@ -11,7 +11,6 @@ import * as catchUpPaces from '~/composables/useCatchUpPaces';
 import * as daysAhead from '~/composables/useDaysAhead';
 import * as ownWays from '~/composables/useOwnWays';
 import * as paceItems from '~/composables/usePaceItems';
-import * as sceneChoices from '~/composables/useSceneChoices';
 import * as sourceChoices from '~/composables/useSourceChoices';
 import * as studyChoices from '~/composables/useStudyChoices';
 import * as studyDevice from '~/composables/useStudyDevice';
@@ -41,8 +40,7 @@ vi.mock('@vueuse/core', async (original) => ({
   ...(await original<typeof import('@vueuse/core')>()),
   useElementSize: () => ({ width: ref(195), height: ref(300) }),
 }));
-importedByNuxt(catchUpPaces, daysAhead, ownWays, paceItems, sceneChoices, sourceChoices, studyChoices);
-importedByNuxt(studyDevice);
+importedByNuxt(catchUpPaces, daysAhead, ownWays, paceItems, sourceChoices, studyChoices, studyDevice);
 importedByNuxt(cardDictionaries, cardProfiles, studyFace, studyRounds, studyView);
 vi.stubGlobal('useI18n', () => studyI18n);
 vi.stubGlobal('useFormat', () => ({

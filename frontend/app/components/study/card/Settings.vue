@@ -28,7 +28,6 @@ const page = defineModel<CardPart | null>('page', { required: true });
 
 const { t, locale } = useI18n();
 const choices = useStudyChoices();
-const { done: sceneNow } = useSceneChoices();
 const { all, chosen, profile, name, users, theirs, now, change, canAdd, add, duplicate, rename, remove } = props.profiles;
 
 const nameIn = <T,>(list: ReadonlyArray<{ value: T; label: string }>, value: T) => list.find((one) => one.value === value)?.label;
@@ -49,7 +48,7 @@ const values = computed((): Record<CardPart, string | undefined> => {
   return {
     look: design ?? nameIn(designs.value, OUR_DESIGN),
     front: nameIn(isOurs ? ourFronts.value : fronts.value, front),
-    scene: isOurs ? nameIn(pictures.value, options.picture) : nameIn(choices.scenes.value, sceneNow(options.scenes)),
+    scene: isOurs ? nameIn(pictures.value, options.picture) : nameIn(choices.scenes.value, options.scenes),
     answer: said.flatMap(([isOn, key]) => (isOn ? t(key) : [])).join(', ') || t('study.card.onlyBasics'),
     sound: nameIn(backSounds.value, options.backSound),
   };

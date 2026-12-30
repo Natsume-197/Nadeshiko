@@ -7,11 +7,10 @@ import {
   mdiChartBar,
   mdiCardsOutline,
   mdiLightbulbOnOutline,
-  mdiMovieOpenOutline,
   mdiRocketLaunchOutline,
   mdiThumbUpOutline,
 } from '@mdi/js';
-import { FREE_DAILY_CARD_RESCUES, FREE_DAILY_STUDY_SCENES } from '@brigadasos/nadeshiko-shared/smartSearchAccess';
+import { FREE_DAILY_CARD_RESCUES } from '@brigadasos/nadeshiko-shared/smartSearchAccess';
 import { FREE_MONTHLY_API_REQUESTS, PATRON_LIMITS, SUPPORT_TIERS, type SupportTier } from '~/utils/supportTiers';
 
 /**
@@ -52,14 +51,6 @@ const rows = computed(() => [
     icon: mdiBookOpenVariantOutline,
     label: t('support.limits.grammarCombos'),
     free: t('support.limits.grammarCombosFree'),
-    tiers: null as string[] | null,
-    shared: t('support.limits.unlimited'),
-  },
-  {
-    key: 'studyScenes',
-    icon: mdiMovieOpenOutline,
-    label: t('support.limits.studyScenes'),
-    free: t('cardHealth.daily', { count: FREE_DAILY_STUDY_SCENES }),
     tiers: null as string[] | null,
     shared: t('support.limits.unlimited'),
   },

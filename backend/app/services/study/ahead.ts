@@ -1,5 +1,4 @@
 import type { DataSource } from 'typeorm';
-import { FREE_DAILY_STUDY_SCENES } from '@brigadasos/nadeshiko-shared/smartSearchAccess';
 import type { DeckSettings } from '@brigadasos/nadeshiko-shared/studyApi';
 import { CARD_COLUMNS, comesUp, loadDayLoad, type StudyCardRow } from './cards';
 import { loadDecks, ownSettings } from './decks';
@@ -7,8 +6,6 @@ import { inTurn } from './listening';
 import { loadSupply, type NewWord, newWordsOn, newWordsToday } from './newWords';
 import {
   completeCards,
-  firstCards,
-  firstCardsLeft,
   newSlots,
   reviewOrder,
   sceneReader,
@@ -143,16 +140,10 @@ export async function studyAhead(
     ...fresh.map((slot) => ({ slot, day: dayOfWord.get(slot.wordId) ?? today })),
   ];
   const dayOf = new Map(slots.map(({ slot, day: when }) => [slot.key, when]));
-  const firstOf = new Map<number | undefined, () => boolean>();
-  if (!context.personalized) {
-    for (const { day: when } of days) firstOf.set(when, firstCards(FREE_DAILY_STUDY_SCENES));
-    firstOf.set(today, firstCards(await firstCardsLeft(db, reader.id, settings)));
-  }
-  const isFirst = (key: string) => firstOf.get(dayOf.get(key))?.() ?? false;
   const cards: AheadCard[] = [];
   for (let from = 0; from < slots.length; from += PIECE) {
     const piece = slots.slice(from, from + PIECE).map(({ slot }) => slot);
-    for (const card of await completeCards(db, piece, context, locale, { isFirst })) {
+    for (const card of await completeCards(db, piece, context, locale)) {
       cards.push({ ...card, day: dayOf.get(card.key) ?? today });
     }
   }

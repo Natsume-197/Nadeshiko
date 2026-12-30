@@ -102,28 +102,13 @@ it('gives what comes up on each of the next days, and new words for every one of
   expect(dealt(plan)).not.toHaveProperty(far as string);
 });
 
-it('looks at what a reader without Plus knows in the first ten cards of each day', async () => {
+it('looks at what the reader knows in every card of each day, without Plus too', async () => {
   await have([...Array.from({ length: 12 }, () => 0), ...Array.from({ length: 12 }, () => 1)]);
-  /** How many of today and of tomorrow. */
-  const personal = async (): Promise<number[]> => {
-    pickScenes.mockClear();
-    const days = dealt(await ahead());
-    const looked = pickScenes.mock.calls.flatMap(([, requests, by]) =>
-      by.personalized ? (requests as Array<{ key: string }>).map(({ key }) => days[key]) : [],
-    );
-    return [0, 1].map((day) => looked.filter((of) => of === day).length);
-  };
-  expect(await personal()).toEqual([10, 10]);
-
-  await TestDataSource.query(
-    `INSERT INTO "StudyReview" (client_id, user_id, card_id, rating, reviewed_at, state_before, segment_id)
-     SELECT gen_random_uuid(), user_id, id, 3, now(), 2, 5 FROM "StudyCard" WHERE user_id = $1 AND due_at < now() LIMIT 3`,
-    [reader.id],
+  const days = dealt(await ahead());
+  const looked = pickScenes.mock.calls.flatMap(([, requests, by]) =>
+    by.personalized ? (requests as Array<{ key: string }>).map(({ key }) => days[key]) : [],
   );
-  expect(await personal()).toEqual([7, 10]);
-
-  reader.tierId = 'plus';
-  expect(await personal()).toEqual([12, 12]);
+  expect([0, 1].map((day) => looked.filter((of) => of === day).length)).toEqual([12, 12]);
 });
 
 it('leaves out what is paused or removed', async () => {

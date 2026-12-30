@@ -111,8 +111,8 @@ async function chosenWords(db: DataSource, source: WantedSource, words: SourceWo
 const takesAll = ({ what, kanjiOnly, without }: SourceOptions): boolean =>
   (what === 'all' || what === 'cover') && !kanjiOnly && without.length === 0;
 
-/** The words `ids` of a show in the order that opens the most of its sentences: one with a word that is not among them
- * stays closed. Null while the sentences cannot be read. */
+/** The words `ids` of a show in the order that opens the most of its sentences, or in the one of `said`: a sentence with
+ * a word that is not among them stays closed. Null while the sentences cannot be read. */
 function unlocking(
   db: DataSource,
   userId: number,
@@ -120,10 +120,11 @@ function unlocking(
   show: StudyShow,
   { options }: WantedSource,
   ids: readonly number[],
+  said?: readonly number[],
 ): Promise<Unlocking | null> {
-  if (takesAll(options)) return unlockOrder(db, userId, understood, [show]);
+  if (takesAll(options)) return unlockOrder(db, userId, understood, [show], undefined, said);
   const { order: _order, ...which } = options;
-  return unlockOrder(db, userId, understood, [show], { key: JSON.stringify(which), ids: new Set(ids) });
+  return unlockOrder(db, userId, understood, [show], { key: JSON.stringify(which), ids: new Set(ids) }, said);
 }
 
 /** The words of a source that its reader wants, and how many it has in all. */
@@ -145,7 +146,9 @@ export async function wantedWords(
   const show = showOf(source);
   if (what !== 'cover' || !show) return wanted;
   const known = await understood();
-  const order = await unlocking(db, userId, known, show, source, ids);
+  // By the words that open the most sentences only when they go first too: it takes fewer of them.
+  const said = source.options.order === 'usual' ? undefined : mostRepeated(words, ids);
+  const order = await unlocking(db, userId, known, show, source, ids, said);
   // All of them while the sentences cannot be read, and when they are not enough to understand so much.
   if (!order || shareAfter(order, order.words.length) < amount) return wanted;
   const needed = new Set(order.words.subarray(0, wordsForShare(order, amount)));
@@ -171,6 +174,12 @@ function lotOf(wordId: number, where: number): number {
 }
 export const atRandom = (ids: readonly number[], where: number): number[] => byPlace(ids, (id) => lotOf(id, where));
 
+/** The ones that the source itself says most first. */
+function mostRepeated(words: SourceWords, ids: readonly number[]): number[] {
+  const times = new Map(words.ids.map((id, i) => [id, words.times[i] ?? 0]));
+  return byPlace(ids, (id) => -(times.get(id) ?? 0));
+}
+
 /** The ones our scenes say most first. */
 export async function mostSaid(ids: readonly number[]): Promise<number[]> {
   const counts = await sceneCounts();
@@ -190,11 +199,7 @@ export async function inSourceOrder(
   if (order === 'common') return mostSaid(ids);
   if (order === 'random') return atRandom(ids, source.id);
   const show = showOf(source);
-  if (order === 'said') {
-    const words = await sourceWords(db, source);
-    const times = new Map(words.ids.map((id, i) => [id, words.times[i] ?? 0]));
-    return byPlace(ids, (id) => -(times.get(id) ?? 0));
-  }
+  if (order === 'said') return mostRepeated(await sourceWords(db, source), ids);
   if (order === 'story') {
     const story = await inStory(db, source, await sourceWords(db, source));
     if (!story) return ids;

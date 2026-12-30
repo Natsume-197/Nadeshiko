@@ -1,5 +1,4 @@
 import type { DataSource } from 'typeorm';
-import { FREE_DAILY_STUDY_SCENES } from '@brigadasos/nadeshiko-shared/smartSearchAccess';
 import {
   type CardsLeft,
   countCards,
@@ -38,7 +37,6 @@ import { loadStudySettings, todayOf, type StudySettings } from './settings';
 import { byDeck, loadDecks, ownSettings } from './decks';
 import { inTurn, noClearScene, wordsForEar } from './listening';
 import { countNewLater, loadSupply, type NewWord, newWordsToday } from './newWords';
-import { hasPlus } from '../vocabulary/quota';
 import { sceneCounts } from './sources';
 import { countedAs } from './spokenWords';
 import { countsOf, type Day, daysOf, isEarly, loadDay, roomForReviews, roomsForAnswers } from './waiting';
@@ -462,7 +460,7 @@ export const vocabularyOf = (db: DataSource, reader: StudyReader): Promise<Cache
   getCachedUserVocabulary(db, reader.id, reader.vocabularyRevision ?? 0);
 
 export async function sceneReader(db: DataSource, reader: StudyReader) {
-  const [vocabulary, familiar, settings, decks, shows, personalized] = await Promise.all([
+  const [vocabulary, familiar, settings, decks, shows] = await Promise.all([
     vocabularyOf(db, reader),
     familiarWords(db, reader.id),
     loadStudySettings(db, reader.id),
@@ -472,13 +470,13 @@ export async function sceneReader(db: DataSource, reader: StudyReader) {
         WHERE user_id = $1 AND media_id IS NOT NULL`,
       [reader.id],
     ) as Promise<Array<{ media_id: number; current: boolean }>>,
-    hasPlus(reader),
   ]);
   /** The shows that a deck learns from now. */
   const inDecks = new Set(shows.flatMap((show) => (show.current ? show.media_id : [])));
   return {
     user: reader,
-    personalized,
+    /** Its scenes are picked by what they know. */
+    personalized: true,
     vocabulary,
     familiar,
     settings,
@@ -497,28 +495,6 @@ function fixedScene(slot: Slot, recent: readonly number[], { options }: StudySet
   if (slot.schedule.reps === 0) return slot.segmentId;
   if (options.scenes === 'same') return recent[0] ?? slot.segmentId;
   return slot.schedule.state === 'review' ? null : (recent[0] ?? null);
-}
-
-/** Which of the cards of a day look at what their reader knows, for one without Plus: the first ones to ask. */
-export function firstCards(count: number): () => boolean {
-  let left = count;
-  return () => left-- > 0;
-}
-
-/** How many of those are left today, after the cards that were answered and the ones that a page holds. */
-export async function firstCardsLeft(
-  db: DataSource,
-  userId: number,
-  settings: StudySettings,
-  have: readonly string[] = [],
-): Promise<number> {
-  const rows: Array<Pick<StudyCardRow, 'word_id' | 'reading' | 'kind'>> = await db.query(
-    `SELECT DISTINCT c.word_id, c.reading, c.kind FROM "StudyReview" r JOIN "StudyCard" c ON c.id = r.card_id
-      WHERE r.user_id = $1 AND r.reviewed_at >= $2 AND r.undone_at IS NULL AND r.rating > 0 AND r.segment_id IS NOT NULL
-      LIMIT ${FREE_DAILY_STUDY_SCENES}`,
-    [userId, daysOf(settings)[0]],
-  );
-  return Math.max(0, FREE_DAILY_STUDY_SCENES - new Set([...rows.map(keyOfRow), ...have]).size);
 }
 
 /** The next cards of a session, complete: word, scene and schedule. `have` are the cards the page still holds, each with
@@ -594,7 +570,6 @@ export async function nextStudyCards(
   const taken = [...have, ...due.map((slot) => slot.key), ...fresh.map((slot) => slot.key)];
   const byEar = await slotsByEar(db, context, settings, taken, wantedByEar);
   const reviews = due.slice(0, Math.max(0, limit - fresh.length - byEar.length));
-  const isFirst = context.personalized ? undefined : firstCards(await firstCardsLeft(db, reader.id, settings, have));
 
   // Fewer than asked for means there are no more.
   const newAfter = fresh.length < wanted ? 0 : newLeft - fresh.length;
@@ -606,7 +581,7 @@ export async function nextStudyCards(
     (left.reviewsOf.get(deckId) ?? 0) -
     reviews.filter((slot) => slot.deckId === deckId && slot.schedule.state === 'review').length;
   return {
-    cards: await completeCards(db, dealCards(reviews, [...fresh, ...byEar], newPlace), context, locale, { isFirst }),
+    cards: await completeCards(db, dealCards(reviews, [...fresh, ...byEar], newPlace), context, locale),
     counts: { ...counts, earLeft },
     more: dueAfter + newAfter + earAfter,
     moreByKind: { fresh: newAfter + earAfter, learning: learningAfter, reviews: dueAfter - learningAfter },
@@ -697,26 +672,20 @@ export async function completeCards(
   {
     sceneFor = fixedScene,
     within,
-    isFirst,
   }: {
     sceneFor?: (slot: Slot, recent: readonly number[], settings: StudySettings) => number | null;
     /** The episode the reader has just watched: each word comes by ear, with a line from there. One without a line that
      * serves comes as on any other day. */
     within?: { mediaId: number; episode: number };
-    /** Without Plus, whether this one is among the first cards of its day. Asked once for each card whose scene is
-     * picked, in their order. */
-    isFirst?: (key: string) => boolean;
   } = {},
 ): Promise<StudySessionCard[]> {
   if (slots.length === 0) return [];
   const { settings, by } = context;
   const cardSettings = new Map(slots.map((slot) => [slot.key, by.settingsOf(slot.deckId)]));
-  const first = new Set<string>();
-  /** Each deck may want its scenes from other places, and without Plus only some cards look at what their reader knows. */
+  /** Each deck may want its scenes from other places, and may not want them picked by what its reader knows. */
   async function scenesOf(asked: readonly SceneRequest[], only?: typeof within): Promise<Map<string, StudyScene[]>> {
     const isMine = ({ key }: SceneRequest) => cardSettings.get(key)?.options.scenes === 'mine';
-    const isPersonal = ({ key }: SceneRequest) =>
-      (context.personalized || first.has(key)) && cardSettings.get(key)?.options.scenes !== 'new';
+    const isPersonal = ({ key }: SceneRequest) => cardSettings.get(key)?.options.scenes !== 'new';
     const { own: _own, ...reader } = context;
     const pick = (mine: boolean, personalized: boolean) => {
       const some = asked.filter((request) => isMine(request) === mine && isPersonal(request) === personalized);
@@ -770,7 +739,6 @@ export async function completeCards(
       },
     ];
   });
-  for (const { key, segmentId } of requests) if (segmentId === null && isFirst?.(key)) first.add(key);
   const learning = slots.flatMap(({ row }) => (row && (row.state === 1 || row.state === 3) ? row.id : []));
   const now = Date.now();
   const [words, scenes, slipping, failures] = await Promise.all([

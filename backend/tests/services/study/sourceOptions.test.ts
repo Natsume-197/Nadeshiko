@@ -248,18 +248,37 @@ describe('without Plus', () => {
     expect(await next(2)).toEqual(ids(B, A));
   });
 
-  it('all the words of a show come, and what was chosen stays for the day they have it', async () => {
-    says(...Array.from({ length: 7 }, () => [A]), [B], [C], [D]);
+  it('understanding so much takes the words that are said most, and fewer of them with Plus', async () => {
+    // C and D are said most, but always with a word that they miss; A and B open a sentence each time.
+    says([A], [A], [B], [C, D, E], [C, D, E], [C, D, E]);
     const source = await add(episode());
-    await choose(source, { what: 'cover', amount: 70, kanjiOnly: true });
-    expect((await next(9)).toSorted()).toEqual(ids(A, B, D));
-    const options = { what: 'cover', amount: 70, order: 'usual', kanjiOnly: true };
-    expect(await views()).toMatchObject([{ options, words: { all: 4, total: 3, left: 3 } }]);
-    const asked = { ...episode(), options: { ...DEFAULT_SOURCE_OPTIONS, what: 'cover' as const, amount: 70 } };
-    expect(await count(asked)).toMatchObject({ sources: [{ total: 4, understood: null }] });
+    await choose(source, { what: 'cover', amount: 50 });
+    expect((await next(9)).toSorted()).toEqual(ids(C, D, E));
+    const options = { what: 'cover', amount: 50, order: 'usual' };
+    expect(await views()).toMatchObject([{ options, words: { all: 5, total: 3, left: 3 } }]);
+    const asked = { ...episode(), options: { ...DEFAULT_SOURCE_OPTIONS, what: 'cover' as const, amount: 50 } };
+    expect(await count(asked)).toMatchObject({ sources: [{ total: 3, understood: 0 }] });
 
     await hasPlus(true);
-    expect(await count(asked)).toMatchObject({ sources: [{ total: 1, understood: 0 }] });
+    expect((await next(9)).toSorted()).toEqual(ids(A, B));
+    expect(await count(asked)).toMatchObject({ sources: [{ total: 2, understood: 0 }] });
+    // With another order first, it is the ones said most again.
+    await choose(source, { what: 'cover', amount: 50, order: 'story' });
+    expect(await next(9)).toEqual(ids(C, D, E));
+  });
+
+  it('what they understand already counts, and a word left out closes its sentences', async () => {
+    says([A], [B], [B], [C, D], [C, D]);
+    const source = await add(episode());
+    await know(B);
+    await choose(source, { what: 'cover', amount: 40 });
+    expect(await next(9)).toEqual([]);
+    await choose(source, { what: 'cover', amount: 80 });
+    expect((await next(9)).toSorted()).toEqual(ids(C, D));
+    // Without C, only A is left to open one.
+    await choose(source, { what: 'cover', amount: 60, without: ['adverb'] });
+    expect(await next(9)).toContain(A.id);
+    expect(await next(9)).not.toContain(C.id);
   });
 
   it('a list goes on as it was', async () => {

@@ -20,8 +20,7 @@ export const FRONT_SOUNDS = ['none', 'new', 'word', 'scene'] as const;
 /** The same with the answer. */
 export const BACK_SOUNDS = ['none', 'scene', 'word', 'both'] as const;
 /** Which scene a card shows: the clearest one it has not shown lately, looking for one where its word is the only new one
- * (`best`, which is part of Plus: without it, only the first cards of a day do) or without looking (`new`), one of the
- * reader's shows before any other, or always the same. */
+ * (`best`) or without looking (`new`), one of the reader's shows before any other, or always the same. */
 export const SCENE_CHOICES = ['best', 'new', 'mine', 'same'] as const;
 /** The order due cards come in. */
 export const STUDY_ORDERS = ['due', 'fragile', 'sure', 'hardest', 'easiest', 'common', 'random'] as const;
@@ -372,12 +371,10 @@ export const DEFAULT_SOURCE_OPTIONS: Readonly<SourceOptions> = {
   kanjiOnly: false,
   without: [],
 };
-/** What the options of a show do without Plus, which is what puts the words that open the most sentences first and stops
- * at the ones it takes to understand so much: all its words come, the ones it says most first. What the reader chose
- * stays as it is, for when they have Plus. */
+/** What the options of a show do without Plus, which is what puts the words that open the most sentences first: the ones
+ * it says most go first. What the reader chose stays as it is, for when they have Plus. */
 export const withoutPlus = (options: SourceOptions): SourceOptions => ({
   ...options,
-  ...(options.what === 'cover' ? { what: 'all', amount: 0 } : {}),
   ...(options.order === 'usual' ? { order: 'said' } : {}),
 });
 /** What each way of choosing begins with, and the most it can be. */

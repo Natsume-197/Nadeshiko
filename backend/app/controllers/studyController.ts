@@ -415,7 +415,7 @@ export async function getStudyScenes(req: Request, res: Response): Promise<void>
     ],
     {
       ...reader,
-      personalized: reader.personalized && wanted !== 'new',
+      personalized: wanted !== 'new',
       own: wanted === 'mine' ? reader.inDecks : undefined,
     },
   );
