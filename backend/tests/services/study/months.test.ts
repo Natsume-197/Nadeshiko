@@ -609,22 +609,32 @@ async function checkCards(life: Life) {
   if (moved > 0) life.wrong('dates that would move though nothing has changed', moved);
 }
 
-/** The day so far: no deck went over what it can have, wherever its cards went after, and the start page counts what there
- * is. */
-async function checkDay(life: Life) {
-  const settings = await life.settings();
-  const from = studyDayStart(await life.dayOf(life.now), settings.timeZone, settings.dayStartHour);
-  const done: Array<{ deck: number; fresh: number; reviews: number; answers: number }> = await TestDataSource.query(
+/** What each deck has had of the day that it is now. */
+async function dayOfDecks(life: Life) {
+  const { timeZone, dayStartHour } = await life.settings();
+  const from = studyDayStart(await life.dayOf(life.now), timeZone, dayStartHour);
+  const rows: Array<{ deck: number; fresh: number; reviews: number; answers: number }> = await TestDataSource.query(
     `SELECT r.deck_id AS deck, count(DISTINCT c.id) FILTER (WHERE state_before = 0)::int AS fresh,
             count(DISTINCT c.id) FILTER (WHERE state_before = 2)::int AS reviews, count(*)::int AS answers
        FROM "StudyReview" r JOIN "StudyCard" c ON c.id = r.card_id
       WHERE r.user_id = $1 AND reviewed_at >= $2 AND undone_at IS NULL AND rating > 0 GROUP BY 1`,
     [life.user.id, new Date(from)],
   );
+  return { from, rows };
+}
+
+/** The day so far: no deck went over what it can have, wherever its cards went after, and the start page counts what there
+ * is. A deck can have had more before they came, with other settings or on a device that was away, but gets none on top. */
+async function checkDay(life: Life, before: Awaited<ReturnType<typeof dayOfDecks>>) {
+  const settings = await life.settings();
+  const { from, rows: done } = await dayOfDecks(life);
   for (const row of life.now < life.mixedUntil ? [] : done) {
     const { newPerDay, options } = settingsIn(settings, life.decks.find(({ id }) => id === row.deck)?.settings ?? {});
-    if (row.fresh > newPerDay) life.wrong('too many new words', { row, newPerDay });
-    if (options.maxReviews > 0 && row.reviews > options.maxReviews) life.wrong('too many reviews', { row, options });
+    const had = before.from === from ? before.rows.find(({ deck }) => deck === row.deck) : undefined;
+    if (row.fresh > Math.max(newPerDay, had?.fresh ?? 0)) life.wrong('too many new words', { row, had, newPerDay });
+    if (options.maxReviews > 0 && row.reviews > Math.max(options.maxReviews, had?.reviews ?? 0)) {
+      life.wrong('too many reviews', { row, had, options });
+    }
   }
   const { today, counts, decks } = await studySummary(TestDataSource, life.user, settings);
   const answers = done.reduce((sum, row) => sum + row.answers, 0);
@@ -651,6 +661,7 @@ async function play(life: Life) {
       );
     }
     if (life.chance(0.12)) continue;
+    const before = await dayOfDecks(life);
     const comeBack = life.chance(0.25) ? await away(life) : null;
     for (let times = life.chance(0.3) ? 2 : 1; times > 0; times--) {
       await visit(life, life.chance(0.2) ? 5 + Math.floor(life.upTo(15)) : 400);
@@ -660,7 +671,7 @@ async function play(life: Life) {
       await comeBack();
       // The dates of before were given without knowing of its answers.
       life.isChanged = true;
-    } else await checkDay(life);
+    } else await checkDay(life, before);
     await checkCards(life);
     if (life.chance(0.6)) {
       await meddle(life);
