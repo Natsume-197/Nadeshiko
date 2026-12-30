@@ -175,6 +175,7 @@ watch(() => account.userId, load);
         @source="(deck, source) => windows?.source(deck, source)"
         @active="actions.setActive"
         @remove-source="actions.removeSource"
+        @episode="(deck, source, change) => study.setSourceEpisode(deck.id, source, change)"
         @resume-anki="(resumed) => changeAnki(() => anki.resume(resumed.flatMap(({ view }) => view?.id ?? [])))"
         @turn-on-fsrs="({ view }) => view && changeAnki(() => anki.choose(view.name))"
         @leave-kept="({ kept: left }) => left && anki.leaveKept(left.id)"

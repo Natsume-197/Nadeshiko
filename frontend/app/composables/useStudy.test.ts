@@ -2,7 +2,7 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { effectScope, reactive } from 'vue';
 import { DEFAULT_SOURCE_OPTIONS } from '@brigadasos/nadeshiko-shared/studyApi';
-import { NOON, settings, studyDeck, summary } from '../../test/study-fixtures';
+import { NOON, settings, studyDeck, studySource, summary } from '../../test/study-fixtures';
 import { posthog } from '~/utils/posthogClient';
 import type { StudyAnswer, StudySettings } from '~/utils/study';
 import { StudyOutbox } from '~/utils/studyQueue';
@@ -188,6 +188,19 @@ describe('the decks', () => {
       ['POST /sources/8/restore', undefined],
     ]);
     expect(study.summary.value?.cards).toBe(4);
+  });
+
+  test('an episode shows at once, and of several presses only the last one that waits is sent', async () => {
+    const source = studySource({ id: 8, episodes: { now: 1, first: 1, last: 12, list: null } });
+    const study = useStudy();
+    study.summary.value = summary({ decks: [studyDeck({ id: 3, sources: [source] })] });
+    const shown = () => study.summary.value?.decks[0]?.sources[0];
+    const presses = [2, 3, 4].map((episode) => study.setSourceEpisode(3, shown() ?? source, { episode }));
+    expect(shown()?.episodes?.now).toBe(4);
+    await Promise.all(presses);
+    expect(calls.filter(([call]) => call === 'PATCH /sources/8')).toEqual([
+      ['PATCH /sources/8', { options: { ...source.options, episode: 4 } }],
+    ]);
   });
 
   test('the history is cleared and brought back with the moment when it was', async () => {

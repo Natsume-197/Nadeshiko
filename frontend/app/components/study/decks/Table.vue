@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { mdiPlus } from '@mdi/js';
-import type { StudySettings, StudySource, StudySummary } from '~/utils/study';
+import type { SourceOptions, StudySettings, StudySource, StudySummary } from '~/utils/study';
 import { COUNTS, type Deck } from '~/utils/studyDecks';
 
 /** The decks of the reader, one under another as Anki has them, and a new one. */
@@ -23,6 +23,7 @@ const emit = defineEmits<{
   source: [deck: Deck, source: StudySource];
   active: [source: StudySource, active: boolean];
   removeSource: [source: StudySource];
+  episode: [deck: Deck, source: StudySource, change: Partial<SourceOptions>];
   resumeAnki: [decks: readonly Deck[]];
   turnOnFsrs: [deck: Deck];
   leaveKept: [deck: Deck];
@@ -80,6 +81,7 @@ const notesFor = (deck: Deck) => [
         @source="emit('source', deck, $event)"
         @active="(source, active) => emit('active', source, active)"
         @remove-source="emit('removeSource', $event)"
+        @episode="(source, change) => emit('episode', deck, source, change)"
         @resume-anki="emit('resumeAnki', [deck])"
         @turn-on-fsrs="emit('turnOnFsrs', deck)"
         @leave-kept="emit('leaveKept', deck)"

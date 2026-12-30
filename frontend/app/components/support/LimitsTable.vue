@@ -7,6 +7,7 @@ import {
   mdiChartBar,
   mdiCardsOutline,
   mdiLightbulbOnOutline,
+  mdiTelevisionPlay,
   mdiRocketLaunchOutline,
   mdiThumbUpOutline,
 } from '@mdi/js';
@@ -58,6 +59,14 @@ const rows = computed(() => [
     key: 'studyOrder',
     icon: mdiLightbulbOnOutline,
     label: t('support.limits.studyOrder'),
+    free: '—',
+    tiers: null as string[] | null,
+    shared: t('support.limits.included'),
+  },
+  {
+    key: 'studyEpisodes',
+    icon: mdiTelevisionPlay,
+    label: t('support.limits.studyEpisodes'),
     free: '—',
     tiers: null as string[] | null,
     shared: t('support.limits.included'),

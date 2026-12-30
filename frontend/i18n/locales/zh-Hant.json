@@ -2429,6 +2429,7 @@
       "grammarCombos": "文法搜尋",
       "grammarCombosFree": "5次 / 天",
       "studyOrder": "優先學習作品中最有用的單字",
+      "studyEpisodes": "優先學習下一集的單字",
       "included": "包含"
     },
     "faq": {
@@ -5456,6 +5457,13 @@
       },
       "cover": "你能看懂",
       "coverOf": "{share} 的句子",
+      "byEpisode": "按集學習",
+      "byEpisodeAbout": "先學你接下來要看的那一集的單字",
+      "episodeNow": "集數",
+      "byAniList": "依據你的 AniList",
+      "byMal": "依據你的 MyAnimeList",
+      "backTo": "{list}：{number}",
+      "connect": "連結 AniList 或 MyAnimeList",
       "coverNow": "現在 {share}",
       "atLeast": "至少出現",
       "times": "次",

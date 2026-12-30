@@ -20,9 +20,10 @@ const { sourceName } = useStudySourceName();
 const { orders } = useSourceChoices();
 
 const rows = computed(() =>
-  props.sources.map(({ key, source }) => {
+  props.sources.map(({ key, source, options }) => {
     const count = props.counted?.of.get(key);
     const about: string[] = [];
+    if (options.byEpisode && count?.episodes) about.push(t('study.source.episode', { number: count.episodes.now }));
     if (count && count.total === 0) about.push(t('study.source.noWords'));
     else if (count) {
       const [some, all] = [formatNumber(count.total), formatNumber(count.all)];

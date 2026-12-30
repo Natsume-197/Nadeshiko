@@ -2429,6 +2429,7 @@
       "grammarCombos": "文法検索",
       "grammarCombosFree": "5回 / 日",
       "studyOrder": "作品の役立つ単語から学習",
+      "studyEpisodes": "次に見るエピソードの単語から学習",
       "included": "あり"
     },
     "faq": {
@@ -5456,6 +5457,13 @@
       },
       "cover": "理解できる文",
       "coverOf": "{share}",
+      "byEpisode": "エピソードごとに学習",
+      "byEpisodeAbout": "次に見るエピソードの単語から学びます",
+      "episodeNow": "エピソード",
+      "byAniList": "AniListに合わせています",
+      "byMal": "MyAnimeListに合わせています",
+      "backTo": "{list}：{number}",
+      "connect": "AniListかMyAnimeListを連携",
       "coverNow": "今は{share}",
       "atLeast": "出てくる回数（最低）",
       "times": "回",

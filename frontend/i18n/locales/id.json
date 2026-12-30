@@ -2429,6 +2429,7 @@
       "grammarCombos": "Pencarian tata bahasa",
       "grammarCombosFree": "5 / hari",
       "studyOrder": "Kata paling berguna dari sebuah judul dulu",
+      "studyEpisodes": "Kata dari episode berikutnya dulu",
       "included": "Termasuk"
     },
     "faq": {
@@ -5456,6 +5457,13 @@
       },
       "cover": "Kamu akan memahami",
       "coverOf": "{share} kalimatnya",
+      "byEpisode": "Belajar per episode",
+      "byEpisodeAbout": "Pelajari dulu kata-kata dari episode yang akan kamu tonton",
+      "episodeNow": "Episode",
+      "byAniList": "Sesuai AniList kamu",
+      "byMal": "Sesuai MyAnimeList kamu",
+      "backTo": "{list}: {number}",
+      "connect": "Hubungkan AniList atau MyAnimeList",
       "coverNow": "Sekarang {share}",
       "atLeast": "Diucapkan minimal",
       "times": "kali",

@@ -1,7 +1,7 @@
 import type { AnkiDeckView } from '@brigadasos/nadeshiko-shared/ankiDeck';
 import type { AnkiKeptDeck } from '@brigadasos/nadeshiko-shared/ankiKept';
 import { DEFAULT_LEARN_AHEAD_MINUTES, LEARN_AHEAD_MS } from '@brigadasos/nadeshiko-shared/study';
-import type { SourceWordsView } from '@brigadasos/nadeshiko-shared/studyApi';
+import type { SourceEpisodes, SourceOptions, SourceWordsView } from '@brigadasos/nadeshiko-shared/studyApi';
 import type { DeckNumbers, SourceName, StudyDeck, StudySettings, StudySource, StudySummary } from '~/utils/study';
 
 /** The decks of the start page. Each one has the sources that give it new words, and can have a deck of the reader's Anki
@@ -115,6 +115,18 @@ export const toGo = ({ total, known, mature, young, out }: SourceWordsView): num
 /** How much of it is done, from 0 to 1: learned here, known already, or not wanted. */
 export const shareDone = ({ total, known, mature, out }: SourceWordsView): number =>
   total > 0 ? (known + mature + out) / total : 0;
+
+/** The episode that a show is studied at. The one they chose holds until their AniList or MyAnimeList says another. */
+export function episodeAt({ first, last, list }: SourceEpisodes, { episode, listAt }: SourceOptions): number {
+  const isChosen = episode !== null && (list === null || list === listAt);
+  return Math.min(last, Math.max(first, isChosen ? episode : (list ?? first)));
+}
+/** What is saved when they choose an episode. The one of their list follows it from then on. */
+export const chooseEpisode = ({ list }: SourceEpisodes, episode: number): Pick<SourceOptions, 'episode' | 'listAt'> =>
+  episode === list ? { episode: null, listAt: null } : { episode, listAt: list };
+/** The episodes of a source that goes one at a time, or null for one that is studied whole, as all are without Plus. */
+export const episodesOf = ({ episodes, options }: Pick<StudySource, 'episodes' | 'options'>, isPlus: boolean) =>
+  (isPlus && options.byEpisode && episodes) || null;
 
 /** The letters that stand for a list where a show has its cover: its level, or how many thousand words it has. */
 export function listMark(list: string): string {

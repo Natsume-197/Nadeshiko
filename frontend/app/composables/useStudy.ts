@@ -7,10 +7,12 @@ import {
   type StudyDeck,
   type StudySettings,
   type StudySettingsPatch,
+  type StudySource,
   type StudySummary,
 } from '~/utils/study';
 import { apiErrorStatus, handleApiError } from '~/utils/apiError';
 import { posthog } from '~/utils/posthogClient';
+import { episodeAt } from '~/utils/studyDecks';
 import { deliver, StudyOutbox } from '~/utils/studyQueue';
 
 /** What the reader studies and how: the state behind the start page and its settings. */
@@ -219,6 +221,34 @@ export function useStudy() {
     return change('study:source-update-failed', () => studyApi.updateSource(id, { options }));
   };
 
+  /** Each press of its buttons shows at once, and only the last one of those that wait is sent. */
+  const episodes = new Map<number, SourceOptions>();
+  function setSourceEpisode(
+    deck: number,
+    { id, options }: Pick<StudySource, 'id' | 'options'>,
+    chosen: Partial<SourceOptions>,
+  ): Promise<boolean> {
+    const wanted = { ...options, ...chosen };
+    episodes.set(id, wanted);
+    show(deck, (one) => ({
+      ...one,
+      sources: one.sources.map((source) =>
+        source.id === id && source.episodes
+          ? {
+              ...source,
+              options: wanted,
+              episodes: { ...source.episodes, now: episodeAt(source.episodes, wanted) },
+            }
+          : source,
+      ),
+    }));
+    return change('study:source-update-failed', async () => {
+      if (episodes.get(id) !== wanted) return;
+      posthog.capture('study_source_options_set', { ...wanted });
+      await studyApi.updateSource(id, { options: wanted });
+    });
+  }
+
   /** A course of kana is always read. Writing it by hand is more to do, for who wants it. */
   function setKanaWriting(deck: number, id: number, isOn: boolean): Promise<boolean> {
     const skill = isOn ? 'both' : 'recognition';
@@ -269,6 +299,7 @@ export function useStudy() {
     restoreSource,
     setSourceActive,
     setSourceOptions,
+    setSourceEpisode,
     setKanaWriting,
     orderSources,
   };

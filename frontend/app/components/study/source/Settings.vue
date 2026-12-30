@@ -2,11 +2,11 @@
 import { mdiCheck } from '@mdi/js';
 import { SOURCE_AMOUNTS, withoutPlus, WORD_KINDS, type KanjiSelection } from '@brigadasos/nadeshiko-shared/studyApi';
 import { isShow } from '~/composables/useSourceChoices';
-import type { CountedSource, SourceName, SourceOptions, WordKind } from '~/utils/study';
+import type { CountedSource, SourceName, SourceOptions, StudySource, WordKind } from '~/utils/study';
 
 /** Which words of a source come, and which of them go first. */
 const props = defineProps<{
-  source: SourceName;
+  source: SourceName & Pick<StudySource, 'episodes'>;
   /** What it gives as it is now. Null until it is known. */
   counted: CountedSource | null;
   /** Its deck takes the words of all of them together, by an order of its own. */
@@ -51,6 +51,16 @@ const order = computed({
     const choice = firsts.value.find((one) => one.value === value);
     locked.value = choice?.plus ? choice.label : null;
     if (!choice?.plus && value !== does.value.order) set({ order: value });
+  },
+});
+/** Of a show with more than one. A new source has them once it is counted. */
+const episodes = computed(() => props.counted?.episodes ?? props.source.episodes);
+const isEpisodeLocked = ref(false);
+const byEpisode = computed({
+  get: () => does.value.byEpisode,
+  set: (value) => {
+    if (props.plus) set({ byEpisode: value });
+    else isEpisodeLocked.value = true;
   },
 });
 const kanjiSkills = computed(() =>
@@ -199,6 +209,16 @@ function toggle(kind: WordKind) {
       </div>
     </StudyGroup>
     <StudyGroup v-else :title="t('study.source.group')">
+      <StudyLine v-if="episodes" :name="t('study.source.byEpisode')" :about="t('study.source.byEpisodeAbout')">
+        <span class="source-settings__switch">
+          <StudyPlusMark v-if="!plus" />
+          <StudySwitch v-model="byEpisode" :label="t('study.source.byEpisode')" data-testid="study-source-by-episode" />
+        </span>
+        <template v-if="isEpisodeLocked" #under>
+          <StudyPlusNote :title="t('study.plus.option', { name: t('study.source.byEpisode') })" :text="t('study.plus.trial')" feature="study_episode" placement="study_source_episode" apart class="source-settings__plus" />
+        </template>
+      </StudyLine>
+      <StudySourceEpisode v-if="episodes && byEpisode" :episodes="episodes" :options="model" class="source-settings__episode" @choose="set" />
       <StudyLine :name="t('study.source.what.label')">
         <StudySelect v-model="what" :options="whats" :name="t('study.source.what.label')" test-id="study-source-what" />
       </StudyLine>
@@ -294,6 +314,20 @@ function toggle(kind: WordKind) {
   color: var(--study-due);
 }
 
+.source-settings__switch {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 12px;
+}
+
+.source-settings__episode {
+  padding: 10px 20px;
+  border-top: 1px solid var(--study-line);
+  font-size: 15px;
+  font-weight: 600;
+}
+
 .source-settings__plus {
   margin-block: 6px 4px;
 }
@@ -384,6 +418,13 @@ function toggle(kind: WordKind) {
   }
 
   .source-settings__cover strong {
+    font-weight: 500;
+  }
+
+  .source-settings__episode {
+    padding-inline: 16px;
+    border-top: 0;
+    font-size: 15.5px;
     font-weight: 500;
   }
 

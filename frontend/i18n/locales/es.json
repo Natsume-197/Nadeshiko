@@ -2429,6 +2429,7 @@
       "grammarCombos": "Búsqueda por gramática",
       "grammarCombosFree": "5 / día",
       "studyOrder": "Primero las palabras más útiles de una obra",
+      "studyEpisodes": "Primero las palabras de tu próximo episodio",
       "included": "Incluido"
     },
     "faq": {
@@ -5456,6 +5457,13 @@
       },
       "cover": "Entenderás",
       "coverOf": "el {share} de sus frases",
+      "byEpisode": "Estudiar por episodio",
+      "byEpisodeAbout": "Aprende primero las palabras del episodio que vas a ver",
+      "episodeNow": "Episodio",
+      "byAniList": "Según tu AniList",
+      "byMal": "Según tu MyAnimeList",
+      "backTo": "{list}: {number}",
+      "connect": "Conectar AniList o MyAnimeList",
       "coverNow": "Ahora, el {share}",
       "atLeast": "Dichas al menos",
       "times": "vez | veces",

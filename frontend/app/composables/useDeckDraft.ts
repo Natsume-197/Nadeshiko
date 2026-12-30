@@ -49,10 +49,11 @@ export function useDeckDraft() {
     },
     setOptions,
     updateSource,
-    /** What one has goes for the rest too. */
+    /** What one has goes for the rest too, but for the episode it is at. */
     useForAll(options: SourceOptions, kanji?: { skill: KanjiSelection['skill']; unit?: KanjiSelection['unit'] }) {
       sources.value = sources.value.map((one) => {
-        const nextOptions = { ...options, without: [...options.without] };
+        const { episode, listAt } = one.options;
+        const nextOptions = { ...options, without: [...options.without], episode, listAt };
         if (!kanji || !one.source.kanji) return { ...one, options: nextOptions };
         const { unit: _oldUnit, previous, ...rest } = one.source.kanji;
         const wordUnit = kanji.unit === 'word' || kanji.unit === 'homophones';

@@ -33,6 +33,7 @@ vi.stubGlobal('useFormat', () => ({
 }));
 vi.stubGlobal('useMediaName', () => ({ mediaName: ({ nameEn }: { nameEn: string }) => nameEn }));
 vi.stubGlobal('useLocalePath', () => (path: string) => path);
+vi.stubGlobal('useTrackerSync', () => ({ state: ref({ connection: null }), load: vi.fn() }));
 vi.stubGlobal('usePhone', () => ref(false));
 vi.stubGlobal('usePostHog', () => undefined);
 const push = vi.fn();
@@ -478,6 +479,22 @@ describe('a new deck', () => {
       ['bocchi', 'all'],
     ]);
     expect(created().settings).toEqual({ newOrder: 'turns' });
+  });
+
+  test('studying by episode goes for all, and each one stays at its own', async () => {
+    countOf = () => ({ episodes: { now: 5, first: 1, last: 12, list: null } });
+    const it = await open({ way: 'show' });
+    await it.press('study-show-bocchi', 'study-show-note', 'study-new-next', 'study-each-0', 'study-source-by-episode');
+    await it.at('study-episode').get('input').setValue('5');
+    await it.press('study-new-for-all');
+    expect(it.text('study-each-0')).toContain('Episode 5');
+    await it.press('study-new-next');
+    await it.at('study-new-name').setValue('Anime');
+    await it.finish();
+    expect(created().sources.map(({ options }) => [options?.byEpisode, options?.episode])).toEqual([
+      [true, 5],
+      [true, null],
+    ]);
   });
 
   test('what one has can go for all', async () => {

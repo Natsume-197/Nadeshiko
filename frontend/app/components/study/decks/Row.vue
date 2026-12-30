@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { mdiChevronRight, mdiPlus } from '@mdi/js';
 import type { AnkiDeckNote } from '~/composables/useAnkiDeckNews';
-import type { StudySettings, StudySource, StudySummary } from '~/utils/study';
+import type { SourceOptions, StudySettings, StudySource, StudySummary } from '~/utils/study';
 import { canStudy, COUNTS, type Deck, earlyFor } from '~/utils/studyDecks';
 
 /** A deck of the start page: what it has for today, which a press begins, and the sources of its words, which open under
@@ -28,6 +28,7 @@ const emit = defineEmits<{
   source: [source: StudySource];
   active: [source: StudySource, active: boolean];
   removeSource: [source: StudySource];
+  episode: [source: StudySource, change: Partial<SourceOptions>];
   resumeAnki: [];
   turnOnFsrs: [];
   leaveKept: [];
@@ -85,10 +86,12 @@ useDragOrder(list, { isOn: () => isInOrder.value && !props.busy, move });
           :source="source"
           :place="isInOrder ? { at: i, of: sources.length } : null"
           :busy="busy"
+          :plus="summary.plus"
           @settings="emit('source', source)"
           @active="emit('active', source, $event)"
           @move="move(i, $event)"
           @remove="emit('removeSource', source)"
+          @episode="emit('episode', source, $event)"
         />
       </ul>
       <button v-else type="button" class="deck__add" data-testid="study-deck-first-source" @click="emit('add')">

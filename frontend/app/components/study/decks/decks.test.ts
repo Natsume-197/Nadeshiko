@@ -38,6 +38,9 @@ vi.stubGlobal('useFormat', () => ({
 }));
 vi.stubGlobal('useMediaName', () => ({ mediaName: ({ nameEn }: { nameEn: string }) => nameEn }));
 vi.stubGlobal('useLocalePath', () => (path: string) => path);
+/** The AniList or MyAnimeList of who reads. */
+const tracker = ref<{ connection: { provider: string } | null } | null>(null);
+vi.stubGlobal('useTrackerSync', () => ({ state: tracker, load: vi.fn() }));
 vi.stubGlobal('usePhone', () => ref(false));
 vi.stubGlobal('useCardTemplates', () => ({ offered: [] }));
 vi.stubGlobal('usePostHog', () => undefined);
@@ -72,6 +75,12 @@ const BOCCHI = studySource({
   words: { all: 3_276, total: 3_276, known: 300, mature: 1_000, young: 96, left: 1_700, out: 72 },
 });
 const N5 = studySource({ id: 22, words: { all: 700, total: 313, known: 0, mature: 0, young: 0, left: 313, out: 0 } });
+/** Studied one episode at a time, with a list that says they have watched the four first ones. */
+const BY_EPISODE = {
+  ...BOCCHI,
+  episodes: { now: 5, first: 1, last: 12, list: 5 },
+  options: { ...BOCCHI.options, byEpisode: true },
+};
 const IMMERSION = studyDeck({ id: 3, name: 'Immersion', sources: [BOCCHI, N5] });
 
 const HIRAGANA = studySource({
@@ -95,19 +104,20 @@ beforeEach(() => {
   said.length = 0;
   total = 1_498;
   known.value = { names: ['Mining::日本語'] };
+  tracker.value = { connection: null };
   vi.clearAllMocks();
 });
 
 describe('the table', () => {
   function table(
     decks: StudyDeck[],
-    { open = [3], anki = [] as AnkiDeckView[], left = [] as AnkiKeptDeck[], options = {} } = {},
+    { open = [3], plus = true, anki = [] as AnkiDeckView[], left = [] as AnkiKeptDeck[], options = {} } = {},
   ) {
     return mount(Table, {
       attachTo: document.body,
       props: {
         decks: decksOf({ decks }, anki, left),
-        summary: summary({ decks }),
+        summary: summary({ decks, plus }),
         settings: settings({ options: options as never }),
         isOpen: (id: number) => open.includes(id),
         busy: false,
@@ -153,6 +163,49 @@ describe('the table', () => {
     expect(source.get('.source__name').text()).toBe('Hiragana');
     expect(source.get('.source__facts').text()).toBe('12 of 104 kana');
     expect(source.find('.source__counts').exists()).toBe(false);
+  });
+
+  test('a show that goes one episode at a time says which, and changes it from its menu', async () => {
+    tracker.value = { connection: { provider: 'ANILIST' } };
+    const page = table([{ ...IMMERSION, sources: [BY_EPISODE, N5] }]);
+    const show = at(page, 'study-source-21');
+    expect(show.get('.source__name').text()).toBe('BOCCHI');
+    expect(show.get('.source__facts').text()).toBe('AnimeEpisode 53,276 words42%');
+    expect(show.get('.is-episode').text()).toBe('Episode 5');
+    expect(read(page, 'study-episode-list')).toBe('From your AniList');
+    // The number there is of the episode, and the page has all of them.
+    expect(read(page, 'study-source-words')).toBe('See its words');
+    const [less, more] = at(page, 'study-episode').findAll('button');
+    await more?.trigger('click');
+    await less?.trigger('click');
+    expect(page.emitted('episode')?.map((said) => said[2])).toEqual([
+      { episode: 6, listAt: 5 },
+      { episode: 4, listAt: 5 },
+    ]);
+    expect(page.findAll('[data-testid="study-episode"]')).toHaveLength(1);
+  });
+
+  test('what was chosen by hand goes back to the list', async () => {
+    tracker.value = { connection: { provider: 'MAL' } };
+    const options = { ...BY_EPISODE.options, episode: 8, listAt: 5 };
+    const page = table([{ ...IMMERSION, sources: [{ ...BY_EPISODE, options }] }]);
+    expect(at(page, 'study-episode').get('input').element.value).toBe('8');
+    expect(read(page, 'study-episode-back')).toBe('From your MyAnimeList: 5');
+    await at(page, 'study-episode-back').trigger('click');
+    expect(page.emitted('episode')?.[0]?.[2]).toEqual({ episode: null, listAt: null });
+  });
+
+  test('without a list it offers to connect one', () => {
+    const source = { ...BY_EPISODE, episodes: { ...BY_EPISODE.episodes, now: 1, list: null } };
+    const page = table([{ ...IMMERSION, sources: [source] }]);
+    expect(read(page, 'study-episode-connect')).toBe('Connect AniList or MyAnimeList');
+    expect(at(page, 'study-episode-connect').attributes('href')).toBe('/user/connections');
+  });
+
+  test('without Plus it is a show as any other', () => {
+    const page = table([{ ...IMMERSION, sources: [BY_EPISODE] }], { plus: false });
+    expect(at(page, 'study-source-21').get('.source__facts').text()).toBe('Anime12 episodes3,276 words42%');
+    expect(at(page, 'study-episode').exists()).toBe(false);
   });
 
   test('its sources can be put in another order while they come in one', async () => {
@@ -435,6 +488,26 @@ describe('the windows', () => {
     expect(study.setKanaWriting).toHaveBeenLastCalledWith(4, 23, true);
   });
 
+  test('a show is studied by episode from its settings, saved with the rest', async () => {
+    const show = { ...BY_EPISODE, options: BOCCHI.options, episodes: { ...BY_EPISODE.episodes, now: 1, list: null } };
+    const { page, deck } = windows([studyDeck({ id: 3, sources: [show] })]);
+    page.vm.source(deck(3), show);
+    await flushPromises();
+    expect(at(page, 'study-episode').exists()).toBe(false);
+    await at(page, 'study-source-by-episode').trigger('click');
+    await at(page, 'study-episode').get('input').setValue('5');
+    expect(study.setSourceOptions).not.toHaveBeenCalled();
+    await at(page, 'study-source-save').trigger('click');
+    expect(study.setSourceOptions).toHaveBeenLastCalledWith(21, { ...BOCCHI.options, byEpisode: true, episode: 5 });
+  });
+
+  test('a list has no episodes to go by', async () => {
+    const { page, deck } = windows([IMMERSION]);
+    page.vm.source(deck(3), N5);
+    await flushPromises();
+    expect(at(page, 'study-source-by-episode').exists()).toBe(false);
+  });
+
   test('a deck gets another name', async () => {
     const { page, deck } = windows([IMMERSION]);
     page.vm.rename(deck(3));
@@ -486,6 +559,15 @@ describe('the windows', () => {
       await it.choose('study-source-what', 'Until you understand a percentage');
       expect(at(it.page, 'study-source-cover').exists()).toBe(true);
       expect(await it.saved()).toEqual({ ...BOCCHI.options, what: 'cover', amount: 80, order: 'story' });
+    });
+
+    test('going by episode is part of it, and what they had waits', async () => {
+      const it = await open(BY_EPISODE);
+      expect(at(it.page, 'study-source-by-episode').attributes('aria-checked')).toBe('false');
+      await at(it.page, 'study-source-by-episode').trigger('click');
+      expect(read(it.page, 'study-plus-note')).toContain('“Study by episode” is part of Plus');
+      expect(at(it.page, 'study-episode').exists()).toBe(false);
+      expect(await it.saved()).toEqual(BY_EPISODE.options);
     });
 
     test('what they chose with it waits for it, whatever else they change', async () => {

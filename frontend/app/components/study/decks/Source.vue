@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import type { StudySource } from '~/utils/study';
+import type { SourceOptions, StudySource } from '~/utils/study';
 import { mediaBrowsePath } from '~/utils/routes';
-import { shareDone, toGo, wordsPath } from '~/utils/studyDecks';
+import { episodesOf, shareDone, toGo, wordsPath } from '~/utils/studyDecks';
 
 /** A source of a deck: what it is, and how far its words are. */
 const props = defineProps<{
@@ -9,8 +9,10 @@ const props = defineProps<{
   /** Where it stands among the ones that come in order, which can be put in another. */
   place: { at: number; of: number } | null;
   busy: boolean;
+  /** They have Plus. */
+  plus: boolean;
 }>();
-const emit = defineEmits<{ settings: []; active: [active: boolean]; move: [to: number]; remove: [] }>();
+const emit = defineEmits<{ settings: []; active: [active: boolean]; move: [to: number]; remove: []; episode: [change: Pick<SourceOptions, 'episode' | 'listAt'>] }>();
 
 const { t } = useI18n();
 const { formatNumber, formatPercent } = useFormat();
@@ -25,13 +27,19 @@ const to = computed(() => {
   if (!media) return localePath(wordsPath(props.source));
   return localePath(mediaBrowsePath(media, media.film ? null : episode));
 });
+/** The one they are at, when they go one at a time. Its words are the ones that are counted here. */
+const episode = computed(() => {
+  const now = episodesOf(props.source, props.plus)?.now;
+  return now === undefined ? null : t('study.source.episode', { number: now });
+});
 const facts = computed(() => {
   if (props.source.kana) return [kanaRead(props.source.kana)];
   const { all, total } = props.source.words;
   const [count, whole] = [formatNumber(total), formatNumber(all)];
   const words =
     total < all ? t('study.source.wordsOf', { count, all: whole }, all) : t('study.words', { count }, total);
-  return [...sourceFacts(props.source), words];
+  const [kind, ...length] = sourceFacts(props.source);
+  return [kind, ...(episode.value ? [episode.value] : length), words];
 });
 const counts = computed(() => {
   const { known, mature, young, out } = props.source.words;
@@ -55,7 +63,7 @@ const counts = computed(() => {
         <template v-if="sourcePart(source)"> · {{ sourcePart(source) }}</template>
         <span v-if="!source.active" class="source__tag">{{ t('study.source.paused') }}</span>
       </p>
-      <p class="source__facts"><span><span v-for="fact in facts" :key="fact">{{ fact }}</span></span><strong v-if="!source.kana">{{ done }}</strong></p>
+      <p class="source__facts"><span><span v-for="fact in facts" :key="fact" :class="{ 'is-episode': fact === episode }">{{ fact }}</span></span><strong v-if="!source.kana">{{ done }}</strong></p>
       <StudySourceBar v-if="source.kana" :total="source.kana.total" :mature="0" :young="source.kana.learned" class="source__bar" />
       <StudySourceBar v-else :total="source.words.total" :mature="source.words.mature" :young="source.words.young" :rest="source.words.known + source.words.out" class="source__bar" />
       <p v-if="!source.kana" class="source__counts"><span v-for="{ id, text } in counts" :key="id" :class="`is-${id}`">{{ text }}</span></p>
@@ -65,11 +73,13 @@ const counts = computed(() => {
       :name="name"
       :place="place"
       :busy="busy"
+      :plus="plus"
       class="source__menu"
       @settings="emit('settings')"
       @active="emit('active', $event)"
       @move="emit('move', $event)"
       @remove="emit('remove')"
+      @episode="emit('episode', $event)"
     />
   </li>
 </template>
@@ -194,8 +204,12 @@ const counts = computed(() => {
     order: 1;
   }
 
-  .source__facts span {
+  .source__facts > span > span:not(.is-episode) {
     display: none;
+  }
+
+  .source__facts .is-episode::before {
+    content: none;
   }
 
   .source__bar {
