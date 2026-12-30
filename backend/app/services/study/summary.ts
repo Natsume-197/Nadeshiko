@@ -5,6 +5,7 @@ import type { DeckNumbers, StudyDeck, StudySummary } from '@brigadasos/nadeshiko
 import { Cache, createCacheNamespace } from '@lib/cache';
 import { getSegmentImageUrl } from '@lib/utils/storage';
 import { deckDone } from '@app/services/anki/deck/history';
+import { hasPlus } from '@app/services/vocabulary/quota';
 import { countInDecks } from './browse';
 import { pickScenes } from './scenes';
 import { sceneReader, slotsByEar, type StudyReader, vocabularyOf } from './session';
@@ -200,7 +201,7 @@ async function whatWaits(db: DataSource, reader: StudyReader, settings: StudySet
   const [vocabulary, decks] = await Promise.all([vocabularyOf(db, reader), loadDecks(db, reader.id)]);
   const day = await loadDay(db, reader.id, settings, decks);
   const [supply, pace, [all]] = await Promise.all([
-    loadSupply(db, reader.id, vocabulary, day, { days: 2 }),
+    loadSupply(db, reader, vocabulary, day, { days: 2 }),
     studyPace(db, reader.id),
     db.query(
       `SELECT count(*)::int AS cards, min(due_at) FILTER (WHERE active AND state <> 0 AND due_at > now()) AS next
@@ -257,8 +258,9 @@ export async function studySummary(
 ): Promise<StudySummary> {
   const { from, ...waits } = await whatWaits(db, reader, settings);
   const { vocabulary, day, pace, words, next, supply } = from;
-  const [sources, cards, inAnki, [today], [first]] = await Promise.all([
-    describeSources(db, reader.id, vocabulary),
+  const [plus, sources, cards, inAnki, [today], [first]] = await Promise.all([
+    hasPlus(reader),
+    describeSources(db, reader, vocabulary),
     countInDecks(db, reader.id, settings),
     deckDone(db, reader.id, settings).then((days) => ({
       today: days.find((done) => done.day === waits.day),
@@ -301,6 +303,7 @@ export async function studySummary(
   const begun = [...inAnki.since, ...(first ? [dayOf(settings, first.at.getTime())] : [])];
   return {
     ...waits,
+    plus,
     pace,
     decks,
     saved: day.waiting.all.saved,

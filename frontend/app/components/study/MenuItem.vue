@@ -17,6 +17,8 @@ const props = withDefaults(
     /** What says that it is the one, instead of a tick. */
     mark?: string;
     danger?: boolean;
+    /** It is part of Plus, which they do not have. */
+    plus?: boolean;
   }>(),
   { chosen: undefined },
 );
@@ -35,6 +37,7 @@ const kind = computed(() => (props.to ? { to: props.to } : { type: 'button', dis
     <slot />
     <span class="menu-item__text">{{ text }}<small v-if="about">{{ about }}</small></span>
     <span v-if="end" class="menu-item__end">{{ end }}</span>
+    <StudyPlusMark v-if="plus" />
     <UiBaseIcon v-if="chosen" :path="mark ?? mdiCheck" w="w-[18px]" h="h-[18px]" :size="18" class="menu-item__check" />
   </component>
 </template>

@@ -15,15 +15,16 @@ export type NewWordOrder = (typeof NEW_WORD_ORDERS)[number];
 type What = SourceOptions['what'];
 type First = SourceOptions['order'];
 
-const isShow = ({ list, collection, kanji }: SourceName) => !list && !collection && !kanji;
+export const isShow = ({ list, collection, kanji }: SourceName) => !list && !collection && !kanji;
 
-/** What a source can be asked for: which of its words, which go first, and how the ones of a deck share the day. */
+/** What a source can be asked for: which of its words, which go first, and how the ones of a deck share the day. Some of
+ * it is part of Plus (`withoutPlus`), and says so. */
 export function useSourceChoices() {
   const { t } = useI18n();
 
-  const whats: Record<What, { icon: string }> = {
+  const whats: Record<What, { icon: string; plus?: boolean }> = {
     all: { icon: mdiFormatListBulleted },
-    cover: { icon: mdiLightbulbOnOutline },
+    cover: { icon: mdiLightbulbOnOutline, plus: true },
     times: { icon: mdiRepeat },
     common: { icon: mdiTrendingUp },
     story: { icon: mdiMovieOpenOutline },
@@ -32,12 +33,12 @@ export function useSourceChoices() {
     const all: What[] = isShow(source) ? ['all', 'cover', 'times', 'common', 'story'] : ['all', 'common'];
     return all.map((value) => ({
       value,
-      icon: whats[value].icon,
+      ...whats[value],
       label: t(`study.source.what.${value}`),
       about: t(`study.source.what.${value}About`),
     }));
   };
-  const firstOf = (source: SourceName) => {
+  const firstOf = (source: SourceName): Array<{ value: First; label: string; about: string; plus?: boolean }> => {
     if (source.kanji) {
       const wordUnit = source.kanji.unit === 'word' || source.kanji.unit === 'homophones';
       return [
@@ -63,6 +64,7 @@ export function useSourceChoices() {
         : ['common', 'random'];
     const choice = (value: First, name: string) => ({
       value,
+      plus: value === 'usual' && isShow(source),
       label: t(`study.source.first.${name}`),
       about: t(`study.source.first.${name}About`),
     });

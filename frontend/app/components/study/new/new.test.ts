@@ -34,6 +34,7 @@ vi.stubGlobal('useFormat', () => ({
 vi.stubGlobal('useMediaName', () => ({ mediaName: ({ nameEn }: { nameEn: string }) => nameEn }));
 vi.stubGlobal('useLocalePath', () => (path: string) => path);
 vi.stubGlobal('usePhone', () => ref(false));
+vi.stubGlobal('usePostHog', () => undefined);
 const push = vi.fn();
 vi.stubGlobal('useRouter', () => ({ push }));
 const route = reactive({ path: '/study' });
@@ -433,6 +434,17 @@ describe('a new deck', () => {
     expect(push).toHaveBeenCalledWith('/study/review?deck=9');
     // It opens on the start page, and the others close.
     expect(JSON.parse(localStorage.getItem('nd-study-open') ?? '')).toEqual([9]);
+  });
+
+  test('without Plus, what is part of it says so and is not chosen', async () => {
+    study.summary.value = summary({ plus: false });
+    const it = await open({ way: 'show' });
+    await it.press('study-show-note', 'study-new-next');
+    await it.choose('study-source-what', 'Enough to understand it (Plus)');
+    expect(it.text('study-plus-note')).toContain('“Enough to understand it” is part of Plus');
+    await it.press('study-new-next');
+    await it.finish();
+    expect(created().sources[0]?.options?.what ?? 'all').toBe('all');
   });
 
   test('of several: each with words of its own, in the order that they are put', async () => {

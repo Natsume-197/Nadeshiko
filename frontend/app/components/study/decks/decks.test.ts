@@ -39,6 +39,7 @@ vi.stubGlobal('useMediaName', () => ({ mediaName: ({ nameEn }: { nameEn: string 
 vi.stubGlobal('useLocalePath', () => (path: string) => path);
 vi.stubGlobal('usePhone', () => ref(false));
 vi.stubGlobal('useCardTemplates', () => ({ offered: [] }));
+vi.stubGlobal('usePostHog', () => undefined);
 const said: Array<[message: string, action?: string]> = [];
 let run: (() => unknown) | undefined;
 vi.stubGlobal('useActionToast', () => (message: string, action?: string, then?: () => unknown) => {
@@ -394,6 +395,7 @@ describe('the table', () => {
 /** The windows over the page with the data layer as a double: what is asked of it is what counts. */
 describe('the windows', () => {
   const study = {
+    summary: ref(summary()),
     renameDeck: vi.fn(async (_deck: number, _name: string) => true),
     setDeckSettings: vi.fn(async (_deck: number, _change: object) => true),
     setKanaWriting: vi.fn(async (_deck: number, _source: number, _isOn: boolean) => true),
@@ -442,6 +444,59 @@ describe('the windows', () => {
     await page.get('#nd-study-rename').trigger('submit');
     expect(study.renameDeck).toHaveBeenCalledWith(3, 'Anime');
     expect(page.find('[role="dialog"]').exists()).toBe(false);
+  });
+
+  describe('without Plus', () => {
+    beforeEach(() => {
+      study.summary.value = summary({ plus: false });
+    });
+    afterEach(() => {
+      study.summary.value = summary();
+    });
+    async function open(source: StudySource) {
+      const { page, deck } = windows([studyDeck({ id: 3, sources: [source] })]);
+      page.vm.source(deck(3), source);
+      await flushPromises();
+      const select = (id: string) => at(page, id).element as HTMLSelectElement;
+      return {
+        page,
+        chosen: () => ['study-source-what', 'study-source-first'].map((id) => at(page, id).attributes('data-value')),
+        choose: async (id: string, label: string) => {
+          select(id).selectedIndex = [...select(id).options].findIndex(({ text }) => text === label);
+          await at(page, id).trigger('change');
+          await flushPromises();
+        },
+        saved: async () => {
+          await at(page, 'study-source-save').trigger('click');
+          return vi.mocked(study.setSourceOptions).mock.calls.at(-1)?.[1];
+        },
+      };
+    }
+
+    test('what is part of it says so when it is pressed, and nothing changes', async () => {
+      const it = await open(BOCCHI);
+      expect(it.chosen()).toEqual(['all', 'said']);
+      expect(at(it.page, 'study-plus-note').exists()).toBe(false);
+      await it.choose('study-source-first', 'Most useful first (Plus)');
+      expect(read(it.page, 'study-plus-note')).toContain('“Most useful first” is part of Plus');
+      await it.choose('study-source-what', 'Enough to understand it (Plus)');
+      expect(it.page.findAll('[data-testid="study-plus-note"]').map((one) => one.get('p').text())).toEqual([
+        '“Enough to understand it” is part of Plus',
+      ]);
+      expect(at(it.page, 'study-source-cover').exists()).toBe(false);
+      // Any other can be chosen.
+      await it.choose('study-source-first', 'As they come up');
+      expect(at(it.page, 'study-plus-note').exists()).toBe(false);
+      expect(await it.saved()).toEqual({ ...BOCCHI.options, order: 'story' });
+    });
+
+    test('what they chose with it waits for it, whatever else they change', async () => {
+      const options = { ...BOCCHI.options, what: 'cover', amount: 80 } as const;
+      const it = await open({ ...BOCCHI, options });
+      expect(it.chosen()).toEqual(['all', 'said']);
+      await at(it.page, 'study-source-kind-noun').trigger('click');
+      expect(await it.saved()).toEqual({ ...options, without: ['noun'] });
+    });
   });
 
   test('its settings are the ones of all until it has its own, which can go back', async () => {

@@ -21,13 +21,15 @@ import { Collection, CollectionVisibility, Episode, Media } from '@app/models';
 import { InvalidRequestError, NotFoundError } from '@app/errors';
 import { Cache, createCacheNamespace } from '@lib/cache';
 import { kanjiFormSql, usuallyKanaSql } from '@app/services/dictionary/vocabulary';
+import { hasPlus } from '@app/services/vocabulary/quota';
 import { loadCurrentWordSets, loadWordSetsMap, type WordSetRecord } from '@app/services/vocabulary/wordSets';
 import type { CachedUserVocabulary } from '@app/services/vocabulary/types';
 import { VOCAB_STATE } from '@app/services/vocabulary/types';
 import { episodeTimeline, titleCorpus } from '@app/services/media/titleInsights';
 import { smartSearchSemaphore } from '@app/services/search/segmentDocument/comprehensionFilter';
 import type { Db } from './db';
-import { readSourceOptions, wantedWords } from './sourceOptions';
+import type { StudyReader } from './session';
+import { optionsFor, readSourceOptions, wantedWords } from './sourceOptions';
 import { selectHomophones, selectVocabulary, writingVocabulary } from './kanjiVocabulary';
 import { kanaVocabulary, selectKana } from './kanaWords';
 import { spokenWord } from './spokenWords';
@@ -622,17 +624,22 @@ function viewOfKana(ids: readonly number[], standing: (id: number) => WordStandi
 /** The sources of the reader's decks, with how far they are through each. */
 export async function describeSources(
   db: DataSource,
-  userId: number,
+  reader: StudyReader,
   vocabulary: CachedUserVocabulary,
 ): Promise<Array<StudySource & { deck: number }>> {
+  const { id: userId } = reader;
   const sources = await loadSources(db, userId);
   if (sources.length === 0) return [];
-  const [nameOf, standing] = await Promise.all([nameSources(db, sources), wordStandings(db, userId, vocabulary)]);
+  const [nameOf, standing, plus] = await Promise.all([
+    nameSources(db, sources),
+    wordStandings(db, userId, vocabulary),
+    hasPlus(reader),
+  ]);
   const understood = whatTheyUnderstand(db, userId, vocabulary);
   const views: Array<StudySource & { deck: number }> = [];
   for (let from = 0; from < sources.length; from += SOURCES_AT_ONCE) {
     const some = sources.slice(from, from + SOURCES_AT_ONCE).map(async (source) => {
-      const { all, ids, practiceOf } = await wantedWords(db, userId, understood, source);
+      const { all, ids, practiceOf } = await wantedWords(db, userId, understood, optionsFor(plus, source));
       const { id, deck_id: deck, kind, active, options } = source;
       return {
         id,

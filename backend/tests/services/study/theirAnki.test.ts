@@ -247,7 +247,7 @@ describe('the new words of a list', () => {
 
     expect(await dealt()).toEqual(['顔', 'やばい']);
     const vocabulary = await getCachedUserVocabulary(TestDataSource, reader.id, reader.vocabularyRevision ?? 0);
-    const [source] = await describeSources(TestDataSource, reader.id, vocabulary);
+    const [source] = await describeSources(TestDataSource, reader, vocabulary);
     // One in its first minutes there, and one that waits for its turn, are still to go: neither is left for the list.
     expect(source?.words).toEqual({ all: 4, total: 4, known: 0, mature: 0, young: 1, left: 2, out: 0 });
     // The words to come are the same ones, with the number that the page says.

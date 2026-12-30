@@ -440,6 +440,7 @@ const others = computed(() => (about.value.source ? (summary.value?.decks.map(({
       :source="one.source"
       :counted="oneCount"
       :mixed="isMixed(orderNow, draft.sources.value.length + (deck?.sources.length ?? 0))"
+      :plus="summary?.plus ?? true"
       :editable-kanji="Boolean(one.source.kanji)"
       :editable-characters="Boolean(one.source.kanji && editableCharsKey === editing)"
       @update:kanji="updateKanji"

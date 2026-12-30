@@ -5,7 +5,7 @@ import {
   type SourceOptions,
   type StudySourceTarget,
 } from '@brigadasos/nadeshiko-shared/studyApi';
-import type { User } from '@app/models';
+import { User } from '@app/models';
 import { seedCoreFixtures } from '../../fixtures/core';
 import { setupTestSuite, TestDataSource } from '../../helpers/setup';
 import { knew, seedDeck, seedTitle, seedWords, type SeedWord, subtitles } from '../../helpers/studyFixtures';
@@ -74,15 +74,15 @@ const choose = (id: number, options: Partial<SourceOptions>) =>
 const next = async (limit: number, holds: readonly SeedWord[] = []) => {
   const how = await loadStudySettings(TestDataSource, reader.id);
   const { newOrder } = (await loadByDeck(TestDataSource, reader.id, how)).settingsOf(deck).options;
-  const giving = await loadGiving(TestDataSource, reader.id, await vocabulary(), how);
+  const giving = await loadGiving(TestDataSource, reader, await vocabulary(), how);
   const words = await wordsOfDeck(giving, deck, newOrder, limit, new Set(ids(...holds)));
   return words.map(({ wordId }) => wordId);
 };
-const views = async () => describeSources(TestDataSource, reader.id, await vocabulary());
+const views = async () => describeSources(TestDataSource, reader, await vocabulary());
 const count = async (...sources: NewSource[]) =>
   countSources(
     TestDataSource,
-    reader.id,
+    reader,
     await vocabulary(),
     sources.map(({ options, ...target }) => ({
       target: target as StudySourceTarget,
@@ -90,6 +90,11 @@ const count = async (...sources: NewSource[]) =>
     })),
   );
 const ids = (...words: readonly SeedWord[]) => words.map(({ id }) => id);
+/** Some of what a show can do is part of Plus. */
+const hasPlus = async (has: boolean) => {
+  await User.update(reader.id, { tierId: has ? 'plus' : 'free' });
+  await reader.reload();
+};
 const know = (one: SeedWord) => setManualMark(TestDataSource, reader.id, one.id, VOCAB_STATE.KNOWN);
 const episode = () => ({ kind: 'episode' as const, media: show.publicId, episode: 1 });
 async function list(slug: string, words: readonly SeedWord[]) {
@@ -103,6 +108,7 @@ async function list(slug: string, words: readonly SeedWord[]) {
 beforeEach(async () => {
   resetStudySourceCaches();
   ({ regular: reader } = (await seedCoreFixtures()).users);
+  await hasPlus(true);
   await TestDataSource.query(`DELETE FROM "WordSet"`);
   await seedWords([A, B, C, D, E]);
   ({ media: show } = await seedTitle());
@@ -222,6 +228,46 @@ describe('the words of a source', () => {
     expect((await next(9)).toSorted()).toEqual(ids(A, E));
     await choose(source, { what: 'cover', amount: 90, without: ['adverb'] });
     expect((await next(9)).toSorted()).toEqual(ids(A, B, D, E));
+  });
+});
+
+describe('without Plus', () => {
+  beforeEach(() => hasPlus(false));
+
+  it('a show gives what it says most first, until its reader has Plus', async () => {
+    says([A], [B], [B], [B], [C, D, E], [C, D]);
+    const source = await add(episode());
+    const words = await next(5);
+    expect([words[0], words.slice(1, 3).toSorted()]).toEqual([B.id, ids(C, D)]);
+    await choose(source, { order: 'story' });
+    expect(await next(5)).toEqual(ids(A, B, C, D, E));
+
+    await choose(source, {});
+    await hasPlus(true);
+    // A opens a sentence by itself, and C and D only one between them.
+    expect(await next(2)).toEqual(ids(B, A));
+  });
+
+  it('all the words of a show come, and what was chosen stays for the day they have it', async () => {
+    says(...Array.from({ length: 7 }, () => [A]), [B], [C], [D]);
+    const source = await add(episode());
+    await choose(source, { what: 'cover', amount: 70, kanjiOnly: true });
+    expect((await next(9)).toSorted()).toEqual(ids(A, B, D));
+    const options = { what: 'cover', amount: 70, order: 'usual', kanjiOnly: true };
+    expect(await views()).toMatchObject([{ options, words: { all: 4, total: 3, left: 3 } }]);
+    const asked = { ...episode(), options: { ...DEFAULT_SOURCE_OPTIONS, what: 'cover' as const, amount: 70 } };
+    expect(await count(asked)).toMatchObject({ sources: [{ total: 4, understood: null }] });
+
+    await hasPlus(true);
+    expect(await count(asked)).toMatchObject({ sources: [{ total: 1, understood: 0 }] });
+  });
+
+  it('a list goes on as it was', async () => {
+    await list('jlpt-n5', [B, C, D]);
+    await add({ kind: 'word_set', list: 'jlpt-n5' });
+    const free = await next(3);
+    await hasPlus(true);
+    expect(await next(3)).toEqual(free);
   });
 });
 

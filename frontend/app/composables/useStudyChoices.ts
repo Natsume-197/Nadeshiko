@@ -158,11 +158,14 @@ export function useStudyChoices() {
       ['covered', 'pictureCovered'],
       ['never', 'neverShown'],
     ]),
-    scenes: listed<'scenes'>([
-      ['best', 'scenesBest'],
-      ['mine', 'scenesMine'],
-      ['same', 'scenesSame'],
-    ]),
+    scenes: computed(
+      (): Array<Choice<StudyOptions['scenes']>> => [
+        { value: 'best', label: t('study.settings.scenesLevel'), about: t('study.settings.scenesLevelAbout') },
+        { value: 'new', label: t('study.settings.scenesNew') },
+        { value: 'mine', label: t('study.settings.scenesMine') },
+        { value: 'same', label: t('study.settings.scenesSame') },
+      ],
+    ),
     frontSounds: listed<'frontSound'>([
       ['none', 'soundNone'],
       ['new', 'soundNew'],

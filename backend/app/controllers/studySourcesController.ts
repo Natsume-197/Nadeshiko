@@ -172,7 +172,7 @@ export async function countStudySources(req: Request, res: Response): Promise<vo
     options: options ?? DEFAULT_SOURCE_OPTIONS,
   }));
   const vocabulary = await getCachedUserVocabulary(AppDataSource, user.id, user.vocabularyRevision ?? 0);
-  res.json(await countSources(AppDataSource, user.id, vocabulary, sources));
+  res.json(await countSources(AppDataSource, user, vocabulary, sources));
 }
 
 /** Says that the reader has just watched an episode, to go over its words. */

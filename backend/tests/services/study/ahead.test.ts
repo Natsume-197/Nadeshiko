@@ -7,9 +7,10 @@ import { setupTestSuite, TestDataSource } from '../../helpers/setup';
 import { failed, KAO, keyOf, knew, MINUTE, seedDeck, seedWords, TABERU } from '../../helpers/studyFixtures';
 import { manyWords, storeWords } from './import/files';
 
+const pickScenes = vi.hoisted(() => vi.fn());
 vi.mock('@app/services/study/scenes', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@app/services/study/scenes')>()),
-  pickScenes: async () => new Map(),
+  pickScenes,
 }));
 vi.mock('@config/elasticsearch', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@config/elasticsearch')>()),
@@ -59,6 +60,7 @@ async function have(due: ReadonlyArray<number | null>, from = 0, deckId = deck):
 }
 
 beforeEach(async () => {
+  pickScenes.mockReset().mockResolvedValue(new Map());
   resetStudySourceCaches();
   reader = (await seedCoreFixtures()).users.regular;
   await seedWords([TABERU, KAO]);
@@ -98,6 +100,30 @@ it('gives what comes up on each of the next days, and new words for every one of
   });
   expect(plan.cards[0]).toMatchObject({ key: keyOf(KAO), schedule: { state: 'learning' }, word: { headword: '顔' } });
   expect(dealt(plan)).not.toHaveProperty(far as string);
+});
+
+it('looks at what a reader without Plus knows in the first ten cards of each day', async () => {
+  await have([...Array.from({ length: 12 }, () => 0), ...Array.from({ length: 12 }, () => 1)]);
+  /** How many of today and of tomorrow. */
+  const personal = async (): Promise<number[]> => {
+    pickScenes.mockClear();
+    const days = dealt(await ahead());
+    const looked = pickScenes.mock.calls.flatMap(([, requests, by]) =>
+      by.personalized ? (requests as Array<{ key: string }>).map(({ key }) => days[key]) : [],
+    );
+    return [0, 1].map((day) => looked.filter((of) => of === day).length);
+  };
+  expect(await personal()).toEqual([10, 10]);
+
+  await TestDataSource.query(
+    `INSERT INTO "StudyReview" (client_id, user_id, card_id, rating, reviewed_at, state_before, segment_id)
+     SELECT gen_random_uuid(), user_id, id, 3, now(), 2, 5 FROM "StudyCard" WHERE user_id = $1 AND due_at < now() LIMIT 3`,
+    [reader.id],
+  );
+  expect(await personal()).toEqual([7, 10]);
+
+  reader.tierId = 'plus';
+  expect(await personal()).toEqual([12, 12]);
 });
 
 it('leaves out what is paused or removed', async () => {

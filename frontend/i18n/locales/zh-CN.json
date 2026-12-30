@@ -2427,7 +2427,10 @@
       "allPaidTiers": "所有付费方案",
       "unlimited": "无限制",
       "grammarCombos": "语法搜索",
-      "grammarCombosFree": "5次 / 天"
+      "grammarCombosFree": "5次 / 天",
+      "studyScenes": "学习时使用适合你水平的句子",
+      "studyOrder": "优先学习作品中最有用的单词",
+      "included": "包含"
     },
     "faq": {
       "headline": "常见{accent}",
@@ -4302,6 +4305,11 @@
     "title": "相似作品"
   },
   "study": {
+    "plus": {
+      "option": "“{name}”是 Plus 的功能",
+      "trial": "可免费试用 7 天。",
+      "scenes": "每天的前 {count} 张卡片会选用只有这个单词是生词的句子。有了 Plus，所有卡片都会这样。"
+    },
     "kana": {
       "hiragana": "平假名",
       "katakana": "片假名",
@@ -4569,7 +4577,9 @@
       "soundNew": "单词，仅限新单词",
       "soundBoth": "先单词，再句子",
       "scenes": "场景",
-      "scenesBest": "每次换新的",
+      "scenesLevel": "适合你的水平",
+      "scenesLevelAbout": "只有这个单词是生词",
+      "scenesNew": "每次换新的",
       "scenesMine": "优先用我在追的作品",
       "scenesSame": "始终相同",
       "frontSound": "显示答案前",

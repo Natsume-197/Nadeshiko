@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { mdiCheck } from '@mdi/js';
-import { SOURCE_AMOUNTS, WORD_KINDS, type KanjiSelection } from '@brigadasos/nadeshiko-shared/studyApi';
+import { SOURCE_AMOUNTS, withoutPlus, WORD_KINDS, type KanjiSelection } from '@brigadasos/nadeshiko-shared/studyApi';
+import { isShow } from '~/composables/useSourceChoices';
 import type { CountedSource, SourceName, SourceOptions, WordKind } from '~/utils/study';
 
 /** Which words of a source come, and which of them go first. */
@@ -14,6 +15,8 @@ const props = defineProps<{
   editableKanji?: boolean;
   /** Allows editing the raw kanji list on custom or filtered selections. */
   editableCharacters?: boolean;
+  /** They have Plus. */
+  plus: boolean;
 }>();
 const emit = defineEmits<{ 'update:kanji': [value: KanjiSelection] }>();
 const model = defineModel<SourceOptions>({ required: true });
@@ -28,18 +31,33 @@ const set = (change: Partial<SourceOptions>) => {
 const field = <K extends keyof SourceOptions>(key: K) =>
   computed({ get: () => model.value[key], set: (value: SourceOptions[K]) => set({ [key]: value } as Partial<SourceOptions>) });
 
-const whats = computed(() => whatOf(props.source));
+/** What the options do. Without Plus, what is part of it waits as it was chosen. */
+const does = computed(() => (props.plus || !isShow(props.source) ? model.value : withoutPlus(model.value)));
+/** The option of Plus that was pressed without it: a box under its menu says so, and nothing changes. */
+const locked = ref<{ in: 'what' | 'first'; name: string } | null>(null);
+const mark = <C extends { plus?: boolean }>(choices: readonly C[]) =>
+  choices.map((choice) => ({ ...choice, plus: Boolean(choice.plus) && !props.plus }));
+/** Whether one can be chosen, and is not what there is already. */
+function isNew<V>(where: 'what' | 'first', choices: ReadonlyArray<{ value: V; label: string; plus: boolean }>, value: V, now: V) {
+  const choice = choices.find((one) => one.value === value);
+  locked.value = choice?.plus ? { in: where, name: choice.label } : null;
+  return locked.value === null && value !== now;
+}
+
+const whats = computed(() => mark(whatOf(props.source)));
 const what = computed({
-  get: () => model.value.what,
+  get: () => does.value.what,
   set: (value) => {
-    if (value === model.value.what) return;
+    if (!isNew('what', whats.value, value, does.value.what)) return;
     set({ what: value, skip: 0, amount: value === 'all' ? 0 : SOURCE_AMOUNTS[value].usual });
   },
 });
-const firsts = computed(() => firstOf(props.source));
+const firsts = computed(() => mark(firstOf(props.source)));
 const order = computed({
-  get: () => (firsts.value.some(({ value }) => value === model.value.order) ? model.value.order : 'usual'),
-  set: (value) => set({ order: value }),
+  get: () => (firsts.value.some(({ value }) => value === does.value.order) ? does.value.order : 'usual'),
+  set: (value) => {
+    if (isNew('first', firsts.value, value, does.value.order)) set({ order: value });
+  },
 });
 const kanjiSkills = computed(() =>
   (['writing', 'recognition', 'both'] as const).map((value) => ({
@@ -106,8 +124,8 @@ watch(kanjiText, (value) => {
 const kanjiOnly = field('kanjiOnly');
 const amount = field('amount');
 const skip = field('skip');
-const most = computed(() => (model.value.what === 'all' ? 0 : SOURCE_AMOUNTS[model.value.what].most));
-const hasTop = computed(() => model.value.what === 'common' || model.value.what === 'story');
+const most = computed(() => (does.value.what === 'all' ? 0 : SOURCE_AMOUNTS[does.value.what].most));
+const hasTop = computed(() => does.value.what === 'common' || does.value.what === 'story');
 watch(amount, (value) => {
   if (hasTop.value && skip.value >= value) skip.value = Math.max(0, value - 1);
 });
@@ -117,9 +135,9 @@ const now = computed(() => (props.counted?.understood == null ? null : Math.floo
 const least = computed(() => Math.min(99, (now.value ?? 0) + 1));
 /** Nobody asks to understand less than they do. */
 watch(
-  [now, () => model.value.what],
+  [now, () => does.value.what],
   () => {
-    if (model.value.what !== 'cover' || now.value === null) return;
+    if (does.value.what !== 'cover' || now.value === null) return;
     if (amount.value <= now.value) amount.value = Math.min(100, Math.max(SOURCE_AMOUNTS.cover.usual, now.value + 10));
   },
   { immediate: true },
@@ -189,18 +207,21 @@ function toggle(kind: WordKind) {
     <StudyGroup v-else :title="t('study.source.group')">
       <StudyLine :name="t('study.source.what.label')">
         <StudySelect v-model="what" :options="whats" :name="t('study.source.what.label')" test-id="study-source-what" />
+        <template v-if="locked?.in === 'what'" #under>
+          <StudyPlusNote :title="t('study.plus.option', { name: locked.name })" :text="t('study.plus.trial')" feature="study_order" placement="study_source_what" apart class="source-settings__plus" />
+        </template>
       </StudyLine>
-      <div v-if="model.what === 'cover'" class="source-settings__cover">
+      <div v-if="does.what === 'cover'" class="source-settings__cover">
         <p><span>{{ t('study.source.cover') }}</span><strong>{{ t('study.source.coverOf', { share: formatPercent(share / 100) }) }}</strong></p>
         <StudySlider v-model="share" :label="t('study.source.cover')" :min="0" :max="100" :mark="now ?? undefined" :text="formatPercent(share / 100)" data-testid="study-source-cover" />
         <small v-if="now !== null">{{ t('study.source.coverNow', { share: formatPercent(now / 100) }) }}</small>
       </div>
-      <StudyLine v-else-if="model.what === 'times'" :name="t('study.source.atLeast')">
+      <StudyLine v-else-if="does.what === 'times'" :name="t('study.source.atLeast')">
         <StudyAmount v-model="amount" :label="t('study.source.atLeast')" :unit="t('study.source.times', amount)" :min="1" :max="most" data-testid="study-source-amount" />
       </StudyLine>
       <template v-else-if="hasTop">
-        <StudyLine :name="t(`study.source.${model.what === 'common' ? 'top' : 'first'}Words`)">
-          <StudyAmount v-model="amount" :label="t(`study.source.${model.what === 'common' ? 'top' : 'first'}Words`)" :unit="t('study.source.words', amount)" :min="1" :max="most" data-testid="study-source-amount" />
+        <StudyLine :name="t(`study.source.${does.what === 'common' ? 'top' : 'first'}Words`)">
+          <StudyAmount v-model="amount" :label="t(`study.source.${does.what === 'common' ? 'top' : 'first'}Words`)" :unit="t('study.source.words', amount)" :min="1" :max="most" data-testid="study-source-amount" />
         </StudyLine>
         <StudyLine :name="t('study.source.skip')">
           <StudyAmount v-model="skip" :label="t('study.source.skip')" :unit="t('study.source.words', skip)" :min="0" :max="Math.max(0, amount - 1)" data-testid="study-source-skip" />
@@ -208,6 +229,9 @@ function toggle(kind: WordKind) {
       </template>
       <StudyLine v-if="!mixed" :name="t('study.source.first.label')">
         <StudySelect v-model="order" :options="firsts" :name="t('study.source.first.label')" test-id="study-source-first" />
+        <template v-if="locked?.in === 'first'" #under>
+          <StudyPlusNote :title="t('study.plus.option', { name: locked.name })" :text="t('study.plus.trial')" feature="study_order" placement="study_source_first" apart class="source-settings__plus" />
+        </template>
       </StudyLine>
       <StudyLine :name="t('study.source.kanjiOnly')">
         <StudySwitch v-model="kanjiOnly" :label="t('study.source.kanjiOnly')" data-testid="study-source-kanji" />
@@ -277,6 +301,10 @@ function toggle(kind: WordKind) {
   font-weight: 400;
   line-height: 20px;
   color: var(--study-due);
+}
+
+.source-settings__plus {
+  margin-block: 6px 4px;
 }
 
 .source-settings__all {

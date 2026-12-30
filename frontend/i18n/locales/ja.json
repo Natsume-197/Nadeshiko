@@ -2427,7 +2427,10 @@
       "allPaidTiers": "全有料プラン共通",
       "unlimited": "無制限",
       "grammarCombos": "文法検索",
-      "grammarCombosFree": "5回 / 日"
+      "grammarCombosFree": "5回 / 日",
+      "studyScenes": "学習カードにレベルに合った例文",
+      "studyOrder": "作品の役立つ単語から学習",
+      "included": "あり"
     },
     "faq": {
       "headline": "よくある{accent}",
@@ -4302,6 +4305,11 @@
     "title": "似た作品"
   },
   "study": {
+    "plus": {
+      "option": "「{name}」は Plus の機能です",
+      "trial": "7日間無料で試せます。",
+      "scenes": "毎日、最初の{count}枚には、知らない単語がその1語だけの文を選びます。Plus なら、すべてのカードで選びます。"
+    },
     "kana": {
       "hiragana": "ひらがな",
       "katakana": "カタカナ",
@@ -4569,7 +4577,9 @@
       "soundNew": "単語（新しいときだけ）",
       "soundBoth": "単語、次に文",
       "scenes": "シーン",
-      "scenesBest": "毎回新しいシーン",
+      "scenesLevel": "レベルに合ったシーン",
+      "scenesLevelAbout": "知らない単語はその1語だけ",
+      "scenesNew": "毎回新しいシーン",
       "scenesMine": "見ている作品のシーンを優先",
       "scenesSame": "いつも同じシーン",
       "frontSound": "答えの前",

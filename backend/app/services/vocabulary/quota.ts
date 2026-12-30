@@ -51,6 +51,11 @@ export function isComprehensionLevelAllowed(access: SmartSearchAccess, level: Co
   return isSmartSearchFilterAllowed(access, level);
 }
 
+/** The same answer for the study area, which calls it Plus as the site does. */
+export async function hasPlus(user: Parameters<typeof resolveUserSmartSearchAccess>[0]): Promise<boolean> {
+  return isComprehensionLevelAllowed(await resolveUserSmartSearchAccess(user), 1);
+}
+
 /**
  * Deterministic idempotency key for a Smart Search query so paging, reloads and retries never double-count.
  * The vocabulary revision is not part of it: marking a word known while reading results is not a new search.

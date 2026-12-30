@@ -90,7 +90,6 @@ watch(isComparing, () => {
 const look = computed(() => nameIn(choices.designs.value, props.settings.options.template) ?? nameIn(choices.designs.value, OUR_DESIGN));
 const shows = computed(() => nameIn(choices.fronts.value, props.settings.options.front));
 const sound = computed(() => nameIn(choices.backSounds.value, props.settings.options.backSound));
-const scenes = option('scenes');
 
 const buttons = option('buttons');
 const BUTTONS = ([2, 4] as const).map((value) => ({ value, label: String(value) }));
@@ -226,9 +225,7 @@ const anki = computed(() => {
       <StudySettingsDoor :name="t('study.settings.design')" :value="look" data-testid="study-open-look" @click="emit('open', 'look')" />
       <StudySettingsDoor :name="t('study.settings.shows')" :value="shows" data-testid="study-open-shows" @click="emit('open', 'shows')" />
       <StudySettingsDoor :name="t('study.settings.sound')" :value="sound" data-testid="study-open-sound" @click="emit('open', 'sound')" />
-      <StudySettingsRow :name="t('study.settings.scenes')">
-        <StudySelect v-model="scenes" :options="choices.scenes.value" :name="t('study.settings.scenes')" test-id="study-set-scenes" />
-      </StudySettingsRow>
+      <StudySettingsScenes :settings="settings" @save="save" />
     </StudyGroup>
 
     <StudyGroup page :title="t('study.settings.session')">

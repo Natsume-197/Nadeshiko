@@ -2427,7 +2427,10 @@
       "allPaidTiers": "semua tier berbayar",
       "unlimited": "Tak terbatas",
       "grammarCombos": "Pencarian tata bahasa",
-      "grammarCombosFree": "5 / hari"
+      "grammarCombosFree": "5 / hari",
+      "studyScenes": "Kalimat sesuai level Anda saat belajar",
+      "studyOrder": "Kata paling berguna dari sebuah judul dulu",
+      "included": "Termasuk"
     },
     "faq": {
       "headline": "Pertanyaan {accent}",
@@ -4302,6 +4305,11 @@
     "title": "Judul serupa"
   },
   "study": {
+    "plus": {
+      "option": "“{name}” adalah bagian dari Plus",
+      "trial": "Coba gratis 7 hari.",
+      "scenes": "Setiap hari, {count} kartu pertamamu mencari kalimat yang kata barunya hanya kata itu. Dengan Plus, semua kartu begitu."
+    },
     "kana": {
       "hiragana": "Hiragana",
       "katakana": "Katakana",
@@ -4569,7 +4577,9 @@
       "soundNew": "Kata, saat masih baru",
       "soundBoth": "Kata, lalu kalimat",
       "scenes": "Adegan",
-      "scenesBest": "Baru setiap kali",
+      "scenesLevel": "Sesuai levelmu",
+      "scenesLevelAbout": "Kata barunya hanya kata itu",
+      "scenesNew": "Baru setiap kali",
       "scenesMine": "Dahulukan dari tontonanku",
       "scenesSame": "Selalu sama",
       "frontSound": "Sebelum jawaban",

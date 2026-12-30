@@ -125,6 +125,7 @@ export function studyDeck(overrides: Partial<StudyDeck> = {}): StudyDeck {
 export function summary(overrides: Partial<StudySummary> = {}): StudySummary {
   return {
     day: 20_522,
+    plus: true,
     counts: { due: 0, learning: 0, later: 0, canWait: 0, newLeft: 0, newDone: 0, earLeft: 0 },
     minutes: 0,
     pace: USUAL_PACE,

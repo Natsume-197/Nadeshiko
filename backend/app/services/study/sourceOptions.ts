@@ -6,6 +6,7 @@ import {
   SOURCE_ORDERS,
   SOURCE_WORDS,
   type SourceOptions,
+  withoutPlus,
   WORD_KINDS,
 } from '@brigadasos/nadeshiko-shared/studyApi';
 import { isRecord } from '@brigadasos/nadeshiko-shared/records';
@@ -61,6 +62,10 @@ export const chosenOptions = (options: SourceOptions): Partial<SourceOptions> =>
       ([key, value]) => String(value) !== String(DEFAULT_SOURCE_OPTIONS[key as keyof SourceOptions]),
     ),
   );
+
+/** A source with what its options do for its reader: some of what a show can do is part of Plus. */
+export const optionsFor = <S extends WantedSource>(plus: boolean, source: S): S =>
+  plus || !showOf(source) ? source : { ...source, options: withoutPlus(source.options) };
 
 /** The words that a source gives, in study order. */
 export interface GivenWords {

@@ -3,7 +3,7 @@
  * each one is. */
 const props = defineProps<{
   name: string;
-  options: ReadonlyArray<{ value: T; label: string; about?: string; icon?: string }>;
+  options: ReadonlyArray<{ value: T; label: string; about?: string; icon?: string; plus?: boolean }>;
   placeholder?: string;
   /** The side of the box that the menu lines up with. */
   align?: 'start' | 'end';
@@ -45,6 +45,7 @@ const now = computed(() => props.options.find((option) => option.value === model
           :text="option.label"
           :about="option.about"
           :icon="option.icon"
+          :plus="option.plus"
           :chosen="option.value === model"
           :data-value="option.value ?? ''"
           @click="model = option.value"

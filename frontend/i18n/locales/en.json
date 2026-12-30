@@ -2427,7 +2427,10 @@
       "allPaidTiers": "all paid tiers",
       "unlimited": "Unlimited",
       "grammarCombos": "Grammar search",
-      "grammarCombosFree": "5 / day"
+      "grammarCombosFree": "5 / day",
+      "studyScenes": "Sentences at your level when you study",
+      "studyOrder": "Most useful words of a title first",
+      "included": "Included"
     },
     "faq": {
       "headline": "Common {accent}",
@@ -4302,6 +4305,11 @@
     "title": "Similar titles"
   },
   "study": {
+    "plus": {
+      "option": "“{name}” is part of Plus",
+      "trial": "Try it free for 7 days.",
+      "scenes": "Each day, your first {count} cards look for a sentence where that word is the only new one. With Plus, all of them do."
+    },
     "kana": {
       "hiragana": "Hiragana",
       "katakana": "Katakana",
@@ -4569,7 +4577,9 @@
       "soundNew": "Word, when it is new",
       "soundBoth": "Word, then sentence",
       "scenes": "Scene",
-      "scenesBest": "A new one each time",
+      "scenesLevel": "At your level",
+      "scenesLevelAbout": "That word is the only new one",
+      "scenesNew": "A new one each time",
       "scenesMine": "From my shows first",
       "scenesSame": "Always the same one",
       "frontSound": "Before the answer",

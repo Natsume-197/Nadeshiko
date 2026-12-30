@@ -110,7 +110,7 @@ defineExpose({
 
   <StudyWindow :open="isOpen('source')" :title="source ? sourceName(source) : ''" data-testid="study-source-window" @close="close">
     <StudySourceKana v-if="kana" :source="kana" @write="write(kana, $event)" />
-    <StudySourceSettings v-else-if="source && options" v-model="options" :source="source" :counted="counted?.of.get(sourceKey(source)) ?? null" :mixed="mixed" />
+    <StudySourceSettings v-else-if="source && options" v-model="options" :source="source" :counted="counted?.of.get(sourceKey(source)) ?? null" :mixed="mixed" :plus="study.summary.value?.plus ?? true" />
     <template v-if="!kana" #foot>
       <StudySourceCount :counted="counted" :counting="counting" />
       <button type="button" class="nd-btn-accent" :disabled="!counting && counted?.total === 0" data-testid="study-source-save" @click="saveSource">{{ t('study.edit.save') }}</button>

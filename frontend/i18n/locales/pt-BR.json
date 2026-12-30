@@ -2427,7 +2427,10 @@
       "allPaidTiers": "todos os planos pagos",
       "unlimited": "Ilimitado",
       "grammarCombos": "Busca por gramática",
-      "grammarCombosFree": "5 / dia"
+      "grammarCombosFree": "5 / dia",
+      "studyScenes": "Frases no seu nível ao estudar",
+      "studyOrder": "As palavras mais úteis de uma obra primeiro",
+      "included": "Incluído"
     },
     "faq": {
       "headline": "Perguntas {accent}",
@@ -4302,6 +4305,11 @@
     "title": "Títulos semelhantes"
   },
   "study": {
+    "plus": {
+      "option": "“{name}” faz parte do Plus",
+      "trial": "Experimente grátis por 7 dias.",
+      "scenes": "Todo dia, seus {count} primeiros cartões buscam uma frase em que só falte essa palavra. Com o Plus, todos."
+    },
     "kana": {
       "hiragana": "Hiragana",
       "katakana": "Katakana",
@@ -4569,7 +4577,9 @@
       "soundNew": "Palavra, quando é nova",
       "soundBoth": "Palavra e depois frase",
       "scenes": "Cena",
-      "scenesBest": "Uma nova a cada vez",
+      "scenesLevel": "No seu nível",
+      "scenesLevelAbout": "Só falta essa palavra",
+      "scenesNew": "Uma nova a cada vez",
       "scenesMine": "Primeiro as das minhas séries",
       "scenesSame": "Sempre a mesma",
       "frontSound": "Antes da resposta",

@@ -46,7 +46,7 @@ async function searched(db: DataSource, wordIds: readonly number[], search: Card
 /** What the search looks at, and how the decks of the reader go. */
 async function whatGives(db: DataSource, reader: StudyReader, vocabulary: CachedUserVocabulary, search: CardSearch) {
   const [settings, decks] = await Promise.all([loadStudySettings(db, reader.id), loadDecks(db, reader.id)]);
-  const giving = await loadGiving(db, reader.id, vocabulary, settings);
+  const giving = await loadGiving(db, reader, vocabulary, settings);
   const isAskedFor = ({ id }: { id: number }) => search.source === null || search.source === id;
   return {
     giving: { ...giving, sources: new Map([...giving.sources].map(([id, all]) => [id, all.filter(isAskedFor)])) },

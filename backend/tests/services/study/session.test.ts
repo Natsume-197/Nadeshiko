@@ -970,6 +970,67 @@ describe('the scene of a card', () => {
     await next();
     expect(pickScenes.mock.calls[0]?.[2]).toMatchObject({ own: new Set([media.id]) });
   });
+
+  it('is picked without looking at what they know, for one with Plus who prefers that', async () => {
+    await save(knew(TABERU, now - 9 * DAY));
+    await makeDue(TABERU);
+    for (const [scenes, personalized] of [
+      ['best', true],
+      ['new', false],
+    ] as const) {
+      await updateStudySettings(TestDataSource, reader.id, { options: { scenes } });
+      pickScenes.mockClear();
+      await next();
+      expect([scenes, pickScenes.mock.calls.map(([, , by]) => by.personalized)]).toEqual([scenes, [personalized]]);
+    }
+  });
+
+  describe('of a reader without Plus', () => {
+    const words = Array.from({ length: 14 }, (_, i): SeedWord => ({ id: 900 + i, kana: [`あ${i}`] }));
+    const isDue = () => TestDataSource.query(`UPDATE "StudyCard" SET due_at = now() WHERE user_id = $1`, [reader.id]);
+    /** The cards whose scene is picked by what the reader knows. */
+    const personal = () =>
+      pickScenes.mock.calls.flatMap(([, requests, { personalized }]) =>
+        personalized ? (requests as SceneRequest[]).map(({ key }) => key) : [],
+      );
+    beforeEach(async () => {
+      await seedWords(words);
+      ({ deck } = await seedDeck(reader.id));
+      await save(...words.map((word) => knew(word, now - 9 * DAY, { deckId: deck, segmentId: 30 })));
+      await isDue();
+    });
+
+    it('looks at what they know in the first ten cards of the day', async () => {
+      const all = keys(await next());
+      expect(all).toHaveLength(12);
+      expect(personal()).toEqual(all.slice(0, 10));
+
+      // Two answered, one of them with no scene of ours, and three that the page holds.
+      const [one, other] = words.filter((word) => all.slice(0, 2).includes(keyOf(word))) as [SeedWord, SeedWord];
+      await save(knew(one, now, { segmentId: 31 }), knew(other, now));
+      pickScenes.mockClear();
+      const rest = keys(await next(all.slice(2, 5)));
+      expect(rest).toHaveLength(9);
+      expect(personal()).toEqual(rest.slice(0, 6));
+    });
+
+    it('does not count a card that has its scene already', async () => {
+      await addCards(TestDataSource, reader.id, [
+        { wordId: YABAI.id, reading: 'やばい', origin: 'scene', segmentId: 5, deckId: deck },
+      ]);
+      await updateStudySettings(TestDataSource, reader.id, { options: { newPlace: 'first' } });
+      const all = keys(await next());
+      expect(all[0]).toBe(keyOf(YABAI));
+      expect(personal()).toEqual(all.slice(1, 11));
+    });
+
+    it('looks at what they know in every card once they have it', async () => {
+      reader.tierId = 'plus';
+      expect(personal()).toEqual([]);
+      const all = keys(await next());
+      expect(personal()).toEqual(all);
+    });
+  });
 });
 
 describe('the new words left for today', () => {

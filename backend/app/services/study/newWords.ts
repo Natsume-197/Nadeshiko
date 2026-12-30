@@ -1,10 +1,12 @@
 import type { DataSource } from 'typeorm';
 import type { StudyOptions } from '@brigadasos/nadeshiko-shared/studyApi';
+import { hasPlus } from '@app/services/vocabulary/quota';
 import type { CachedUserVocabulary } from '@app/services/vocabulary/types';
 import { CARD_COLUMNS, comesUp, type StudyCardRow } from './cards';
 import type { ByDeck, DeckRow } from './decks';
+import type { StudyReader } from './session';
 import { extraNewOn, newLeftOf, type StudySettings, startOfDay, todayOf } from './settings';
-import { atRandom, inSourceOrder, mostSaid, wantedWords } from './sourceOptions';
+import { atRandom, inSourceOrder, mostSaid, optionsFor, wantedWords } from './sourceOptions';
 import { loadSources, type SourceRow, wordStandings } from './sources';
 import { TAKEN_IN_ANKI } from './theirAnki';
 import { whatTheyUnderstand } from './unlock';
@@ -55,13 +57,20 @@ function once<K, T>(work: (of: K) => Promise<T>): (of: K) => Promise<T> {
 
 export async function loadGiving(
   db: DataSource,
-  userId: number,
+  reader: StudyReader,
   vocabulary: CachedUserVocabulary,
   settings: StudySettings,
 ): Promise<Giving> {
-  const [active, standing] = await Promise.all([loadSources(db, userId, true), wordStandings(db, userId, vocabulary)]);
+  const { id: userId } = reader;
+  const [active, standing, plus] = await Promise.all([
+    loadSources(db, userId, true),
+    wordStandings(db, userId, vocabulary),
+    hasPlus(reader),
+  ]);
   const sources = new Map<number, SourceRow[]>();
-  for (const source of active) sources.set(source.deck_id, [...(sources.get(source.deck_id) ?? []), source]);
+  for (const source of active) {
+    sources.set(source.deck_id, [...(sources.get(source.deck_id) ?? []), optionsFor(plus, source)]);
+  }
   const understood = whatTheyUnderstand(db, userId, vocabulary);
   const wanted = once((source: SourceRow) => wantedWords(db, userId, understood, source));
   const given = once(() => countGiven(db, userId, settings));
@@ -208,14 +217,14 @@ async function savedWords(
 /** What there is to begin with in some days, and `more`, without the words that a page holds already. */
 export async function loadSupply(
   db: DataSource,
-  userId: number,
+  reader: StudyReader,
   vocabulary: CachedUserVocabulary,
   day: Day,
   { have = [], days = 1, more = 0 }: { have?: readonly number[]; days?: number; more?: number } = {},
 ): Promise<Supply> {
   const [giving, saved] = await Promise.all([
-    loadGiving(db, userId, vocabulary, day.settings),
-    savedWords(db, userId, day, { have, days, more }),
+    loadGiving(db, reader, vocabulary, day.settings),
+    savedWords(db, reader.id, day, { have, days, more }),
   ]);
   const taken = new Set(have);
   const waits = (deckId: number | null, at: number) =>

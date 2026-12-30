@@ -17,7 +17,7 @@ export async function askForMoreWords(
 ): Promise<StudySettings> {
   const [vocabulary, decks] = await Promise.all([vocabularyOf(db, reader), loadDecks(db, reader.id)]);
   const day = await loadDay(db, reader.id, settings, decks);
-  const supply = await loadSupply(db, reader.id, vocabulary, day, { more: count });
+  const supply = await loadSupply(db, reader, vocabulary, day, { more: count });
   // What today has already is no part of what they ask for.
   await newWordsToday(supply, day);
   const today = todayOf(settings);

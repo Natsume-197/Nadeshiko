@@ -465,7 +465,7 @@ describe('a reader with many sources', () => {
     );
 
     const vocabulary = await getCachedUserVocabulary(TestDataSource, reader.id, reader.vocabularyRevision);
-    const views = await describeSources(TestDataSource, reader.id, vocabulary);
+    const views = await describeSources(TestDataSource, reader, vocabulary);
 
     expect(views.map((view) => view.episode)).toEqual(episodes);
     expect(search).toHaveBeenCalledTimes(10);
@@ -495,10 +495,10 @@ describe("another reader's collection", () => {
     const seen = async (user: User) => {
       const vocabulary = await getCachedUserVocabulary(TestDataSource, user.id, user.vocabularyRevision);
       const settings = await loadStudySettings(TestDataSource, user.id);
-      const giving = await loadGiving(TestDataSource, user.id, vocabulary, settings);
+      const giving = await loadGiving(TestDataSource, user, vocabulary, settings);
       const words = await wordsOfDeck(giving, decks.get(user.id) ?? 0, 'list', 5, new Set());
       return {
-        names: (await describeSources(TestDataSource, user.id, vocabulary)).map((source) => source.collection?.name),
+        names: (await describeSources(TestDataSource, user, vocabulary)).map((source) => source.collection?.name),
         words: words.map((word) => word.wordId),
       };
     };
@@ -547,7 +547,7 @@ describe('progress through a source', () => {
 
     const [source] = await describeSources(
       TestDataSource,
-      reader.id,
+      reader,
       await getCachedUserVocabulary(TestDataSource, reader.id, reader.vocabularyRevision + 1),
     );
 
@@ -563,7 +563,7 @@ describe('progress through a source', () => {
     const words = async () => {
       await syncStudyVocabulary(TestDataSource, reader.id);
       const vocabulary = await getCachedUserVocabulary(TestDataSource, reader.id, Date.now());
-      return (await describeSources(TestDataSource, reader.id, vocabulary)).at(-1)?.words;
+      return (await describeSources(TestDataSource, reader, vocabulary)).at(-1)?.words;
     };
     await wordSet('jlpt-n5', {}, [TABERU, NOMU, KAO, KININARU]);
     await seedSource(reader.id, { kind: 'word_set', list: 'jlpt-n5' });
@@ -584,7 +584,7 @@ describe('progress through a source', () => {
   it('is done with a word the reader took out of it, and has it still to come once the deck it was in is gone', async () => {
     const progress = async () => {
       const vocabulary = await getCachedUserVocabulary(TestDataSource, reader.id, reader.vocabularyRevision);
-      return (await describeSources(TestDataSource, reader.id, vocabulary)).at(-1)?.words;
+      return (await describeSources(TestDataSource, reader, vocabulary)).at(-1)?.words;
     };
     saidByScenes([TABERU, 5], [NOMU, 4]);
     await wordSet('jlpt-n5', {}, [TABERU, NOMU]);

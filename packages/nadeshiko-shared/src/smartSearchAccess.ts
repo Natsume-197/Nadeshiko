@@ -18,6 +18,9 @@ export const FREE_DAILY_SMART_SEARCH_LIMIT = 10;
 // Card Health uses the same membership entitlement, with a separate allowance per UTC day.
 export const FREE_DAILY_CARD_RESCUES = 10;
 
+// The first cards of a study day whose sentence is picked by what the reader knows. With the membership, all of them.
+export const FREE_DAILY_STUDY_SCENES = 10;
+
 // Each example sends the target and the sentence to the parser in one request.
 export const CARD_HEALTH_EXAMPLE_BATCH_SIZE = 96;
 
