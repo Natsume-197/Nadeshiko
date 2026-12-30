@@ -56,7 +56,6 @@ function dismiss() {
 
 onMounted(load);
 // Signing in from the card changes what the reader may vote in.
-// The header reloads the list when signing in changes what the reader may vote in; rebuild the queue from it.
 watch(
   () => user.isLoggedIn,
   async () => {

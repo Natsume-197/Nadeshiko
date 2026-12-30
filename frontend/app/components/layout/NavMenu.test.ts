@@ -3,13 +3,11 @@ import { mount } from '@vue/test-utils';
 import { describe, expect, test, vi } from 'vitest';
 import { ref } from 'vue';
 
-const hasPendingPoll = ref(false);
 const isLoggedIn = ref(false);
 const openLoginModal = vi.fn();
 
 vi.stubGlobal('useI18n', () => ({ t: (key: string) => key, locale: ref('en') }));
 vi.stubGlobal('useLocalePath', () => (path: string) => `/es${path}`);
-vi.stubGlobal('useOpenPolls', () => ({ hasPendingPoll }));
 vi.stubGlobal('userStore', () => ({
   get isLoggedIn() {
     return isLoggedIn.value;
@@ -50,7 +48,7 @@ describe('NavMenu', () => {
 
   test('all desktop categories with dropdowns support mouse hover', () => {
     const groups = render(true).findAll('.group');
-    expect(groups).toHaveLength(3);
+    expect(groups).toHaveLength(2);
     for (const group of groups) expect(group.attributes('open-on-hover')).toBeDefined();
   });
 
@@ -59,7 +57,7 @@ describe('NavMenu', () => {
 
     expect(
       wrapper.findAll('button[data-testid^="nav-menu-"]').map((button) => button.attributes('data-testid')),
-    ).toEqual(['nav-menu-explore', 'nav-menu-tools', 'nav-menu-community']);
+    ).toEqual(['nav-menu-explore', 'nav-menu-tools']);
     await wrapper.get('[data-testid="nav-dictionaries"]').trigger('click');
     expect(openLoginModal).toHaveBeenCalledWith('mining');
     expect(wrapper.get('[data-testid="nav-tools-kanji"]').attributes('href')).toBe('/es/kanji?view=progress');
@@ -70,18 +68,18 @@ describe('NavMenu', () => {
     expect(links).not.toContain('/es/reader');
     expect(links).not.toContain('/es/grammar');
     expect(links).not.toContain('/es/vocabulary');
-    expect(links).toContain('/es/polls');
+    expect(links).not.toContain('/es/polls');
+    expect(links).not.toContain('/es/requests');
     expect(links).not.toContain('/es/blog');
     expect(links).not.toContain('/es/about');
     expect(wrapper.text()).toContain('navbar.descriptions.learn');
   });
 
-  test('renders Tools in two columns alongside Explore and Community', () => {
+  test('renders Tools in two columns alongside Explore', () => {
     const wrapper = render(true);
     expect(wrapper.findAll('button').map((button) => button.attributes('data-testid'))).toEqual([
       'nav-menu-explore',
       'nav-menu-tools',
-      'nav-menu-community',
     ]);
     const menu = wrapper.findAll('.group')[1]!;
     expect(menu.attributes('dropdown-container-class')).toContain('grid-cols-2');
@@ -113,18 +111,7 @@ describe('NavMenu', () => {
     for (const signedIn of [true, false]) {
       await wrapper.setProps({ groups: navMenu(signedIn) });
       expect(wrapper.find('[data-testid="nav-menu-tools"]').exists()).toBe(true);
-      expect(wrapper.get('[data-testid="nav-polls"]').attributes('href')).toBe('/es/polls');
       expect(wrapper.findAll('h3')).toHaveLength(4);
     }
-  });
-
-  test('marks the community menu and the polls link while a poll waits for a vote', async () => {
-    const wrapper = render();
-    expect(wrapper.findAll('.rounded-full')).toHaveLength(0);
-
-    hasPendingPoll.value = true;
-    await wrapper.vm.$nextTick();
-
-    expect(wrapper.findAll('.rounded-full')).toHaveLength(2);
   });
 });

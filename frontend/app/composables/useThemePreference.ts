@@ -26,13 +26,21 @@ export function useThemePreference() {
     serialize: (value) => (value ? encodeCustomTheme(value) : null),
   });
 
+  /** One that is only being tried: it goes away with the page, and is in no cookie. */
+  const tried = useState<CustomTheme | null>('theme-tried', () => null);
+  const tryTheme = (theme: CustomTheme | null) => {
+    tried.value = theme;
+  };
+
   /** `custom` without saved colours (a cleared or tampered cookie) falls back to the default. */
-  const active = computed<CustomTheme | null>(() => (state.value === 'custom' ? custom.state.value : null));
+  const active = computed<CustomTheme | null>(
+    () => tried.value ?? (state.value === 'custom' ? custom.state.value : null),
+  );
 
   /** What `data-theme` says: a custom theme renders on its base palette. */
   const attribute = computed(() => {
-    if (state.value !== 'custom') return state.value;
-    return active.value?.base ?? DEFAULT_THEME;
+    if (active.value) return active.value.base;
+    return state.value === 'custom' ? DEFAULT_THEME : state.value;
   });
 
   /** A light custom theme paints its header in the accent (see accentHeaderRules in themePalette.js). */
@@ -41,10 +49,15 @@ export function useThemePreference() {
   /** Inline variables for <html>, or nothing. */
   const style = computed(() => (active.value ? customThemeStyle(active.value) : undefined));
 
+  const setPreference = (value: Theme) => {
+    tryTheme(null);
+    set(value);
+  };
+
   /** Switch to a custom theme. The caller has already saved it on the server (that is where patron status is checked). */
   const setCustomTheme = (theme: CustomTheme) => {
     custom.set(theme);
-    set('custom');
+    setPreference('custom');
   };
 
   /** Drop the custom theme, for example when the server no longer returns one (a lapsed membership). */
@@ -55,8 +68,11 @@ export function useThemePreference() {
 
   return {
     preference: state,
-    setPreference: set,
+    setPreference,
     customTheme: custom.state,
+    /** The custom one in sight, saved or only tried. */
+    shownTheme: active,
+    tryTheme,
     attribute,
     header,
     style,

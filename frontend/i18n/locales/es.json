@@ -229,14 +229,13 @@
       "collections": "Colecciones",
       "language": "Idioma",
       "logout": "Cerrar sesión",
-      "requests": "Pedidos",
+      "requests": "Pedir un título",
       "admin": "Admin",
       "lightMode": "Modo claro",
       "darkMode": "Modo oscuro",
       "kanji": "Kanji",
       "learn": "JLPT",
       "grammar": "Gramática",
-      "polls": "Encuestas",
       "vocabulary": "Vocabulario",
       "mining": "Mining",
       "dictionaries": "Diccionarios",
@@ -252,8 +251,7 @@
       "library": "Biblioteca",
       "anki": "Anki",
       "explore": "Explorar",
-      "learn": "Aprender",
-      "community": "Comunidad"
+      "learn": "Aprender"
     },
     "descriptions": {
       "collections": "Organiza tus frases guardadas",
@@ -264,8 +262,6 @@
       "kanji": "Kanji jōyō con frases de ejemplo",
       "learn": "Gramática, vocabulario y kanji del N5 al N1",
       "stats": "El corpus en cifras",
-      "requests": "Pide títulos y vota los de otros",
-      "polls": "Ayuda a decidir qué viene después",
       "mining": "Perfil de vocabulario y conexión con Anki",
       "blog": "Novedades, guías y notas de versión",
       "about": "Qué es Nadeshiko y cómo funciona",
@@ -351,8 +347,7 @@
   },
   "home": {
     "supportOnPatreon": "Apóyanos en Patreon",
-    "version": "v{version}",
-    "nadeDbDescription": "Busca entre más de un millón de frases en japonés de anime, series, YouTube y audiolibros, con audio, imágenes y traducciones al español. Ideal para la {sentenceMining}: encuentra una palabra en una escena real, guárdala y repásala aquí o en Anki.",
+    "nadeDbDescription": "Busca entre más de un millón de frases en japonés de anime, series, YouTube y audiolibros, cada una con audio, imagen y traducción al español. Ideal para la {sentenceMining}.",
     "sentenceMiningLabel": "minería de frases",
     "nadeDbDescriptionJpSearch": "Buscar en japonés",
     "nadeDbDescriptionOtherSearch": "Buscar en español",
@@ -360,12 +355,12 @@
     "nadeDbDescriptionExactSearch": "Buscar una coincidencia exacta",
     "keyFeatures": {
       "feature1": {
-        "title": "Exporta a Anki",
-        "description": "Exporta frases a Anki con su imagen, audio y traducción al español."
+        "title": "Busca y repasa",
+        "description": "Encuentra una palabra en una escena real, guárdala y repásala aquí o en Anki."
       },
       "feature2": {
-        "title": "Descarga imágenes, audio y vídeos",
-        "description": "Guarda la imagen, el audio o el vídeo de una frase en tu dispositivo."
+        "title": "Obras a tu nivel",
+        "description": "Descubre cuánto japonés entenderás de cada una, de la más fácil a la más difícil."
       },
       "feature3": {
         "title": "Consulta el diálogo completo",
@@ -841,12 +836,14 @@
       "dismissNotice": "Cerrar aviso"
     },
     "themes": {
-      "description": "Elige un tema fijo o sigue el de tu dispositivo.",
       "appearance": "Tema",
-      "patronThemes": "Temas para mecenas",
       "yourTheme": "Tu tema",
-      "createOwn": "Crear el tuyo",
-      "cancel": "Cancelar"
+      "palettes": "Paletas",
+      "yourColors": "Tus colores",
+      "hue": "Tono",
+      "shade": "Saturación y brillo",
+      "plusTitle": "Estás probando un tema de Plus",
+      "plusText": "Con Plus se queda puesto en todos tus dispositivos. Sin Plus, al salir de aquí vuelve el tuyo."
     },
     "tabs": {
       "themes": "Apariencia",
@@ -1110,8 +1107,6 @@
         "custom": "Personalizado"
       },
       "customTheme": {
-        "patronBadge": "Plus",
-        "description": "Elige una paleta o combina tus propios colores.",
         "presetNames": {
           "sepia": "Sepia",
           "midnight": "Medianoche",
@@ -1121,19 +1116,11 @@
           "sunset": "Atardecer",
           "lavender": "Lavanda"
         },
-        "base": "Base",
         "accent": "Acento",
         "background": "Fondo",
-        "previewText": "¿Una novia? ¿Es su novia?",
-        "previewButton": "Añadir a Anki",
         "warning_text": "El texto puede costar de leer sobre este fondo.",
         "warning_accent": "El texto blanco puede costar de leer sobre este acento.",
-        "needsPatron": "Los temas para mecenas son para quienes apoyan a Nadeshiko en Patreon. Vincula tu cuenta de Patreon en Ajustes → Conexiones; vale cualquier nivel de pago.",
-        "seeSupport": "Ver los niveles.",
-        "apply": "Aplicar tema",
-        "remove": "Quitar tema personalizado",
-        "saved": "Tema personalizado aplicado",
-        "removed": "Tema personalizado quitado"
+        "seeSupport": "Ver los niveles."
       },
       "motion": "Animaciones",
       "motionOptions": {

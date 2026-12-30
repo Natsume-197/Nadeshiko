@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { mdiCardMultiple, mdiDownload, mdiHistory, mdiRefresh, mdiSync } from '@mdi/js';
+import { mdiCardMultiple, mdiHistory, mdiRefresh, mdiSignalCellular3, mdiSync } from '@mdi/js';
 import type { Category } from '@brigadasos/nadeshiko-sdk';
 import { DISCORD_BOT_INSTALL_URL, PATREON_URL } from '#shared/utils/socialLinks';
 import { ALL_CATEGORIES, CATEGORY_LABEL_KEYS } from '~/utils/categories';
@@ -44,7 +44,6 @@ useHead({
   titleTemplate: '%s',
   link: [{ rel: 'search', type: 'application/opensearchdescription+xml', title: 'Nadeshiko', href: '/opensearch.xml' }],
 });
-const config = useRuntimeConfig();
 const { mediaName } = useMediaName();
 
 // The shared recent-media list uses Nitro's SWR cache instead of a direct SDK call.
@@ -168,18 +167,11 @@ function selectRecentCategory(category: Category | null): void {
                             <div class="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] dark:text-white/80 gap-8 xl:gap-10 items-start">
                                 <div class="min-w-0">
                                     <div class="flex rounded-lg flex-col">
-                                        <!-- The version is not a heading: keep it out of the document outline and search title. -->
                                         <div class="ml-2 mt-3 md:mt-0 sm:mt-0">
-                                            <div class="inline-flex">
-                                                <h1
-                                                    class="text-3xl underline underline-offset-8 decoration-4 decoration-accent font-bold md:text-4xl md:leading-tight dark:text-white">
-                                                    Nadeshiko
-                                                </h1>
-                                                <span
-                                                    class="inline-flex ml-2 rounded-full items-end text-base font-medium text-white/80">
-                                                    {{ $t('home.version', { version: config.public.appVersion }) }}
-                                                </span>
-                                            </div>
+                                            <h1
+                                                class="text-3xl underline underline-offset-8 decoration-4 decoration-accent font-bold md:text-4xl md:leading-tight dark:text-white">
+                                                Nadeshiko
+                                            </h1>
                                         </div>
 
                                         <i18n-t keypath="home.nadeDbDescription" tag="p" scope="global" class="ml-2 pt-5 text-base text-pretty">
@@ -234,7 +226,7 @@ function selectRecentCategory(category: Category | null): void {
 
                                     <div class="mb-4 flex text-sm font-medium">
                                         <div class="mr-4">
-                                            <UiBaseIcon :path="mdiDownload" w="size-12" h="" size="30" />
+                                            <UiBaseIcon :path="mdiSignalCellular3" w="size-12" h="" size="30" />
                                         </div>
                                         <div>
                                             <p class="mb-2">{{ $t('home.keyFeatures.feature2.title') }}</p>

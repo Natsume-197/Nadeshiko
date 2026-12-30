@@ -14,7 +14,7 @@ import {
   mdiPlaylistCheck,
   mdiRobotOutline,
   mdiSync,
-  mdiThumbUpOutline,
+  mdiMovieOpenPlusOutline,
   mdiTrayArrowDown,
 } from '@mdi/js';
 import { useMediaQuery } from '@vueuse/core';
@@ -84,7 +84,7 @@ const others = computed(
         'yourWay',
         [
           ['watched', 'welcome.animeList', '/user/connections', mdiPlaylistCheck],
-          ['requests', 'navbar.buttons.requests', '/requests', mdiThumbUpOutline],
+          ['requests', 'navbar.buttons.requests', '/requests', mdiMovieOpenPlusOutline],
           ['dictionaries', 'navbar.buttons.dictionaries', '/tools/dictionaries', mdiBookOpenVariantOutline],
         ],
       ],

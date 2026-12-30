@@ -121,7 +121,7 @@ test('the rest is a list, and each opens its page', async () => {
     'Trae tus tarjetas': '/study/import',
     'Salud de tarjetas': '/tools/card-health',
     'Tu lista de anime': '/user/connections',
-    Pedidos: '/requests',
+    'Pedir un título': '/requests',
     Diccionarios: '/tools/dictionaries',
   });
   const bot = page.get('.others a');

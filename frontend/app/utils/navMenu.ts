@@ -5,10 +5,8 @@ import {
   mdiIdeogramCjkVariant,
   mdiSync,
   mdiChartBar,
-  mdiChartBoxOutline,
   mdiMovieOpenOutline,
   mdiSchoolOutline,
-  mdiThumbUpOutline,
   mdiTranslate,
 } from '@mdi/js';
 
@@ -19,8 +17,6 @@ export interface NavMenuItem {
   /** Localize internal routes only. */
   to: string;
   testId: string;
-  /** Marked with a dot while an open poll waits for the reader's vote. */
-  pollDot?: boolean;
   beta?: boolean;
   /** Opens the login modal in place for signed-out readers instead of navigating away. */
   requiresAuth?: boolean;
@@ -61,14 +57,6 @@ const explore: NavMenuGroup = {
         { key: 'learn', icon: mdiSchoolOutline, to: '/learn', testId: 'nav-learn' },
       ],
     },
-  ],
-};
-
-const community: NavMenuGroup = {
-  key: 'community',
-  items: [
-    { key: 'requests', icon: mdiThumbUpOutline, to: '/requests', testId: 'nav-requests' },
-    { key: 'polls', icon: mdiChartBoxOutline, to: '/polls', testId: 'nav-polls', pollDot: true },
   ],
 };
 
@@ -115,7 +103,7 @@ const tools: NavMenuGroup = {
 };
 
 export function navMenu(_signedIn = false) {
-  return [explore, tools, community];
+  return [explore, tools];
 }
 
 export const NAV_MENU = navMenu();

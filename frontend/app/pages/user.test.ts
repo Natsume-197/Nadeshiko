@@ -20,6 +20,8 @@ vi.stubGlobal('useLocalePath', () => (p: string) => `/en${p}`);
 vi.stubGlobal('definePageMeta', vi.fn());
 vi.stubGlobal('defineNuxtRouteMiddleware', (fn: unknown) => fn);
 vi.stubGlobal('navigateTo', vi.fn());
+const isThemeWindowOpen = ref(false);
+vi.stubGlobal('useThemeWindow', () => isThemeWindowOpen);
 vi.stubGlobal('useDragScroll', () => ({ onMouseDown: vi.fn(), scrollerRef: ref(null) }));
 vi.stubGlobal('userStore', () => ({
   get isAdmin() {
@@ -76,6 +78,8 @@ const currentTab = (w: ReturnType<typeof render>) => {
 
 beforeEach(() => {
   isAdmin.value = false;
+  isThemeWindowOpen.value = false;
+  vi.mocked(navigateTo).mockClear();
   localStorage.clear();
 });
 
@@ -93,9 +97,37 @@ test('search matches setting labels and preserves the open section and role rest
   expect(tabs(wrapper)).toEqual([]);
   await input.trigger('keydown', { key: 'Escape' });
   expect(tabs(wrapper)).toContain('/en/user/account');
-  await input.setValue('themeOptions');
+  await input.setValue('sessions');
   await input.trigger('keydown', { key: 'Enter' });
-  expect(navigateTo).toHaveBeenCalledWith('/en/user/themes');
+  expect(navigateTo).toHaveBeenCalledWith('/en/user/account');
+});
+
+describe('the themes, which have a window and no tab', () => {
+  const doors = (w: ReturnType<typeof render>) => w.findAll('nav button');
+
+  test('are found by the search, and open over the page', async () => {
+    const wrapper = render();
+    expect(doors(wrapper)).toHaveLength(0);
+
+    const input = wrapper.get('[data-testid="settings-search"]');
+    await input.setValue('themeOptions');
+    expect(tabs(wrapper)).toEqual([]);
+    // One in the sidebar and one in the strip of the phone.
+    expect(doors(wrapper).map((door) => door.text())).toEqual(Array(2).fill('accountSettings.tabs.themes'));
+
+    await doors(wrapper)[0]?.trigger('click');
+    expect(isThemeWindowOpen.value).toBe(true);
+    expect(navigateTo).not.toHaveBeenCalled();
+    expect((input.element as HTMLInputElement).value).toBe('');
+  });
+
+  test('open with Enter too', async () => {
+    const input = render().get('[data-testid="settings-search"]');
+    await input.setValue('palettes');
+    await input.trigger('keydown', { key: 'Enter' });
+    expect(isThemeWindowOpen.value).toBe(true);
+    expect(navigateTo).not.toHaveBeenCalled();
+  });
 });
 
 describe('which tabs are offered', () => {
@@ -104,7 +136,6 @@ describe('which tabs are offered', () => {
 
     for (const path of [
       '/user/settings',
-      '/user/themes',
       '/user/notifications',
       '/user/account',
       '/user/connections',
@@ -113,6 +144,7 @@ describe('which tabs are offered', () => {
     ]) {
       expect(tabs(wrapper)).toContain(`/en${path}`);
     }
+    expect(tabs(wrapper)).not.toContain('/en/user/themes');
     expect(tabs(wrapper)).not.toContain('/en/user/mining-preferences');
     expect(tabs(wrapper)).not.toContain('/en/user/dictionaries');
     expect(tabs(wrapper)).not.toContain('/en/user/collections');

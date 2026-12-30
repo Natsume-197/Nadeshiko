@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import {
   CUSTOM_THEME_PRESETS,
+  baseFor,
   contrastRatio,
   customThemeStyle,
   customThemeVariables,
@@ -60,6 +61,12 @@ describe('contrast', () => {
   test('warns about light text on a light background and white on a pale accent', () => {
     expect(customThemeWarnings({ base: 'dark', accent: '#fff3a0', background: '#f0f0f0' })).toEqual(['text', 'accent']);
   });
+});
+
+test('the base is the one whose text reads on the background', () => {
+  for (const { base, background } of Object.values(CUSTOM_THEME_PRESETS)) expect(baseFor(background)).toBe(base);
+  expect(baseFor('#000000')).toBe('dark');
+  expect(baseFor('#ffffff')).toBe('light');
 });
 
 describe('derived tokens', () => {

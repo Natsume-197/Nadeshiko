@@ -2,9 +2,10 @@
 import { mdiArrowLeft, mdiChevronUp, mdiClose } from '@mdi/js';
 import { useEventListener } from '@vueuse/core';
 
-/** A window that floats over the review without stopping it, to see in the card what each setting does. It moves by its head
- * and folds into it. On a phone it is a sheet under the card, as tall as what it holds, and goes away downwards. */
-const props = defineProps<{ title: string; back?: boolean }>();
+/** A window that floats over the page without stopping it, to see there what each setting does. It moves by its head and
+ * folds into it. On a phone it is a sheet as tall as what it holds, which goes away downwards: under what is there, or, with
+ * `over`, over the foot of the page. */
+const props = defineProps<{ title: string; back?: boolean; over?: boolean }>();
 const emit = defineEmits<{ close: []; back: []; escape: [] }>();
 const folded = defineModel<boolean>('folded', { default: false });
 
@@ -34,7 +35,7 @@ watch(
   },
 );
 
-// Before the review hears it, which would leave the page.
+// Before the page hears it: a review would be left.
 useEventListener(
   document,
   'keydown',
@@ -53,7 +54,7 @@ const HEAD = 44;
 const LEAST = 220;
 const moved = ref({ x: 0, y: 0 });
 const isMoving = ref(false);
-const isSheet = () => root.value !== null && getComputedStyle(root.value).position !== 'fixed';
+const isSheet = () => root.value !== null && getComputedStyle(root.value).getPropertyValue('--sheet').trim() === '1';
 const within = (value: number, least: number, most: number) => Math.max(least, Math.min(most, value));
 function moveTo(x: number, y: number) {
   const box = root.value?.getBoundingClientRect();
@@ -112,34 +113,32 @@ function drag(event: PointerEvent) {
 <template>
   <aside
     ref="root"
-    class="card-window"
-    :class="{ 'is-folded': folded, 'is-inside': back, 'is-moving': isMoving }"
+    class="floating-window"
+    :class="{ 'is-folded': folded, 'is-inside': back, 'is-over': over, 'is-moving': isMoving }"
     :style="{ '--moved-x': `${moved.x}px`, '--moved-y': `${moved.y}px` }"
     role="dialog"
     tabindex="-1"
     :aria-labelledby="id"
-    data-review-aside
-    data-testid="study-card-window"
   >
-    <header class="card-window__head" @pointerdown="drag">
-      <i class="card-window__grip" aria-hidden="true" />
-      <button v-if="back" type="button" class="nd-study-icon" :aria-label="t('study.window.back')" :title="t('study.window.back')" data-testid="study-card-back" @click="emit('back')">
+    <header class="floating-window__head" @pointerdown="drag">
+      <i class="floating-window__grip" aria-hidden="true" />
+      <button v-if="back" type="button" class="nd-study-icon" :aria-label="t('study.window.back')" :title="t('study.window.back')" data-testid="window-back" @click="emit('back')">
         <UiBaseIcon :path="mdiArrowLeft" w="w-5" h="h-5" :size="20" />
       </button>
       <h2 :id="id">{{ title }}</h2>
-      <button type="button" class="nd-study-icon card-window__fold" :aria-expanded="!folded" :aria-label="t(folded ? 'study.card.unfold' : 'study.card.fold')" :title="t(folded ? 'study.card.unfold' : 'study.card.fold')" data-testid="study-card-fold" @click="folded = !folded">
+      <button type="button" class="nd-study-icon floating-window__fold" :aria-expanded="!folded" :aria-label="t(folded ? 'study.card.unfold' : 'study.card.fold')" :title="t(folded ? 'study.card.unfold' : 'study.card.fold')" data-testid="window-fold" @click="folded = !folded">
         <UiBaseIcon :path="mdiChevronUp" w="w-5" h="h-5" :size="20" />
       </button>
-      <button type="button" class="nd-study-icon card-window__close" :aria-label="t('study.close')" :title="t('study.close')" data-testid="study-card-close" @click="emit('close')">
+      <button type="button" class="nd-study-icon floating-window__close" :aria-label="t('study.close')" :title="t('study.close')" data-testid="window-close" @click="emit('close')">
         <UiBaseIcon :path="mdiClose" w="w-5" h="h-5" :size="19" />
       </button>
     </header>
-    <div ref="body" class="card-window__body"><slot /></div>
+    <div ref="body" class="floating-window__body"><slot /></div>
   </aside>
 </template>
 
 <style scoped>
-.card-window {
+.floating-window {
   --top: 72px;
 
   position: fixed;
@@ -160,19 +159,24 @@ function drag(event: PointerEvent) {
   transform: translate(var(--moved-x), var(--moved-y));
 }
 
-.card-window.is-folded {
+.floating-window.is-folded {
   width: 260px;
 }
 
-.card-window:focus {
+/* Over whatever a page has in its corners. */
+.floating-window.is-over {
+  z-index: 55;
+}
+
+.floating-window:focus {
   outline: none;
 }
 
-.card-window__grip {
+.floating-window__grip {
   display: none;
 }
 
-.card-window__head {
+.floating-window__head {
   display: grid;
   height: 44px;
   flex-shrink: 0;
@@ -185,15 +189,15 @@ function drag(event: PointerEvent) {
   user-select: none;
 }
 
-.is-moving .card-window__head {
+.is-moving .floating-window__head {
   cursor: grabbing;
 }
 
-.is-folded .card-window__head {
+.is-folded .floating-window__head {
   border-bottom-color: transparent;
 }
 
-.card-window__head h2 {
+.floating-window__head h2 {
   overflow: hidden;
   grid-column: 2;
   /* As far from both sides. */
@@ -205,21 +209,21 @@ function drag(event: PointerEvent) {
   white-space: nowrap;
 }
 
-.is-folded .card-window__head h2 {
+.is-folded .floating-window__head h2 {
   padding-inline: 4px;
   text-align: start;
 }
 
-.is-folded .card-window__head h2:nth-child(2) {
+.is-folded .floating-window__head h2:nth-child(2) {
   grid-column: 1 / 3;
   padding-inline-start: 8px;
 }
 
-.is-folded .card-window__fold > * {
+.is-folded .floating-window__fold > * {
   transform: rotate(180deg);
 }
 
-.card-window__body {
+.floating-window__body {
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
@@ -227,20 +231,20 @@ function drag(event: PointerEvent) {
   scrollbar-width: thin;
 }
 
-.is-folded .card-window__body {
+.is-folded .floating-window__body {
   display: none;
 }
 
 /* A tablet upright has room for it under the card. */
 @media (min-width: 761px) and (orientation: portrait) {
-  .card-window {
+  .floating-window {
     --top: 48dvh;
   }
 }
 
 /* A phone on its side has room beside the card, but little. */
 @media (max-height: 480px) {
-  .card-window {
+  .floating-window {
     --top: 8px;
 
     right: 8px;
@@ -248,18 +252,18 @@ function drag(event: PointerEvent) {
   }
 
   /* The bar of the review takes the whole width again. */
-  .card-window.is-folded {
+  .floating-window.is-folded {
     --top: 60px;
   }
 
-  .card-window__head h2 {
+  .floating-window__head h2 {
     padding-inline-start: 0;
   }
 }
 
 @media (max-width: 760px) and (min-height: 481px) {
-  .card-window,
-  .card-window.is-folded {
+  .floating-window,
+  .floating-window.is-folded {
     position: relative;
     inset: auto;
     width: 100%;
@@ -268,13 +272,21 @@ function drag(event: PointerEvent) {
     border-width: 1px 0 0;
     border-radius: 20px 20px 0 0;
     box-shadow: 0 -10px 30px rgb(0 0 0 / 0.25);
+
+    --sheet: 1;
   }
 
-  .card-window.is-inside {
+  .floating-window.is-over {
+    position: fixed;
+    inset: auto 0 0;
+    max-height: 60dvh;
+  }
+
+  .floating-window.is-inside {
     max-height: 60%;
   }
 
-  .card-window__grip {
+  .floating-window__grip {
     position: absolute;
     top: 8px;
     left: 50%;
@@ -286,7 +298,7 @@ function drag(event: PointerEvent) {
     transform: translateX(-50%);
   }
 
-  .card-window__head {
+  .floating-window__head {
     height: 62px;
     grid-template-columns: 44px minmax(0, 1fr) 44px;
     padding: 14px 6px 0;
@@ -294,58 +306,58 @@ function drag(event: PointerEvent) {
     cursor: default;
   }
 
-  .card-window__head h2 {
+  .floating-window__head h2 {
     padding: 0;
     font-size: 16px;
   }
 
-  .card-window__head .nd-study-icon {
+  .floating-window__head .nd-study-icon {
     width: 44px;
     height: 44px;
   }
 
-  .card-window__head .card-window__close {
+  .floating-window__head .floating-window__close {
     grid-column: 3;
   }
 
-  .card-window__head .card-window__fold {
+  .floating-window__head .floating-window__fold {
     display: none;
   }
 
-  .card-window .card-window__body {
+  .floating-window .floating-window__body {
     display: block;
     padding: 2px 16px calc(16px + env(safe-area-inset-bottom));
   }
 }
 
-@keyframes card-window-in {
+@keyframes floating-window-in {
   from {
     opacity: 0;
     transform: translateY(-6px);
   }
 }
 
-@keyframes card-sheet-in {
+@keyframes floating-sheet-in {
   from {
     transform: translateY(100%);
   }
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .card-window {
-    animation: card-window-in 0.16s ease-out;
+  .floating-window {
+    animation: floating-window-in 0.16s ease-out;
   }
 
-  .card-window__fold > * {
+  .floating-window__fold > * {
     transition: transform 150ms ease;
   }
 
   @media (max-width: 760px) and (min-height: 481px) {
-    .card-window {
-      animation: card-sheet-in 0.26s cubic-bezier(0.32, 0.72, 0, 1);
+    .floating-window {
+      animation: floating-sheet-in 0.26s cubic-bezier(0.32, 0.72, 0, 1);
     }
 
-    .card-window:not(.is-moving) {
+    .floating-window:not(.is-moving) {
       transition: transform 0.26s cubic-bezier(0.32, 0.72, 0, 1);
     }
   }

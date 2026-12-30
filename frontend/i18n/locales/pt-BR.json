@@ -229,14 +229,13 @@
       "collections": "Coleções",
       "language": "Idioma",
       "logout": "Sair",
-      "requests": "Pedidos",
+      "requests": "Pedir um título",
       "admin": "Admin",
       "lightMode": "Modo claro",
       "darkMode": "Modo escuro",
       "kanji": "Kanji",
       "learn": "JLPT",
       "grammar": "Gramática",
-      "polls": "Enquetes",
       "vocabulary": "Vocabulário",
       "mining": "Mining",
       "dictionaries": "Dicionários",
@@ -252,8 +251,7 @@
       "library": "Biblioteca",
       "anki": "Anki",
       "explore": "Explorar",
-      "learn": "Aprender",
-      "community": "Comunidade"
+      "learn": "Aprender"
     },
     "descriptions": {
       "collections": "Organize suas frases salvas",
@@ -264,8 +262,6 @@
       "kanji": "Kanji jōyō com frases de exemplo",
       "learn": "Gramática, vocabulário e kanji do N5 ao N1",
       "stats": "O corpus em números",
-      "requests": "Peça títulos e vote nos de outros",
-      "polls": "Ajude a decidir o que vem a seguir",
       "mining": "Perfil de vocabulário e configuração do Anki",
       "blog": "Novidades, guias e notas de versão",
       "about": "O que é a Nadeshiko e como funciona",
@@ -351,8 +347,7 @@
   },
   "home": {
     "supportOnPatreon": "Apoie no Patreon",
-    "version": "v{version}",
-    "nadeDbDescription": "Busque mais de um milhão de frases em japonês de animes, doramas, vídeos do YouTube e audiolivros, com áudio, imagem e traduções disponíveis em inglês e espanhol. Feito para {sentenceMining}: encontre uma palavra em uma cena real, salve e revise aqui ou no Anki.",
+    "nadeDbDescription": "Busque mais de um milhão de frases em japonês de animes, doramas, vídeos do YouTube e audiolivros, cada uma com áudio, imagem e traduções em inglês e espanhol. Feito para {sentenceMining}.",
     "sentenceMiningLabel": "mineração de frases",
     "nadeDbDescriptionJpSearch": "Busque em japonês",
     "nadeDbDescriptionOtherSearch": "Busque em inglês ou espanhol",
@@ -360,12 +355,12 @@
     "nadeDbDescriptionExactSearch": "Busque uma expressão exata",
     "keyFeatures": {
       "feature1": {
-        "title": "Exporte para o Anki",
-        "description": "Envie frases para o Anki com imagem, áudio e traduções disponíveis em inglês e espanhol."
+        "title": "Busque e revise",
+        "description": "Encontre uma palavra em uma cena real, salve e revise aqui ou no Anki."
       },
       "feature2": {
-        "title": "Salve qualquer frase",
-        "description": "Baixe imagens, áudios e vídeos das frases para estudar depois."
+        "title": "Obras no seu nível",
+        "description": "Descubra quanto japonês você vai entender em cada uma, da mais fácil à mais difícil."
       },
       "feature3": {
         "title": "Veja a frase no contexto",
@@ -841,12 +836,14 @@
       "dismissNotice": "Fechar aviso"
     },
     "themes": {
-      "description": "Escolha um tema ou use o do seu dispositivo.",
       "appearance": "Tema",
-      "patronThemes": "Temas de patrono",
       "yourTheme": "Seu tema",
-      "createOwn": "Criar o seu",
-      "cancel": "Cancelar"
+      "palettes": "Paletas",
+      "yourColors": "Suas cores",
+      "hue": "Matiz",
+      "shade": "Saturação e brilho",
+      "plusTitle": "Você está testando um tema do Plus",
+      "plusText": "Com o Plus, ele fica em todos os seus dispositivos. Sem o Plus, o seu volta quando você sair daqui."
     },
     "tabs": {
       "themes": "Aparência",
@@ -1110,8 +1107,6 @@
         "custom": "Personalizado"
       },
       "customTheme": {
-        "patronBadge": "Plus",
-        "description": "Escolha uma paleta ou combine suas próprias cores.",
         "presetNames": {
           "sepia": "Sépia",
           "midnight": "Meia-noite",
@@ -1121,19 +1116,11 @@
           "sunset": "Pôr do sol",
           "lavender": "Lavanda"
         },
-        "base": "Base",
         "accent": "Destaque",
         "background": "Fundo",
-        "previewText": "Uma namorada? Ela é namorada dele?",
-        "previewButton": "Adicionar ao Anki",
         "warning_text": "O texto pode ficar difícil de ler neste fundo.",
         "warning_accent": "O texto branco pode ficar difícil de ler neste destaque.",
-        "needsPatron": "Os temas de patrono são para patronos do Nadeshiko. Vincule sua conta do Patreon em Configurações → Conexões; qualquer nível pago vale.",
-        "seeSupport": "Ver os níveis.",
-        "apply": "Aplicar tema",
-        "remove": "Remover tema personalizado",
-        "saved": "Tema personalizado aplicado",
-        "removed": "Tema personalizado removido"
+        "seeSupport": "Ver os níveis."
       },
       "motion": "Animações",
       "motionOptions": {

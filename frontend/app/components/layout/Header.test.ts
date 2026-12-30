@@ -7,31 +7,21 @@ import { nextTick, reactive, ref } from 'vue';
 const isLoggedIn = ref(false);
 const isAdmin = ref(false);
 const logout = vi.fn();
-const saveThemePreference = vi.fn();
 const openFeedback = vi.fn();
 const showLoginModal = vi.fn();
 const navigateTo = vi.fn();
-const themePreference = ref('dark');
-const setThemePreference = vi.fn((next: string) => {
-  themePreference.value = next;
-});
+const isThemeWindowOpen = ref(false);
 const route = reactive({ fullPath: '/', path: '/', params: {}, query: {} });
 
 vi.stubGlobal('useI18n', () => ({ t: (k: string) => k, locale: ref('en') }));
 vi.stubGlobal('useRoute', () => route);
 vi.stubGlobal('useLocalePath', () => (p: string) => `/en${p}`);
-vi.stubGlobal('useThemePreference', () => ({
-  attribute: themePreference,
-  preference: themePreference,
-  setPreference: setThemePreference,
-}));
+vi.stubGlobal('useThemeWindow', () => isThemeWindowOpen);
 vi.stubGlobal('useLoginModal', () => ({
   openLoginModal: showLoginModal,
   closeLoginModal: vi.fn(),
   isLoginModalOpen: ref(false),
 }));
-const hasPendingPoll = ref(false);
-vi.stubGlobal('useOpenPolls', () => ({ hasPendingPoll, loadOpenPolls: vi.fn(), replacePoll: vi.fn(), polls: ref([]) }));
 vi.stubGlobal('useFeedbackWidget', () => ({ openFeedback, isFeedbackOpen: ref(false) }));
 vi.stubGlobal('navigateTo', navigateTo);
 vi.stubGlobal('userStore', () => ({
@@ -42,7 +32,6 @@ vi.stubGlobal('userStore', () => ({
     return isAdmin.value;
   },
   logout,
-  saveThemePreference,
   user: { id: 'u1', name: 'Reader' },
   userName: 'Reader',
 }));
@@ -111,6 +100,7 @@ beforeEach(() => {
   waiting.value = null;
   isLoggedIn.value = false;
   isAdmin.value = false;
+  isThemeWindowOpen.value = false;
   route.fullPath = '/';
 });
 
@@ -165,14 +155,16 @@ describe('what a signed-OUT reader is offered', () => {
     expect(has(wrapper, 'nav-mining-mobile')).toBe(false);
   });
 
-  test('quick theme toggle switches between dark and light even before signing in', async () => {
-    themePreference.value = 'dark';
+  test('the themes, in their window, from the menu and from the drawer', async () => {
     const wrapper = render();
+    await get(wrapper, 'nav-themes').trigger('click');
+    expect(isThemeWindowOpen.value).toBe(true);
 
-    await get(wrapper, 'nav-theme-toggle').trigger('click');
-
-    expect(setThemePreference).toHaveBeenCalledWith('light');
-    expect(saveThemePreference).toHaveBeenCalledWith('light');
+    isThemeWindowOpen.value = false;
+    await openDrawer(wrapper);
+    await get(wrapper, 'nav-themes-mobile').trigger('click');
+    expect(isThemeWindowOpen.value).toBe(true);
+    expect(drawerOpen(wrapper)).toBe(false);
   });
 
   test('and none of the account pages, which would be dead ends', async () => {
@@ -207,7 +199,7 @@ describe('what a signed-IN reader is offered', () => {
     expect(has(wrapper, 'nav-tools-mobile')).toBe(false);
     expect(has(wrapper, 'nav-category-explore')).toBe(true);
     expect(has(wrapper, 'nav-category-tools')).toBe(true);
-    expect(has(wrapper, 'nav-category-community')).toBe(true);
+    expect(has(wrapper, 'nav-category-community')).toBe(false);
     for (const suffix of ['', '-mobile']) {
       expect(get(wrapper, `nav-api${suffix}`).attributes('href')).toBe('/docs/api/index.html');
       const plus = get(wrapper, `nav-plus${suffix}`);
@@ -242,6 +234,38 @@ describe('what a signed-IN reader is offered', () => {
       expect(get(wrapper, id).attributes('href')).toBe('/en/tools/vocabulary?via=profile');
     }
     expect(checkVocabularyMoved).toHaveBeenCalled();
+  });
+
+  test.each([true, false])('Requests, in the profile menu and in the drawer (signed in: %s)', async (signedIn) => {
+    isLoggedIn.value = signedIn;
+    const wrapper = render();
+    await openDrawer(wrapper);
+
+    for (const id of ['nav-requests', 'nav-requests-mobile']) {
+      expect(get(wrapper, id).attributes('href')).toBe('/en/requests');
+      expect(get(wrapper, id).text()).toBe('navbar.buttons.requests');
+    }
+  });
+
+  test('the profile menu goes in groups: theirs, the account, the rest; signed out, signing in is first', () => {
+    const order = () =>
+      get(render(), 'profile-dropdown')
+        .findAll('[data-testid^="nav-"], .nd-menu-divider')
+        .map((item) => item.attributes('data-testid') ?? '--');
+    isAdmin.value = true;
+    expect(order()).toEqual([
+      'nav-my-vocabulary',
+      'nav-requests',
+      '--',
+      'nav-settings',
+      'nav-admin',
+      '--',
+      'nav-themes',
+      'nav-logout',
+    ]);
+    isLoggedIn.value = false;
+    isAdmin.value = false;
+    expect(order()).toEqual(['nav-login', 'nav-requests', 'nav-themes']);
   });
 
   test('a way out', async () => {

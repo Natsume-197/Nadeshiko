@@ -229,14 +229,13 @@
       "collections": "例句集",
       "language": "语言",
       "logout": "退出登录",
-      "requests": "请求",
+      "requests": "申请作品",
       "admin": "管理",
       "lightMode": "浅色模式",
       "darkMode": "深色模式",
       "kanji": "汉字",
       "learn": "JLPT",
       "grammar": "语法",
-      "polls": "投票",
       "vocabulary": "词汇",
       "mining": "Mining",
       "dictionaries": "词典",
@@ -252,8 +251,7 @@
       "library": "资料库",
       "anki": "Anki",
       "explore": "探索",
-      "learn": "学习",
-      "community": "社区"
+      "learn": "学习"
     },
     "descriptions": {
       "collections": "整理收藏的例句",
@@ -264,8 +262,6 @@
       "kanji": "常用汉字及例句",
       "learn": "N5 到 N1 的语法、词汇和汉字",
       "stats": "语料库数据一览",
-      "requests": "申请作品并为他人投票",
-      "polls": "一起决定接下来做什么",
       "mining": "词汇档案与 Anki 设置",
       "blog": "更新动态、使用指南与版本说明",
       "about": "了解 Nadeshiko 及其工作原理",
@@ -351,8 +347,7 @@
   },
   "home": {
     "supportOnPatreon": "在 Patreon 上支持我们",
-    "version": "v{version}",
-    "nadeDbDescription": "搜索动画、日剧、YouTube 和有声书中的百万余条日语例句，查看原声、截图和上下文。轻松进行{sentenceMining}：在真实场景中发现单词，保存下来，在这里或 Anki 中复习。例句译文目前提供英语和西班牙语，暂不提供中文。",
+    "nadeDbDescription": "搜索动画、日剧、YouTube 和有声书中的百万余条日语例句，每条都有原声、截图和译文。非常适合{sentenceMining}。例句译文目前提供英语和西班牙语，暂不提供中文。",
     "sentenceMiningLabel": "例句采集（Sentence Mining）",
     "nadeDbDescriptionJpSearch": "用日语搜索",
     "nadeDbDescriptionOtherSearch": "用英语搜索译文",
@@ -360,12 +355,12 @@
     "nadeDbDescriptionExactSearch": "精确搜索",
     "keyFeatures": {
       "feature1": {
-        "title": "导出到 Anki",
-        "description": "将例句连同截图、音频和译文一起保存到 Anki。"
+        "title": "搜索并复习",
+        "description": "在真实场景中找到单词，保存后在这里或 Anki 中复习。"
       },
       "feature2": {
-        "title": "保存喜欢的例句",
-        "description": "下载例句对应的图片、音频或视频。"
+        "title": "适合你水平的作品",
+        "description": "从最简单到最难，看看每部作品的日语你能听懂多少。"
       },
       "feature3": {
         "title": "结合上下文理解例句",
@@ -841,12 +836,14 @@
       "dismissNotice": "关闭提示"
     },
     "themes": {
-      "description": "选择固定主题或跟随设备设置。",
       "appearance": "主题",
-      "patronThemes": "赞助者主题",
       "yourTheme": "你的主题",
-      "createOwn": "自己创建",
-      "cancel": "取消"
+      "palettes": "配色方案",
+      "yourColors": "你的颜色",
+      "hue": "色相",
+      "shade": "饱和度和亮度",
+      "plusTitle": "你正在试用 Plus 主题",
+      "plusText": "开通 Plus 后，它会保留在你的所有设备上。否则离开这里后会恢复原来的主题。"
     },
     "tabs": {
       "themes": "外观",
@@ -1110,8 +1107,6 @@
         "custom": "自定义"
       },
       "customTheme": {
-        "patronBadge": "Plus",
-        "description": "选择配色方案或自定义颜色。",
         "presetNames": {
           "sepia": "复古",
           "midnight": "午夜",
@@ -1121,19 +1116,11 @@
           "sunset": "日落",
           "lavender": "薰衣草"
         },
-        "base": "基础",
         "accent": "强调色",
         "background": "背景",
-        "previewText": "女朋友？她是女朋友吗？",
-        "previewButton": "添加到 Anki",
         "warning_text": "在这个背景上正文可能难以阅读。",
         "warning_accent": "在这个强调色上白色文字可能难以阅读。",
-        "needsPatron": "赞助者主题仅限 Nadeshiko 的赞助者。请在 设置 → 连接 中关联你的 Patreon 账户；任何付费档位均可。",
-        "seeSupport": "查看赞助档位。",
-        "apply": "应用主题",
-        "remove": "移除自定义主题",
-        "saved": "已应用自定义主题",
-        "removed": "已移除自定义主题"
+        "seeSupport": "查看赞助档位。"
       },
       "motion": "动画效果",
       "motionOptions": {

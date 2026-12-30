@@ -149,15 +149,13 @@ test('signing in reloads the polls', async () => {
 });
 
 describe('useOpenPolls', () => {
-  test('fetches once, replaces a voted poll and drops the pending dot', async () => {
-    const { loadOpenPolls, replacePoll, hasPendingPoll } = useOpenPolls();
+  test('fetches once, and replaces a voted poll', async () => {
+    const { polls, loadOpenPolls, replacePoll } = useOpenPolls();
     await loadOpenPolls();
     await loadOpenPolls();
     expect($fetch).toHaveBeenCalledTimes(1);
-    expect(hasPendingPoll.value).toBe(true);
     replacePoll(poll('a', { myVote: ['o'] }));
-    replacePoll(poll('b', { myVote: ['o'] }));
-    expect(hasPendingPoll.value).toBe(false);
+    expect(polls.value?.find(({ id }) => id === 'a')?.myVote).toEqual(['o']);
   });
 
   test('replacing before anything loaded is a no-op', () => {

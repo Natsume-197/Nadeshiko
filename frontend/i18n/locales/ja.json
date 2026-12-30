@@ -229,14 +229,13 @@
       "collections": "コレクション",
       "language": "言語",
       "logout": "ログアウト",
-      "requests": "リクエスト",
+      "requests": "作品をリクエスト",
       "admin": "管理",
       "lightMode": "ライトモード",
       "darkMode": "ダークモード",
       "kanji": "漢字",
       "learn": "JLPT",
       "grammar": "文法",
-      "polls": "アンケート",
       "vocabulary": "語彙",
       "mining": "Mining",
       "dictionaries": "辞書",
@@ -252,8 +251,7 @@
       "library": "ライブラリ",
       "anki": "Anki",
       "explore": "探す",
-      "learn": "学ぶ",
-      "community": "コミュニティ"
+      "learn": "学ぶ"
     },
     "descriptions": {
       "collections": "保存した例文を整理",
@@ -264,8 +262,6 @@
       "kanji": "常用漢字と例文",
       "learn": "N5〜N1の文法・語彙・漢字",
       "stats": "コーパスの数字",
-      "requests": "作品のリクエストと投票",
-      "polls": "次に作るものを一緒に決める",
       "mining": "語彙プロフィールとAnki設定",
       "blog": "お知らせ・ガイド・リリースノート",
       "about": "Nadeshikoについてと仕組み",
@@ -351,8 +347,7 @@
   },
   "home": {
     "supportOnPatreon": "Patreonで支援する",
-    "version": "v{version}",
-    "nadeDbDescription": "アニメ・ドラマ・YouTube・オーディオブックの日本語例文を100万件以上収録。音声や画像、翻訳で使い方を確認できます。気になった単語は実際のシーンと一緒に保存して、NadeshikoでもAnkiでも復習できます。{sentenceMining}に最適です。",
+    "nadeDbDescription": "アニメ・ドラマ・YouTube・オーディオブックの日本語例文を100万件以上収録。音声や画像、翻訳で使い方を確認できます。{sentenceMining}に最適です。",
     "sentenceMiningLabel": "例文採集（センテンスマイニング）",
     "nadeDbDescriptionJpSearch": "日本語で検索",
     "nadeDbDescriptionOtherSearch": "英語で検索",
@@ -360,12 +355,12 @@
     "nadeDbDescriptionExactSearch": "完全一致検索",
     "keyFeatures": {
       "feature1": {
-        "title": "Ankiに書き出し",
-        "description": "例文を画像・音声・翻訳と一緒にAnkiに書き出せます。"
+        "title": "検索して復習",
+        "description": "本物のシーンで単語を見つけて保存し、ここでもAnkiでも復習できます。"
       },
       "feature2": {
-        "title": "画像・音声・動画を保存",
-        "description": "例文の画像や音声、動画をダウンロードできます。"
+        "title": "自分のレベルに合う作品",
+        "description": "それぞれの作品の日本語をどれくらい理解できるか、やさしい順に確かめられます。"
       },
       "feature3": {
         "title": "前後の会話を確認",
@@ -841,12 +836,14 @@
       "dismissNotice": "お知らせを閉じる"
     },
     "themes": {
-      "description": "テーマを選ぶか、端末の設定に合わせます。",
       "appearance": "テーマ",
-      "patronThemes": "パトロン限定テーマ",
       "yourTheme": "あなたのテーマ",
-      "createOwn": "自分で作る",
-      "cancel": "キャンセル"
+      "palettes": "パレット",
+      "yourColors": "自分の色",
+      "hue": "色相",
+      "shade": "彩度と明るさ",
+      "plusTitle": "Plus のテーマを試しています",
+      "plusText": "Plus なら、すべての端末でこのテーマのまま使えます。Plus でない場合は、ここを閉じると元のテーマに戻ります。"
     },
     "tabs": {
       "themes": "外観",
@@ -1110,8 +1107,6 @@
         "custom": "カスタム"
       },
       "customTheme": {
-        "patronBadge": "Plus",
-        "description": "パレットを選ぶか、好きな色を組み合わせます。",
         "presetNames": {
           "sepia": "セピア",
           "midnight": "ミッドナイト",
@@ -1121,19 +1116,11 @@
           "sunset": "夕焼け",
           "lavender": "ラベンダー"
         },
-        "base": "ベース",
         "accent": "アクセント",
         "background": "背景",
-        "previewText": "彼女？彼女なの？",
-        "previewButton": "Anki に追加",
         "warning_text": "この背景では本文が読みにくい可能性があります。",
         "warning_accent": "このアクセントでは白い文字が読みにくい可能性があります。",
-        "needsPatron": "パトロン限定テーマは Nadeshiko のパトロン向けです。設定 → 連携 から Patreon アカウントをリンクしてください。有料プランならどれでも対象です。",
-        "seeSupport": "ティアを見る",
-        "apply": "テーマを適用",
-        "remove": "カスタムテーマを削除",
-        "saved": "カスタムテーマを適用しました",
-        "removed": "カスタムテーマを削除しました"
+        "seeSupport": "ティアを見る"
       },
       "motion": "アニメーション",
       "motionOptions": {

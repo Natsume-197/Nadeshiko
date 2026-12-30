@@ -1,9 +1,8 @@
 <script setup lang="ts">
-import { menuSections, navMenu, type NavMenuGroup } from '~/utils/navMenu';
+import { menuSections, navMenu } from '~/utils/navMenu';
 import { vocabularyPath } from '~/utils/vocabularyDoor';
 import {
   mdiAccountCircleOutline,
-  mdiAccountGroupOutline,
   mdiBookCheckOutline,
   mdiBookOpenPageVariantOutline,
   mdiChevronLeft,
@@ -17,10 +16,10 @@ import {
   mdiLogin,
   mdiLogout,
   mdiMessageTextOutline,
+  mdiMovieOpenPlusOutline,
   mdiShieldCrownOutline,
   mdiToolboxOutline,
-  mdiWeatherNight,
-  mdiWhiteBalanceSunny,
+  mdiPaletteOutline,
 } from '@mdi/js';
 
 const store = userStore();
@@ -28,22 +27,6 @@ const isAuth = computed(() => store.isLoggedIn);
 const groups = computed(() => navMenu(isAuth.value));
 const isAdmin = computed(() => store.isAdmin);
 const localePath = useLocalePath();
-const { attribute: themeAttribute, setPreference: setThemePreference } = useThemePreference();
-
-const isLightTheme = computed(() => {
-  if (themeAttribute.value === 'light') return true;
-  if (themeAttribute.value === 'system' && import.meta.client) {
-    return window.matchMedia('(prefers-color-scheme: light)').matches;
-  }
-  return false;
-});
-
-function toggleTheme() {
-  const next = isLightTheme.value ? 'dark' : 'light';
-  setThemePreference(next);
-  void store.saveThemePreference(next);
-}
-
 const { openLoginModal: showLoginModal } = useLoginModal();
 const { openFeedback } = useFeedbackWidget();
 const isNavSidebarOpen = ref(false);
@@ -55,14 +38,9 @@ const closeNavSidebar = () => {
   activeNavGroupKey.value = null;
 };
 
-function groupHasPollDot(group: NavMenuGroup) {
-  return hasPendingPoll.value && menuSections(group).some((section) => section.items.some((item) => item.pollDot));
-}
-
 const navGroupIcons: Record<string, string> = {
   explore: mdiCompassOutline,
   tools: mdiToolboxOutline,
-  community: mdiAccountGroupOutline,
 };
 
 // The drawer only closes itself on a route change, and this opens a panel
@@ -70,6 +48,12 @@ const navGroupIcons: Record<string, string> = {
 function openFeedbackPanel() {
   closeNavSidebar();
   openFeedback();
+}
+
+const isThemeWindowOpen = useThemeWindow();
+function openThemeWindow() {
+  closeNavSidebar();
+  isThemeWindowOpen.value = true;
 }
 
 function openLoginModal() {
@@ -97,11 +81,6 @@ const sidebarEnterSubmit = useEnterSubmit(submitSidebarSearch);
 // the new page.
 const route = useRoute();
 watch(() => route.fullPath, closeNavSidebar);
-
-// The dot on Community/Polls: fetched once per visit, again when signing in or out changes who can vote.
-const { hasPendingPoll, loadOpenPolls } = useOpenPolls();
-onMounted(() => void loadOpenPolls());
-watch(isAuth, () => void loadOpenPolls(true));
 
 // My vocabulary is in the profile menu now; whoever had one is told so where it was, in Tools.
 const vocabularyMoved = useVocabularyMoved();
@@ -144,9 +123,6 @@ watch(isAuth, () => void vocabularyMoved.check());
                             <line x1="4" x2="20" y1="12" y2="12" />
                             <line x1="4" x2="20" y1="18" y2="18" />
                         </svg>
-                        <ClientOnly>
-                            <span v-if="hasPendingPoll" class="absolute right-1.5 top-1.5 size-2 rounded-full bg-white" />
-                        </ClientOnly>
                     </button>
                 </div>
             </div>
@@ -186,23 +162,27 @@ watch(isAuth, () => void vocabularyMoved.check());
                         <template #content>
                             <SearchDropdownContent :header="$t('navbar.buttons.profile')">
                                 <ClientOnly>
+                                    <SearchDropdownItem v-if="!isAuth" data-testid="nav-login" :icon-path="mdiLogin" @click="openLoginModal" :text="$t('navbar.buttons.login')" />
                                     <NuxtLink v-if="isAuth" :to="myVocabularyPath" data-testid="nav-my-vocabulary" :prefetch="false">
                                         <SearchDropdownItem :text="$t('navbar.buttons.myVocabulary')" :icon-path="mdiBookCheckOutline" />
                                     </NuxtLink>
+                                    <NuxtLink :to="localePath('/requests')" data-testid="nav-requests" :prefetch="false">
+                                        <SearchDropdownItem :text="$t('navbar.buttons.requests')" :icon-path="mdiMovieOpenPlusOutline" />
+                                    </NuxtLink>
+                                    <div v-if="isAuth" class="nd-menu-divider" />
                                     <NuxtLink v-if="isAuth" :to="localePath('/user/settings')" data-testid="nav-settings" :prefetch="false">
                                         <SearchDropdownItem :text="$t('navbar.buttons.settings')" :icon-path="mdiCogOutline" />
                                     </NuxtLink>
                                     <NuxtLink v-if="isAdmin" :to="localePath('/admin')" data-testid="nav-admin" :prefetch="false">
                                         <SearchDropdownItem :text="$t('navbar.buttons.admin')" :icon-path="mdiShieldCrownOutline" />
                                     </NuxtLink>
-                                    <SearchDropdownItem v-if="!isAuth || isAuth == null" data-testid="nav-login" :icon-path="mdiLogin" @click="openLoginModal" :text="$t('navbar.buttons.login')" />
-                                    <SearchDropdownItem
-                                        data-testid="nav-theme-toggle"
-                                        :icon-path="isLightTheme ? mdiWeatherNight : mdiWhiteBalanceSunny"
-                                        :text="$t(isLightTheme ? 'navbar.buttons.darkMode' : 'navbar.buttons.lightMode')"
-                                        @click="toggleTheme"
-                                    />
                                     <div v-if="isAuth" class="nd-menu-divider" />
+                                    <SearchDropdownItem
+                                        data-testid="nav-themes"
+                                        :icon-path="mdiPaletteOutline"
+                                        :text="$t('accountSettings.tabs.themes')"
+                                        @click="openThemeWindow"
+                                    />
                                     <SearchDropdownItem v-if="isAuth" data-testid="nav-logout" :icon-path="mdiLogout" @click="logout" :text="$t('navbar.buttons.logout')" />
                                     <template #fallback>
                                         <SearchDropdownItem :icon-path="mdiLogin" @click="openLoginModal" :text="$t('navbar.buttons.login')" />
@@ -285,9 +265,6 @@ watch(isAuth, () => void vocabularyMoved.check());
                                     <span class="flex items-center gap-1.5">
                                         {{ $t(`navbar.buttons.${item.key}`) }}
                                         <span v-if="item.beta" class="nd-beta">Beta</span>
-                                        <ClientOnly>
-                                            <span v-if="item.pollDot && hasPendingPoll" class="size-1.5 rounded-full bg-brand" />
-                                        </ClientOnly>
                                     </span>
                                     <span class="block text-xs font-normal text-ink-muted">{{ $t(`navbar.descriptions.${item.key}`) }}</span>
                                 </span>
@@ -325,9 +302,6 @@ watch(isAuth, () => void vocabularyMoved.check());
                             <span class="flex items-center gap-3">
                                 <UiBaseIcon v-if="navGroupIcons[group.key]" :path="navGroupIcons[group.key]!" :size="18" class="shrink-0 text-ink-muted" />
                                 {{ $t(`navbar.menu.${group.key}`) }}
-                                <ClientOnly>
-                                    <span v-if="groupHasPollDot(group)" class="size-1.5 rounded-full bg-brand" />
-                                </ClientOnly>
                             </span>
                             <UiBaseIcon :path="mdiChevronRight" :size="18" class="shrink-0 text-ink-faint" />
                         </button>
@@ -347,12 +321,23 @@ watch(isAuth, () => void vocabularyMoved.check());
 
                 <div class="border-t border-hairline py-2">
                     <ClientOnly>
+                        <button type="button" v-if="!isAuth" @click="openLoginModal"
+                            class="nd-sidebar-link flex items-center gap-3 px-5 py-3 w-full text-sm font-medium text-gray-700 hover:bg-gray-100 dark:text-neutral-300 dark:hover:bg-neutral-700">
+                            <UiBaseIcon :path="mdiLogin" :size="18" class="shrink-0 text-ink-muted" />
+                            {{ $t('navbar.buttons.login') }}
+                        </button>
+                        <NuxtLink v-if="isAuth" :to="myVocabularyPath" data-testid="nav-my-vocabulary-mobile"
+                            class="nd-sidebar-link flex items-center gap-3 px-5 py-3 text-sm font-medium text-gray-700 hover:bg-gray-100 dark:text-neutral-300 dark:hover:bg-neutral-700">
+                            <UiBaseIcon :path="mdiBookCheckOutline" :size="18" class="shrink-0 text-ink-muted" />
+                            {{ $t('navbar.buttons.myVocabulary') }}
+                        </NuxtLink>
+                        <NuxtLink :to="localePath('/requests')" data-testid="nav-requests-mobile"
+                            class="nd-sidebar-link flex items-center gap-3 px-5 py-3 text-sm font-medium text-gray-700 hover:bg-gray-100 dark:text-neutral-300 dark:hover:bg-neutral-700">
+                            <UiBaseIcon :path="mdiMovieOpenPlusOutline" :size="18" class="shrink-0 text-ink-muted" />
+                            {{ $t('navbar.buttons.requests') }}
+                        </NuxtLink>
                         <template v-if="isAuth">
-                            <NuxtLink :to="myVocabularyPath" data-testid="nav-my-vocabulary-mobile"
-                                class="nd-sidebar-link flex items-center gap-3 px-5 py-3 text-sm font-medium text-gray-700 hover:bg-gray-100 dark:text-neutral-300 dark:hover:bg-neutral-700">
-                                <UiBaseIcon :path="mdiBookCheckOutline" :size="18" class="shrink-0 text-ink-muted" />
-                                {{ $t('navbar.buttons.myVocabulary') }}
-                            </NuxtLink>
+                            <div class="nd-menu-divider my-2" />
                             <NuxtLink :to="localePath('/user/settings')"
                                 class="nd-sidebar-link flex items-center gap-3 px-5 py-3 text-sm font-medium text-gray-700 hover:bg-gray-100 dark:text-neutral-300 dark:hover:bg-neutral-700">
                                 <UiBaseIcon :path="mdiCogOutline" :size="18" class="shrink-0 text-ink-muted" />
@@ -363,6 +348,7 @@ watch(isAuth, () => void vocabularyMoved.check());
                                 <UiBaseIcon :path="mdiShieldCrownOutline" :size="18" class="shrink-0 text-ink-muted" />
                                 {{ $t('navbar.buttons.admin') }}
                             </NuxtLink>
+                            <div class="nd-menu-divider my-2" />
                         </template>
                         <!-- The floating button is hidden below `sm`, so on a phone this
                              is the way into the feedback panel. -->
@@ -372,15 +358,10 @@ watch(isAuth, () => void vocabularyMoved.check());
                             <UiBaseIcon :path="mdiMessageTextOutline" :size="18" class="shrink-0 text-ink-muted" />
                             {{ $t("feedback.open") }}
                         </button>
-                        <button type="button" v-if="!isAuth" @click="openLoginModal"
+                        <button type="button" data-testid="nav-themes-mobile" aria-haspopup="dialog" @click="openThemeWindow"
                             class="nd-sidebar-link flex items-center gap-3 px-5 py-3 w-full text-sm font-medium text-gray-700 hover:bg-gray-100 dark:text-neutral-300 dark:hover:bg-neutral-700">
-                            <UiBaseIcon :path="mdiLogin" :size="18" class="shrink-0 text-ink-muted" />
-                            {{ $t('navbar.buttons.login') }}
-                        </button>
-                        <button type="button" @click="toggleTheme"
-                            class="nd-sidebar-link flex items-center gap-3 px-5 py-3 w-full text-sm font-medium text-gray-700 hover:bg-gray-100 dark:text-neutral-300 dark:hover:bg-neutral-700">
-                            <UiBaseIcon :path="isLightTheme ? mdiWeatherNight : mdiWhiteBalanceSunny" :size="18" class="shrink-0 text-ink-muted" />
-                            {{ $t(isLightTheme ? 'navbar.buttons.darkMode' : 'navbar.buttons.lightMode') }}
+                            <UiBaseIcon :path="mdiPaletteOutline" :size="18" class="shrink-0 text-ink-muted" />
+                            {{ $t('accountSettings.tabs.themes') }}
                         </button>
                         <button type="button" v-if="isAuth" @click="logout"
                             class="nd-sidebar-link flex items-center gap-3 px-5 py-3 w-full text-sm font-medium text-gray-700 hover:bg-gray-100 dark:text-neutral-300 dark:hover:bg-neutral-700">

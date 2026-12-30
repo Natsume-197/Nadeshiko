@@ -1,12 +1,11 @@
 import type { Poll } from '@brigadasos/nadeshiko-sdk';
 
 /**
- * The open polls, fetched once per visit in the browser and shared by the header dot and the home card. A vote
- * anywhere goes through `replacePoll`, so the dot goes out as soon as the last open poll is answered.
+ * The open polls, fetched once per visit in the browser for the home card. A vote anywhere goes through
+ * `replacePoll`, so a poll answered on its page does not come back on the home.
  */
 export function useOpenPolls() {
   const polls = useState<Poll[] | null>('nd-open-polls', () => null);
-  const user = userStore();
 
   async function loadOpenPolls(force = false): Promise<Poll[]> {
     if (polls.value && !force) return polls.value;
@@ -25,10 +24,5 @@ export function useOpenPolls() {
     polls.value = polls.value.map((poll) => (poll.id === updated.id ? updated : poll));
   }
 
-  /** An open poll this reader could still answer (signed out: any open poll). */
-  const hasPendingPoll = computed(() =>
-    (polls.value ?? []).some((poll) => poll.isOpen && poll.myVote === null && (!user.isLoggedIn || poll.canVote)),
-  );
-
-  return { polls, loadOpenPolls, replacePoll, hasPendingPoll };
+  return { polls, loadOpenPolls, replacePoll };
 }

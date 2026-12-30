@@ -229,14 +229,13 @@
       "collections": "Koleksi",
       "language": "Bahasa",
       "logout": "Keluar",
-      "requests": "Permintaan",
+      "requests": "Minta judul",
       "admin": "Admin",
       "lightMode": "Mode terang",
       "darkMode": "Mode gelap",
       "kanji": "Kanji",
       "learn": "JLPT",
       "grammar": "Tata bahasa",
-      "polls": "Polling",
       "vocabulary": "Kosakata",
       "mining": "Mining",
       "dictionaries": "Kamus",
@@ -252,8 +251,7 @@
       "library": "Koleksi",
       "anki": "Anki",
       "explore": "Jelajahi",
-      "learn": "Belajar",
-      "community": "Komunitas"
+      "learn": "Belajar"
     },
     "descriptions": {
       "collections": "Atur kalimat tersimpan",
@@ -264,8 +262,6 @@
       "kanji": "Kanji jōyō dengan contoh kalimat",
       "learn": "Tata bahasa, kosakata, dan kanji N5 sampai N1",
       "stats": "Korpus dalam angka",
-      "requests": "Minta judul dan dukung usulan lain",
-      "polls": "Bantu tentukan apa berikutnya",
       "mining": "Profil kosakata dan pengaturan Anki",
       "blog": "Pembaruan, panduan, dan catatan rilis",
       "about": "Tentang Nadeshiko dan cara kerjanya",
@@ -351,8 +347,7 @@
   },
   "home": {
     "supportOnPatreon": "Dukung kami di Patreon",
-    "version": "v{version}",
-    "nadeDbDescription": "Cari lebih dari satu juta kalimat bahasa Jepang dari anime, drama Jepang, YouTube, dan buku audio, lengkap dengan audio, cuplikan gambar, serta terjemahan bahasa Inggris dan Spanyol. Cocok untuk {sentenceMining}: temukan kata dalam adegan nyata, simpan, lalu tinjau di sini atau di Anki.",
+    "nadeDbDescription": "Cari lebih dari satu juta kalimat bahasa Jepang dari anime, drama Jepang, YouTube, dan buku audio, lengkap dengan audio, cuplikan gambar, serta terjemahan bahasa Inggris dan Spanyol. Cocok untuk {sentenceMining}.",
     "sentenceMiningLabel": "mengumpulkan contoh kalimat (sentence mining)",
     "nadeDbDescriptionJpSearch": "Cari dalam bahasa Jepang",
     "nadeDbDescriptionOtherSearch": "Cari dalam bahasa Inggris",
@@ -360,12 +355,12 @@
     "nadeDbDescriptionExactSearch": "Cari kecocokan persis",
     "keyFeatures": {
       "feature1": {
-        "title": "Ekspor ke Anki",
-        "description": "Simpan kalimat ke Anki beserta cuplikan gambar, audio, dan terjemahan bahasa Inggris atau Spanyol yang tersedia."
+        "title": "Cari dan tinjau",
+        "description": "Temukan kata dalam adegan asli, simpan, lalu tinjau di sini atau di Anki."
       },
       "feature2": {
-        "title": "Simpan kalimat pilihan Anda",
-        "description": "Unduh gambar, audio, atau video dari kalimat yang Anda temukan."
+        "title": "Judul sesuai levelmu",
+        "description": "Ketahui seberapa banyak bahasa Jepang yang akan kamu pahami di tiap judul, dari yang termudah hingga tersulit."
       },
       "feature3": {
         "title": "Pahami konteksnya",
@@ -841,12 +836,14 @@
       "dismissNotice": "Tutup pemberitahuan"
     },
     "themes": {
-      "description": "Pilih tema atau ikuti pengaturan perangkat.",
       "appearance": "Tema",
-      "patronThemes": "Tema patron",
       "yourTheme": "Temamu",
-      "createOwn": "Buat sendiri",
-      "cancel": "Batal"
+      "palettes": "Palet",
+      "yourColors": "Warnamu",
+      "hue": "Rona",
+      "shade": "Saturasi dan kecerahan",
+      "plusTitle": "Kamu sedang mencoba tema Plus",
+      "plusText": "Dengan Plus, tema ini tetap terpasang di semua perangkatmu. Tanpa Plus, temamu kembali saat kamu keluar dari sini."
     },
     "tabs": {
       "themes": "Tampilan",
@@ -1110,8 +1107,6 @@
         "custom": "Kustom"
       },
       "customTheme": {
-        "patronBadge": "Plus",
-        "description": "Pilih palet atau padukan warna sendiri.",
         "presetNames": {
           "sepia": "Sepia",
           "midnight": "Tengah Malam",
@@ -1121,19 +1116,11 @@
           "sunset": "Senja",
           "lavender": "Lavender"
         },
-        "base": "Dasar",
         "accent": "Aksen",
         "background": "Latar",
-        "previewText": "Pacar? Dia pacarnya?",
-        "previewButton": "Tambah ke Anki",
         "warning_text": "Teks mungkin sulit dibaca di latar ini.",
         "warning_accent": "Teks putih mungkin sulit dibaca di aksen ini.",
-        "needsPatron": "Tema patron khusus untuk patron Nadeshiko. Tautkan akun Patreon-mu di Pengaturan → Koneksi; tingkat berbayar apa pun berlaku.",
-        "seeSupport": "Lihat tingkatannya.",
-        "apply": "Terapkan tema",
-        "remove": "Hapus tema kustom",
-        "saved": "Tema kustom diterapkan",
-        "removed": "Tema kustom dihapus"
+        "seeSupport": "Lihat tingkatannya."
       },
       "motion": "Animasi",
       "motionOptions": {

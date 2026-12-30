@@ -2,12 +2,14 @@
 import { mdiChevronRight } from '@mdi/js';
 import { useDragScroll } from '~/composables/useDragScroll';
 
-interface SectionLink {
+export interface SectionLink {
   name: string;
   route: string;
   icon: string;
   badge?: number;
   trailingChevron?: boolean;
+  /** It opens a window over this page instead of going to its route. */
+  open?: () => void;
 }
 
 const props = defineProps<{
@@ -49,7 +51,13 @@ watch(() => props.activeTabRoute, scrollActiveTabIntoView);
         <nav :aria-label="label" class="hidden space-y-6 md:block">
           <div v-for="group in groups" :key="group.title" class="space-y-0.5">
             <p v-if="group.title" class="px-2.5 pb-1.5 text-[13px] font-medium text-ink-muted">{{ group.title }}</p>
-            <NuxtLink v-for="tab in group.tabs" :key="tab.route" :to="localePath(tab.route)"
+            <template v-for="tab in group.tabs" :key="tab.route">
+            <button v-if="tab.open" type="button" aria-haspopup="dialog" class="nd-settings-nav-item w-full text-start"
+              @click="tab.open(); emit('select')">
+              <UiBaseIcon :path="tab.icon" size="18" class="nav-icon shrink-0" />
+              <span class="min-w-0 whitespace-normal break-words leading-5">{{ tab.name }}</span>
+            </button>
+            <NuxtLink v-else :to="localePath(tab.route)"
               class="nd-settings-nav-item" :class="{ active: activeTabRoute === tab.route }"
               :aria-current="activeTabRoute === tab.route ? 'page' : undefined" @click="emit('select')">
               <UiBaseIcon :path="tab.icon" size="18" class="nav-icon shrink-0" />
@@ -57,12 +65,17 @@ watch(() => props.activeTabRoute, scrollActiveTabIntoView);
               <span v-if="tab.badge && tab.badge > 0" class="nav-count ms-auto">{{ tab.badge }}</span>
               <UiBaseIcon v-if="tab.trailingChevron" :path="mdiChevronRight" size="16" class="ms-auto shrink-0 text-ink-faint" />
             </NuxtLink>
+            </template>
           </div>
         </nav>
         <nav ref="mobileTabsRef" :aria-label="label"
           class="mobile-settings-tabs -mx-3 flex select-none gap-1 px-3 py-2 md:hidden"
           :class="wrapMobile ? 'flex-wrap justify-center' : 'overflow-x-auto'">
-          <NuxtLink v-for="tab in visibleTabs" :key="tab.route" :to="localePath(tab.route)"
+          <template v-for="tab in visibleTabs" :key="tab.route">
+          <button v-if="tab.open" type="button" aria-haspopup="dialog"
+            class="mobile-settings-tab inline-flex items-center shrink-0 rounded-lg py-2 text-sm text-ink-muted"
+            :class="wrapMobile ? 'px-2' : 'px-3'" @click="tab.open(); emit('select')">{{ tab.name }}</button>
+          <NuxtLink v-else :to="localePath(tab.route)"
             :data-active-tab="activeTabRoute === tab.route ? '' : undefined"
             :aria-current="activeTabRoute === tab.route ? 'page' : undefined"
             class="mobile-settings-tab inline-flex items-center gap-1.5 shrink-0 rounded-lg py-2 text-sm"
@@ -70,6 +83,7 @@ watch(() => props.activeTabRoute, scrollActiveTabIntoView);
             @click="emit('select')">{{ tab.name }}
             <span v-if="tab.badge && tab.badge > 0" class="nav-count ms-auto">{{ tab.badge }}</span>
           </NuxtLink>
+          </template>
         </nav>
       </div>
     </aside>
@@ -119,7 +133,7 @@ watch(() => props.activeTabRoute, scrollActiveTabIntoView);
   line-height: 1.375rem;
   font-variant-numeric: tabular-nums;
 }
-.settings-nav a:focus-visible {
+.settings-nav :is(a, button):focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: -2px;
 }

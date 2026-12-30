@@ -636,9 +636,9 @@ watch(isOver, (over) => {
         </div>
       </template>
     </StudySessionShell>
-    <StudyCardWindow v-if="isChanging" v-model:folded="folded" :title="t(part ? partName(part) : 'study.card.title')" :back="part !== null" @back="part = null" @close="wantsChange = false" @escape="stepBack">
+    <CommonFloatingWindow v-if="isChanging" v-model:folded="folded" data-review-aside data-testid="study-card-window" :title="t(part ? partName(part) : 'study.card.title')" :back="part !== null" @back="part = null" @close="wantsChange = false" @escape="stepBack">
       <StudyCardSettings ref="form" v-model:page="part" :profiles="profiles" :card="cardInSight" :fixed="typeof card?.deck !== 'number'" :unseen="!session.revealed.value" stays />
-    </StudyCardWindow>
+    </CommonFloatingWindow>
 
     <StudyEditCard :open="editing" :card="card" :at-note="atNote" :saving="saving" @close="editing = false" @save="saveEdit" />
     <StudyCardsScenePicker v-if="card" :open="picking" :card="card" :saving="saving" @close="picking = false" @choose="keepScene" />

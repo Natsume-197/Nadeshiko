@@ -5,13 +5,8 @@ import { menuSections, NAV_MENU, type NavMenuGroup } from '~/utils/navMenu';
 withDefaults(defineProps<{ groups?: NavMenuGroup[] }>(), { groups: () => NAV_MENU });
 const { t } = useI18n();
 const localePath = useLocalePath();
-const { hasPendingPoll } = useOpenPolls();
 const account = userStore();
 const { openLoginModal } = useLoginModal();
-
-function groupHasDot(group: NavMenuGroup) {
-  return hasPendingPoll.value && menuSections(group).some(section => section.items.some(item => item.pollDot));
-}
 </script>
 
 <template>
@@ -31,12 +26,9 @@ function groupHasDot(group: NavMenuGroup) {
         <SearchDropdownMainButton
           :dropdown-id="`nd-nav-${group.key}`"
           :test-id="`nav-menu-${group.key}`"
-          dropdown-button-class="relative inline-flex items-center gap-1 text-sm font-semibold text-white transition-all duration-200 hover:text-opacity-80"
+          dropdown-button-class="inline-flex items-center gap-1 text-sm font-semibold text-white transition-all duration-200 hover:text-opacity-80"
         >
           {{ t(`navbar.menu.${group.key}`) }}
-          <ClientOnly>
-            <span v-if="groupHasDot(group)" class="absolute -right-2 top-0 size-1.5 rounded-full bg-white" />
-          </ClientOnly>
         </SearchDropdownMainButton>
       </template>
       <template #content>
@@ -70,9 +62,6 @@ function groupHasDot(group: NavMenuGroup) {
                 <span class="flex items-center gap-1.5 text-sm font-semibold text-ink">
                   {{ t(`navbar.buttons.${item.key}`) }}
                   <span v-if="item.beta" class="nd-beta">Beta</span>
-                  <ClientOnly>
-                    <span v-if="item.pollDot && hasPendingPoll" class="size-1.5 rounded-full bg-brand" />
-                  </ClientOnly>
                 </span>
                 <span class="block text-xs text-ink-muted">{{ t(`navbar.descriptions.${item.key}`) }}</span>
               </span>

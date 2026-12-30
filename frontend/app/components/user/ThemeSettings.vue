@@ -1,312 +1,267 @@
 <script setup lang="ts">
-import { mdiPlus } from '@mdi/js';
+import { useLocalStorage } from '@vueuse/core';
 import { useI18n } from 'vue-i18n';
 
-import { DEFAULT_THEME } from '~/composables/useThemePreference';
 import { apiErrorStatus, handleApiError } from '~/utils/apiError';
 import { posthog } from '~/utils/posthogClient';
-import { useToastSuccess } from '~/utils/toast';
 import {
   BASE_INK,
+  baseFor,
   CUSTOM_THEME_PRESETS,
   type CustomTheme,
   type CustomThemePresetId,
-  customThemeVariables,
+  customThemeWarnings,
+  decodeCustomTheme,
   encodeCustomTheme,
   isCustomTheme,
 } from '~/utils/customTheme';
-import SettingsSection from './SettingsSection.vue';
-import CustomThemeEditor from '~/components/user/CustomThemeEditor.vue';
+import ColorField from '~/components/user/ColorField.vue';
 import ThemePreviewTile, { type ThemePreviewPalette } from '~/components/user/ThemePreviewTile.vue';
 
 /**
- * The Themes section of the settings, as pictures rather than menus: Dark, Light or Match my device for everyone,
- * applied the moment one is clicked; below, the patron themes, the ready-made ones and your own.
+ * What the window of the themes holds (ThemeWindow). Whatever is chosen shows on the site at once, each move of
+ * a colour too, and there is nothing to apply: a moment later it is saved.
  *
- * The everyday choice lives in a cookie (see useThemePreference) so the server's first render is already in it. A
- * patron theme is also saved on the account, which is where patron status is checked: a reader who is not a patron
- * is told how to become one instead of getting a theme the next page load would drop.
+ * Dark, Light and Match my device are for everyone and live in a cookie (see useThemePreference), so that the server's first
+ * render is already in them. The palettes and the colours of one's own are part of Plus, which the server checks when they
+ * are saved: who has not got it sees them for as long as this is open.
  */
 const { t } = useI18n();
-const localePath = useLocalePath();
-const userStoreInstance = userStore();
-const { preference, setPreference, customTheme, setCustomTheme, clearCustomTheme } = useThemePreference();
+const store = userStore();
+const { preference, setPreference, customTheme, shownTheme, tryTheme, setCustomTheme } = useThemePreference();
+const isDark = useIsDark();
 
-/** The site's own two themes, drawn with their real tokens (tailwind.css and themePalette.js). */
-const DARK: ThemePreviewPalette = {
-  background: '#1d1d1d',
-  surface: '#252526',
-  header: '#ef5552',
-  ink: '#e8e8e8',
-  accent: '#ef5552',
-  line: '#3c3c3c',
-};
-const LIGHT: ThemePreviewPalette = {
-  background: '#f5f5f7',
-  surface: '#ffffff',
-  header: '#ffffff',
-  ink: '#1f1f1f',
-  accent: '#d63c39',
-  line: '#e3e3e8',
-};
+/** The site's own two, with their real colours (tailwind.css and themePalette.js). */
+const DARK: CustomTheme = { base: 'dark', background: '#191919', accent: '#ef5552' };
+const LIGHT: CustomTheme = { base: 'light', background: '#fcfcfb', accent: '#d63c39' };
 
-const APPEARANCE: Array<{ id: 'dark' | 'light' | 'system'; palette: ThemePreviewPalette; split?: ThemePreviewPalette }> =
-  [
-    { id: 'dark', palette: DARK },
-    { id: 'light', palette: LIGHT },
-    { id: 'system', palette: DARK, split: LIGHT },
-  ];
+const paletteOf = ({ base, background, accent }: CustomTheme): ThemePreviewPalette => ({
+  background,
+  accent,
+  ink: BASE_INK[base],
+});
 
+type Appearance = 'dark' | 'light' | 'system';
+const APPEARANCE: Array<{ id: Appearance; palette: ThemePreviewPalette; split?: ThemePreviewPalette }> = [
+  { id: 'dark', palette: paletteOf(DARK) },
+  { id: 'light', palette: paletteOf(LIGHT) },
+  { id: 'system', palette: paletteOf(DARK), split: paletteOf(LIGHT) },
+];
 const PRESET_IDS = Object.keys(CUSTOM_THEME_PRESETS) as CustomThemePresetId[];
 
-function paletteOf(theme: CustomTheme): ThemePreviewPalette {
-  const vars = customThemeVariables(theme);
-  return {
-    background: theme.background,
-    surface: vars['--surface'] ?? theme.background,
-    header: vars['--header-background'] ?? theme.accent,
-    ink: BASE_INK[theme.base],
-    accent: theme.accent,
-    line: vars['--line'] ?? theme.background,
-  };
-}
+const isSame = (a: CustomTheme | null, b: CustomTheme) => !!a && encodeCustomTheme(a) === encodeCustomTheme(b);
+const isOwn = (theme: CustomTheme | null | undefined): theme is CustomTheme =>
+  isCustomTheme(theme) && !PRESET_IDS.some((id) => isSame(theme, CUSTOM_THEME_PRESETS[id]));
 
-const sameColours = (a: CustomTheme | null | undefined, b: CustomTheme) =>
-  !!a && encodeCustomTheme(a) === encodeCustomTheme(b);
+/** The account has room for one theme, so a palette takes the place of one's own colours: this browser remembers them. */
+const lastOwn = useLocalStorage('nd-own-theme', '', { initOnMounted: true, writeDefaults: false });
+const ownTheme = computed<CustomTheme | null>(
+  () =>
+    [shownTheme.value, store.preferences?.customTheme, customTheme.value, decodeCustomTheme(lastOwn.value)].find(isOwn) ??
+    null,
+);
 
-/** The theme on the account, if the server returned one (it does only while the reader may have it). */
-const saved = computed<CustomTheme | null>(() => {
-  const value = userStoreInstance.preferences?.customTheme;
-  return isCustomTheme(value) ? value : null;
-});
+/** The colours in sight, where one's own begin. */
+const colors = computed(() => shownTheme.value ?? (isDark.value ? DARK : LIGHT));
+const warnings = computed(() => (shownTheme.value ? customThemeWarnings(shownTheme.value) : []));
+const opened = ref<'background' | 'accent' | null>(null);
 
-/** A theme the reader made themselves, shown as its own tile next to the ready-made ones. */
-const ownTheme = computed<CustomTheme | null>(() => {
-  const theme = saved.value ?? customTheme.value;
-  if (!theme) return null;
-  return PRESET_IDS.some((id) => sameColours(theme, CUSTOM_THEME_PRESETS[id])) ? null : theme;
-});
+/** The server said that they are not for this reader. */
+const withoutPlus = ref(false);
+const isOnlyTried = computed(() => shownTheme.value !== null && (withoutPlus.value || !store.isLoggedIn));
 
-const isActive = (theme: CustomTheme) => preference.value === 'custom' && sameColours(customTheme.value, theme);
-
-const saving = ref(false);
-const needsPatron = ref(false);
-const editing = ref(false);
-
-function selectAppearance(id: 'dark' | 'light' | 'system') {
+function selectAppearance(id: Appearance) {
   if (preference.value !== id) {
     posthog.capture('theme_changed', { theme: id, is_custom: false, $set: { theme: id } });
   }
+  wanted = null;
+  clearTimeout(timer);
   setPreference(id);
-  void userStoreInstance.saveThemePreference(id);
+  void store.saveThemePreference(id);
 }
 
-async function applyCustom(theme: CustomTheme) {
-  if (saving.value) return;
-  saving.value = true;
-  needsPatron.value = false;
-  const value: CustomTheme = { ...theme };
+/** What is shown and has still to be saved, or is being saved. */
+let wanted: CustomTheme | null = null;
+let timer: ReturnType<typeof setTimeout> | undefined;
+let isSaving = false;
+let isGone = false;
+
+function show(theme: CustomTheme, after = 0) {
+  tryTheme(theme);
+  clearTimeout(timer);
+  if (isOnlyTried.value) return;
+  wanted = theme;
+  timer = setTimeout(save, after);
+}
+
+function changeColor(which: 'background' | 'accent', color: string) {
+  const theme: CustomTheme = { ...colors.value, preset: 'custom', [which]: color };
+  theme.base = baseFor(theme.background);
+  lastOwn.value = encodeCustomTheme(theme);
+  show(theme, 500);
+}
+
+async function save() {
+  clearTimeout(timer);
+  const theme = wanted;
+  if (!theme || isSaving) return;
+  isSaving = true;
   try {
-    await useNadeshikoSdk().updateUserPreferences({ theme: 'custom', customTheme: value });
-    userStoreInstance.preferences = { ...userStoreInstance.preferences, theme: 'custom', customTheme: value };
-    setCustomTheme(value);
-    editing.value = false;
-    posthog.capture('theme_changed', {
-      theme: 'custom',
-      is_custom: true,
-      preset: value.preset ?? 'custom',
-      base: value.base,
-      $set: { theme: 'custom' },
-    });
-    useToastSuccess(t('accountSettings.account.customTheme.saved'));
+    await useNadeshikoSdk().updateUserPreferences({ theme: 'custom', customTheme: theme });
+    store.preferences = { ...store.preferences, theme: 'custom', customTheme: theme };
+    if (wanted === theme) {
+      wanted = null;
+      setCustomTheme(theme);
+      const preset = theme.preset ?? 'custom';
+      posthog.capture('theme_changed', { theme: 'custom', is_custom: true, preset, base: theme.base, $set: { theme: 'custom' } });
+    } else if (!wanted) {
+      // Dark, Light or the one of the device was chosen meanwhile.
+      void store.saveThemePreference(preference.value);
+    }
   } catch (error) {
     if (apiErrorStatus(error) === 403) {
-      needsPatron.value = true;
-      posthog.capture('custom_theme_patron_gate_hit', { preset: value.preset ?? 'custom' });
+      wanted = null;
+      withoutPlus.value = true;
+      posthog.capture('custom_theme_patron_gate_hit', { preset: theme.preset ?? 'custom' });
+      if (isGone) tryTheme(null);
     } else {
+      if (wanted === theme) {
+        wanted = null;
+        tryTheme(null);
+      }
       handleApiError('account:custom-theme-save-failed', error, {
         toastKey: 'accountSettings.account.preferenceError',
       });
     }
   } finally {
-    saving.value = false;
+    isSaving = false;
+    if (wanted) void save();
   }
 }
 
-async function removeCustom() {
-  if (saving.value) return;
-  saving.value = true;
-  try {
-    const nextTheme = preference.value === 'custom' ? DEFAULT_THEME : undefined;
-    await useNadeshikoSdk().updateUserPreferences({
-      customTheme: null,
-      ...(nextTheme ? { theme: nextTheme } : {}),
-    });
-    userStoreInstance.preferences = {
-      ...userStoreInstance.preferences,
-      customTheme: null,
-      ...(nextTheme ? { theme: nextTheme } : {}),
-    };
-    clearCustomTheme();
-    posthog.capture('custom_theme_removed', { $set: { theme: 'dark' } });
-    useToastSuccess(t('accountSettings.account.customTheme.removed'));
-  } catch (error) {
-    handleApiError('account:custom-theme-remove-failed', error, {
-      toastKey: 'accountSettings.account.preferenceError',
-    });
-  } finally {
-    saving.value = false;
-  }
-}
-
-/** Your own theme is already saved, so switching back to it only needs to update the active `theme` choice. */
-function useOwnTheme(theme: CustomTheme) {
-  if (saved.value && sameColours(saved.value, theme)) {
-    if (!isActive(saved.value)) {
-      posthog.capture('theme_changed', {
-        theme: 'custom',
-        is_custom: true,
-        preset: 'custom',
-        base: saved.value.base,
-        $set: { theme: 'custom' },
-      });
-    }
-    setCustomTheme(saved.value);
-    void userStoreInstance.saveThemePreference('custom');
-    return;
-  }
-  applyCustom(theme);
-}
-
-const editorStart = computed<CustomTheme>(() => ownTheme.value ?? saved.value ?? { ...CUSTOM_THEME_PRESETS.midnight });
+onBeforeUnmount(() => {
+  isGone = true;
+  if (wanted) void save();
+  else tryTheme(null);
+});
 </script>
 
 <template>
-  <div data-testid="theme-settings">
-    <SettingsSection :title="t('accountSettings.themes.appearance')">
-      <div class="nd-settings-item">
-        <div class="theme-options">
-          <p class="nd-settings-row-desc">{{ t('accountSettings.themes.description') }}</p>
-          <div class="grid grid-cols-3 items-start gap-2 sm:gap-3" data-testid="theme-appearance">
-            <ThemePreviewTile
-              v-for="option in APPEARANCE"
-              :key="option.id"
-              :palette="option.palette"
-              :split="option.split"
-              :label="t(`accountSettings.account.themeOptions.${option.id}`)"
-              :selected="preference === option.id"
-              :data-testid="`theme-option-${option.id}`"
-              @select="selectAppearance(option.id)"
-            />
-          </div>
-        </div>
-      </div>
-    </SettingsSection>
-
-    <SettingsSection :title="t('accountSettings.themes.patronThemes')">
-      <template #badge>
-        <span class="rounded-md bg-surface-lift px-2 py-0.5 text-xs font-medium text-ink">
-          {{ t('accountSettings.account.customTheme.patronBadge') }}
-        </span>
-      </template>
-      <div class="nd-settings-item">
-        <p class="nd-settings-row-desc">{{ t('accountSettings.account.customTheme.description') }}</p>
-        <div class="theme-presets mt-4 grid gap-2" data-testid="theme-patron">
-          <ThemePreviewTile
-            v-for="id in PRESET_IDS"
-            :key="id"
-            compact
-            :palette="paletteOf(CUSTOM_THEME_PRESETS[id])"
-            :label="t(`accountSettings.account.customTheme.presetNames.${id}`)"
-            :selected="isActive(CUSTOM_THEME_PRESETS[id])"
-            :disabled="saving"
-            :data-testid="`custom-theme-preset-${id}`"
-            @select="applyCustom(CUSTOM_THEME_PRESETS[id])"
-          />
-          <ThemePreviewTile
-            v-if="ownTheme"
-            compact
-            :palette="paletteOf(ownTheme)"
-            :label="t('accountSettings.themes.yourTheme')"
-            :selected="isActive(ownTheme)"
-            :disabled="saving"
-            data-testid="custom-theme-own"
-            @select="useOwnTheme(ownTheme)"
-          />
-          <button
-            type="button"
-            class="flex items-center justify-center gap-2 rounded-xl border border-dashed border-hairline px-2 py-3 text-sm text-ink-muted hover:bg-surface hover:text-ink focus-visible:ring-2 focus-visible:ring-brand"
-            :aria-expanded="editing"
-            data-testid="custom-theme-create"
-            @click="editing = !editing"
-          >
-            <UiBaseIcon :path="mdiPlus" size="18" class="shrink-0" :class="{ 'rotate-45': editing }" />
-            {{ editing ? t('accountSettings.themes.cancel') : t('accountSettings.themes.createOwn') }}
-          </button>
-        </div>
-
-        <p
-          v-if="needsPatron"
-          role="status"
-          class="mt-4 rounded-lg border border-hairline bg-surface-lift p-3 text-sm text-ink-muted"
-          data-testid="custom-theme-needs-patron"
-        >
-          {{ t('accountSettings.account.customTheme.needsPatron') }}
-          <NuxtLink :to="localePath('/plus')" class="text-brand hover:underline" data-testid="custom-theme-support-link">{{
-            t('accountSettings.account.customTheme.seeSupport')
-          }}</NuxtLink>
-        </p>
-
-        <CustomThemeEditor
-          v-if="editing"
-          :key="JSON.stringify(editorStart)"
-          :initial="editorStart"
-          :saving="saving"
-          @save="applyCustom"
-          @cancel="editing = false"
+  <div class="theme-settings" data-testid="theme-settings">
+    <section :aria-label="t('accountSettings.themes.appearance')">
+      <div class="theme-settings__tiles" data-testid="theme-appearance">
+        <ThemePreviewTile
+          v-for="option in APPEARANCE"
+          :key="option.id"
+          :palette="option.palette"
+          :split="option.split"
+          :label="t(`accountSettings.account.themeOptions.${option.id}`)"
+          :selected="!shownTheme && preference === option.id"
+          :data-testid="`theme-option-${option.id}`"
+          @select="selectAppearance(option.id)"
         />
-
-        <button
-          v-if="saved"
-          type="button"
-          class="mt-4 text-sm text-ink-muted underline-offset-4 hover:text-ink hover:underline"
-          :disabled="saving"
-          data-testid="custom-theme-remove"
-          @click="removeCustom"
-        >
-          {{ t('accountSettings.account.customTheme.remove') }}
-        </button>
       </div>
-    </SettingsSection>
+    </section>
+
+    <section :aria-label="t('accountSettings.themes.palettes')">
+      <h3>{{ t('accountSettings.themes.palettes') }}<StudyPlusMark /></h3>
+      <div class="theme-settings__tiles" data-testid="theme-patron">
+        <ThemePreviewTile
+          v-for="id in PRESET_IDS"
+          :key="id"
+          :palette="paletteOf(CUSTOM_THEME_PRESETS[id])"
+          :label="t(`accountSettings.account.customTheme.presetNames.${id}`)"
+          :selected="isSame(shownTheme, CUSTOM_THEME_PRESETS[id])"
+          :data-testid="`custom-theme-preset-${id}`"
+          @select="show(CUSTOM_THEME_PRESETS[id])"
+        />
+        <ThemePreviewTile
+          v-if="ownTheme"
+          :palette="paletteOf(ownTheme)"
+          :label="t('accountSettings.themes.yourTheme')"
+          :selected="isSame(shownTheme, ownTheme)"
+          data-testid="custom-theme-own"
+          @select="show({ ...ownTheme, preset: 'custom' })"
+        />
+      </div>
+    </section>
+
+    <section :aria-label="t('accountSettings.themes.yourColors')">
+      <h3>{{ t('accountSettings.themes.yourColors') }}<StudyPlusMark /></h3>
+      <div class="theme-settings__colors">
+        <ColorField
+          v-for="which in (['background', 'accent'] as const)"
+          :key="which"
+          :label="t(`accountSettings.account.customTheme.${which}`)"
+          :model-value="colors[which]"
+          :open="opened === which"
+          :data-testid="`custom-theme-${which}`"
+          @update:model-value="changeColor(which, $event)"
+          @update:open="opened = $event ? which : null"
+        />
+      </div>
+      <ul v-if="warnings.length" class="theme-settings__warnings" role="status" data-testid="custom-theme-warnings">
+        <li v-for="warning in warnings" :key="warning">{{ t(`accountSettings.account.customTheme.warning_${warning}`) }}</li>
+      </ul>
+    </section>
+
+    <StudyPlusNote
+      v-if="isOnlyTried"
+      class="theme-settings__plus"
+      role="status"
+      :title="t('accountSettings.themes.plusTitle')"
+      :text="t('accountSettings.themes.plusText')"
+      feature="custom_theme"
+      placement="theme_settings"
+    />
   </div>
 </template>
 
 <style scoped>
-.theme-options {
+.theme-settings {
   display: grid;
+  gap: 18px;
+}
+
+.theme-settings h3 {
+  display: flex;
   align-items: center;
-  gap: 1rem;
+  gap: 8px;
+  margin-bottom: 6px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink);
 }
-.theme-presets {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+
+.theme-settings__tiles {
+  display: grid;
+  gap: 6px;
+  grid-template-columns: repeat(auto-fill, minmax(80px, 1fr));
+  /* The names under the pages line up with the titles. */
+  margin-inline: -4px;
 }
-@container (max-width: 22rem) {
-  .theme-presets > button {
-    flex-direction: column;
-    justify-content: center;
-    text-align: center;
-  }
-  .theme-presets :deep(svg) {
-    margin-inline: 0;
-  }
+
+.theme-settings__colors {
+  display: grid;
+  gap: 8px;
 }
-@container (min-width: 42rem) {
-  .theme-options {
-    grid-template-columns: 1fr minmax(23rem, 45%);
-    gap: 2rem;
-  }
-  .theme-presets {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
+
+/* What it has to stay above, once it is there. */
+.theme-settings:has(> .theme-settings__plus) .theme-settings__colors > * {
+  scroll-margin-bottom: 130px;
+}
+
+.theme-settings__warnings {
+  margin-top: 8px;
+  font-size: 13px;
+  color: var(--ink-muted);
+}
+
+/* In sight wherever the window is scrolled to, so what goes under it must not show through. */
+.theme-settings .theme-settings__plus {
+  position: sticky;
+  z-index: 1;
+  bottom: 0;
+  background: color-mix(in srgb, var(--op) 8%, var(--background));
 }
 </style>

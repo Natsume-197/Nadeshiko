@@ -229,14 +229,13 @@
       "collections": "Collections",
       "language": "Language",
       "logout": "Sign out",
-      "requests": "Requests",
+      "requests": "Request media",
       "admin": "Admin",
       "lightMode": "Light mode",
       "darkMode": "Dark mode",
       "kanji": "Kanji",
       "learn": "JLPT",
       "grammar": "Grammar",
-      "polls": "Polls",
       "vocabulary": "Vocabulary",
       "mining": "Mining",
       "dictionaries": "Dictionaries",
@@ -252,8 +251,7 @@
       "library": "Library",
       "anki": "Anki",
       "explore": "Explore",
-      "learn": "Learn",
-      "community": "Community"
+      "learn": "Learn"
     },
     "descriptions": {
       "collections": "Organize saved sentences",
@@ -264,8 +262,6 @@
       "kanji": "Jōyō kanji with example sentences",
       "learn": "Grammar, vocabulary and kanji from N5 to N1",
       "stats": "The corpus in numbers",
-      "requests": "Ask for titles and vote on others",
-      "polls": "Help decide what comes next",
       "mining": "Vocabulary profile and Anki setup",
       "blog": "Updates, guides and release notes",
       "about": "What Nadeshiko is and how it works",
@@ -351,8 +347,7 @@
   },
   "home": {
     "supportOnPatreon": "Support us on Patreon",
-    "version": "v{version}",
-    "nadeDbDescription": "Search over a million Japanese sentences from anime, J-drama, YouTube and audiobooks, with audio, screenshots and translations. Built for {sentenceMining}: find a word in a real scene, save it, and review it here or in Anki.",
+    "nadeDbDescription": "Search over a million Japanese sentences from anime, J-drama, YouTube and audiobooks, each with audio, screenshot and translations. Built for {sentenceMining}.",
     "sentenceMiningLabel": "sentence mining",
     "nadeDbDescriptionJpSearch": "Search in Japanese",
     "nadeDbDescriptionOtherSearch": "Search in English",
@@ -360,12 +355,12 @@
     "nadeDbDescriptionExactSearch": "Exact search",
     "keyFeatures": {
       "feature1": {
-        "title": "Export to Anki",
-        "description": "Save any sentence to Anki including screenshot, audio, and multiple languages."
+        "title": "Search and review",
+        "description": "Find a word in a real scene, save it, and review it here or in Anki."
       },
       "feature2": {
-        "title": "Save any sentence",
-        "description": "Save sentences in multiple formats such as images, audio, and video."
+        "title": "Titles at your level",
+        "description": "See how much Japanese you’ll understand in each one, from the easiest to the hardest."
       },
       "feature3": {
         "title": "View the context of what you find",
@@ -841,12 +836,14 @@
       "dismissNotice": "Dismiss notice"
     },
     "themes": {
-      "description": "Choose a theme or match your device.",
       "appearance": "Theme",
-      "patronThemes": "Patron themes",
       "yourTheme": "Your theme",
-      "createOwn": "Create your own",
-      "cancel": "Cancel"
+      "palettes": "Palettes",
+      "yourColors": "Your colors",
+      "hue": "Hue",
+      "shade": "Saturation and brightness",
+      "plusTitle": "You are trying a Plus theme",
+      "plusText": "With Plus it stays on all your devices. Without it, your theme comes back when you leave here."
     },
     "tabs": {
       "themes": "Appearance",
@@ -1110,8 +1107,6 @@
         "custom": "Custom"
       },
       "customTheme": {
-        "patronBadge": "Plus",
-        "description": "Pick a palette or combine your own colors.",
         "presetNames": {
           "sepia": "Sepia",
           "midnight": "Midnight",
@@ -1121,19 +1116,11 @@
           "sunset": "Sunset",
           "lavender": "Lavender"
         },
-        "base": "Base",
         "accent": "Accent",
         "background": "Background",
-        "previewText": "A girlfriend? Is she a girlfriend?",
-        "previewButton": "Add to Anki",
         "warning_text": "Body text may be hard to read on this background.",
         "warning_accent": "White text may be hard to read on this accent.",
-        "needsPatron": "Patron themes are for Nadeshiko patrons. Link your Patreon account in Settings → Connections; any paid tier counts.",
-        "seeSupport": "See the tiers.",
-        "apply": "Apply theme",
-        "remove": "Remove custom theme",
-        "saved": "Custom theme applied",
-        "removed": "Custom theme removed"
+        "seeSupport": "See the tiers."
       },
       "motion": "Animations",
       "motionOptions": {

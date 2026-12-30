@@ -16,7 +16,7 @@ import {
   mdiPaletteOutline,
   mdiSync,
 } from '@mdi/js';
-import SettingsShell from '~/components/layout/SettingsShell.vue';
+import SettingsShell, { type SectionLink } from '~/components/layout/SettingsShell.vue';
 import { splitLocalePrefix } from '~/utils/routes';
 
 const { t } = useI18n();
@@ -27,7 +27,6 @@ const store = userStore();
 
 const tabsPreferences = computed(() => [
   { name: t('accountSettings.tabs.general'), icon: mdiCogOutline, route: '/user/settings' },
-  { name: t('accountSettings.tabs.themes'), icon: mdiPaletteOutline, route: '/user/themes' },
   { name: t('accountSettings.tabs.notifications'), icon: mdiBellOutline, route: '/user/notifications' },
 ]);
 
@@ -74,6 +73,22 @@ const groups = computed(() => [
   { title: t('accountSettings.menu.advancedTitle'), tabs: tabsAdvanced.value },
 ]);
 
+/** The themes are chosen in a window of their own, opened from the profile menu; who looks for them here finds it too. */
+const isChoosingTheme = useThemeWindow();
+const searchableThemes = computed(() => ({
+  title: '',
+  tabs: [
+    {
+      name: t('accountSettings.tabs.themes'),
+      icon: mdiPaletteOutline,
+      route: '/user/themes',
+      open: () => {
+        isChoosingTheme.value = true;
+      },
+    },
+  ],
+}));
+
 /** Surfaced only while searching so users looking for moved pages still find them without cluttering the sidebar. */
 const searchableToolsGroup = computed(() => ({
   title: t('navbar.menu.tools'),
@@ -89,7 +104,7 @@ const searchableToolsGroup = computed(() => ({
 const topics = computed<Record<string, string[]>>(() => ({
   '/user/settings': [t('accountSettings.general.interfaceTitle'), t('accountSettings.general.displaySectionTitle'), t('accountSettings.account.mediaNameLanguage'), t('accountSettings.account.translationLanguages'),
     t('accountSettings.account.mediaCard'), t('accountSettings.account.motion')],
-  '/user/themes': [t('accountSettings.themes.appearance'), t('accountSettings.themes.patronThemes'),
+  '/user/themes': [t('accountSettings.themes.appearance'), t('accountSettings.themes.palettes'), t('accountSettings.themes.yourColors'),
     t('accountSettings.account.themeOptions.dark'), t('accountSettings.account.themeOptions.light')],
   '/user/notifications': [t('notifications.alerts.title'), t('notifications.channels.emailSection'), t('notifications.channels.siteSection')],
   '/user/account': [t('accountSettings.account.usernameLabel'), t('accountSettings.account.emailLabel'),
@@ -111,7 +126,7 @@ function normalize(value: string) {
 }
 const filteredGroups = computed(() => {
   const query = normalize(search.value);
-  const source = query ? [...groups.value, searchableToolsGroup.value] : groups.value;
+  const source: { title: string; tabs: SectionLink[] }[] = query ? [searchableThemes.value, ...groups.value, searchableToolsGroup.value] : groups.value;
   return source.map(group => ({
     title: group.title,
     tabs: group.tabs.filter(tab => normalize([group.title, tab.name, ...(topics.value[tab.route] ?? [])].join(' ')).includes(query)),
@@ -124,7 +139,8 @@ function openFirstMatch(event: KeyboardEvent) {
   const first = visibleTabs.value.find(tab => normalize(tab.name) === query) ?? visibleTabs.value[0];
   if (first) {
     search.value = '';
-    void navigateTo(localePath(first.route));
+    if (first.open) first.open();
+    else void navigateTo(localePath(first.route));
   }
 }
 
