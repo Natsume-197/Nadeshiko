@@ -128,11 +128,14 @@ describe('saveSettings', () => {
     held = [];
     const first = study.saveSettings({ newPerDay: 15 });
     const second = study.saveSettings({ newPerDay: 20 });
+    await vi.waitFor(() => expect(held).toHaveLength(1));
+    held?.[0]?.();
+    await first;
+    expect(study.settings.value?.newPerDay).toBe(20);
+    // It waits for the older one, so that the server ends with it.
     await vi.waitFor(() => expect(held).toHaveLength(2));
     held?.[1]?.();
     await second;
-    held?.[0]?.();
-    await first;
     expect(study.settings.value?.newPerDay).toBe(20);
   });
 
@@ -213,10 +216,10 @@ describe('the decks', () => {
     const study = useStudy();
     await study.load();
     if (study.summary.value)
-      study.summary.value.decks = [studyDeck({ id: 3, settings: { newPerDay: 5, front: 'word' } })];
+      study.summary.value.decks = [studyDeck({ id: 3, settings: { newPerDay: 5, slipPause: true } })];
     held = [];
     const saved = study.setDeckSettings(3, { newPerDay: null, order: 'hardest' });
-    expect(study.summary.value?.decks[0]?.settings).toEqual({ front: 'word', order: 'hardest' });
+    expect(study.summary.value?.decks[0]?.settings).toEqual({ slipPause: true, order: 'hardest' });
     await vi.waitFor(() => expect(held).toHaveLength(1));
     held?.[0]?.();
     await saved;

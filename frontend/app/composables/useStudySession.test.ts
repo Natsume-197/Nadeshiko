@@ -638,7 +638,8 @@ describe('the settings of each deck', () => {
   test('are the ones that its cards go by', async () => {
     const [own, usual] = due(2) as [StudyCard, StudyCard];
     server.queue = [{ ...own, deck: 2 }, usual];
-    server.decks = [{ id: 2, settings: { retention: 0.7, front: 'sentence', learningSteps: [3] } }];
+    server.options = { profiles: [{ id: 5, name: 'Reading', look: { front: 'sentence' } }] };
+    server.decks = [{ id: 2, settings: { retention: 0.7, profile: 5, learningSteps: [3] } }];
     const session = open();
     await session.start();
     expect(session.cardSettings.value).toMatchObject({ retention: 0.7, options: { front: 'sentence' } });

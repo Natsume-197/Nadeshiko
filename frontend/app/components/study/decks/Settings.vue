@@ -1,10 +1,10 @@
 <script setup lang="ts">
+import { mdiChevronRight } from '@mdi/js';
 import { MAX_NEW_PER_DAY, MAX_RETENTION, MIN_RETENTION } from '@brigadasos/nadeshiko-shared/study';
-import { OPTION_LIMITS } from '@brigadasos/nadeshiko-shared/studyApi';
-import { OUR_DESIGN } from '~/composables/useStudyChoices';
+import { OPTION_LIMITS, profileOf } from '@brigadasos/nadeshiko-shared/studyApi';
 import type { DeckSettings, DeckSettingsPatch, StudySettings } from '~/utils/study';
-import type { Deck } from '~/utils/studyDecks';
-import { type DeckSettingValue, isOwnWay, isSameSetting, usualOf } from '~/utils/studyOption';
+import { type Deck, isOnlyAnki } from '~/utils/studyDecks';
+import { type DeckSettingValue, isOwnWay, isSameSetting, USUAL_PROFILE, usualOf } from '~/utils/studyOption';
 
 /** What a deck does its own way. The rest is as in the settings, and each thing that is not can go back to that. */
 const props = defineProps<{ deck: Deck; settings: StudySettings }>();
@@ -14,6 +14,7 @@ type Key = keyof DeckSettings;
 type Of<K extends Key> = DeckSettingValue<K>;
 
 const { t } = useI18n();
+const localePath = useLocalePath();
 const { formatNumber, formatPercent } = useFormat();
 const choices = useStudyChoices();
 const { orders } = useSourceChoices();
@@ -32,23 +33,17 @@ const pauseNewAbove = own('pauseNewAbove');
 const slipPause = own('slipPause');
 const newOrder = own('newOrder');
 const order = own('order');
-const backSound = own('backSound');
-const hideTranslation = own('hideTranslation');
-const picture = own('picture');
-const designs = computed(() => choices.designs.value);
-const template = computed({
-  get: () => (designs.value.some(({ value }) => value === nowOf('template')) ? nowOf('template') : OUR_DESIGN),
-  set: (value: string) => set('template', value),
+/** How its cards are. One whose profile is gone goes as usual. */
+const profile = computed({
+  get: () => profileOf(props.settings.options, props.deck.settings.profile)?.id ?? USUAL_PROFILE,
+  set: (id: number) => set('profile', id),
 });
-/** Our own design always has the sentence. */
-const isOurs = computed(() => template.value === OUR_DESIGN);
-const fronts = computed(() => (isOurs.value ? choices.ourFronts.value : choices.fronts.value));
-const frontOf = (value: Of<'front'>) => (isOurs.value && value !== 'sentence' ? 'both' : value);
-const front = computed({
-  get: () => frontOf(nowOf('front')),
-  // What our design shows the same is no choice of the deck.
-  set: (value) => set('front', value === frontOf(general.value.front) ? null : value),
-});
+const profiles = computed(() => [
+  { value: USUAL_PROFILE, label: t('study.card.usual') },
+  ...(props.settings.options.profiles ?? []).map(({ id, name }) => ({ value: id, label: name })),
+]);
+/** The one that its settings open with. */
+const looked = useLookedProfile();
 const steps = computed({
   get: () => choices.stepsKey(nowOf('learningSteps')),
   set: (key: string) => set('learningSteps', choices.readSteps(key)),
@@ -65,7 +60,7 @@ watch(
 const nameIn = <T,>(list: ReadonlyArray<{ value: T; label: string }>, value: T) =>
   list.find((one) => one.value === value)?.label ?? '';
 /** What each thing would be again. */
-const usual = computed((): Record<Key, string> => {
+const usual = computed((): Record<Exclude<Key, 'profile'>, string> => {
   const now = general.value;
   const onOff = (isOn: boolean) => t(isOn ? 'study.settings.on' : 'study.settings.off');
   return {
@@ -77,22 +72,14 @@ const usual = computed((): Record<Key, string> => {
     slipPause: onOff(now.slipPause),
     newOrder: nameIn(orders.value, now.newOrder),
     order: nameIn(choices.reviewOrders.value, now.order),
-    template: nameIn(designs.value, now.template) || 'Nadeshiko',
-    front: nameIn(fronts.value, frontOf(now.front)),
-    backSound: nameIn(choices.backSounds.value, now.backSound),
-    hideTranslation: onOff(now.hideTranslation),
-    picture: nameIn(choices.pictures.value, now.picture),
   };
 });
 const isOwn = (key: Key) => isOwnWay(props.deck.settings, general.value, key);
-
-/** Its cards are the ones of their Anki, which says how they look and how many a day has. */
-const isOnlyAnki = computed(() => props.deck.anki !== null && props.deck.sources.length === 0 && props.deck.cards === 0);
 </script>
 
 <template>
   <div class="deck-settings">
-    <template v-if="!isOnlyAnki">
+    <template v-if="!isOnlyAnki(deck)">
       <StudyGroup :title="t('study.settings.limits')">
         <StudyLine :name="t('study.settings.newPerDay')">
           <template v-if="isOwn('newPerDay')" #note><StudyDefault :value="usual.newPerDay" @back="set('newPerDay', null)" /></template>
@@ -143,25 +130,13 @@ const isOnlyAnki = computed(() => props.deck.anki !== null && props.deck.sources
         </div>
       </StudyGroup>
       <StudyGroup :title="t('study.settings.cards')">
-        <StudyLine v-if="designs.length > 1" :name="t('study.settings.design')">
-          <template v-if="isOwn('template')" #note><StudyDefault :value="usual.template" @back="set('template', null)" /></template>
-          <StudySelect v-model="template" :options="designs" :name="t('study.settings.design')" test-id="study-deck-design" />
-        </StudyLine>
-        <StudyLine :name="t('study.settings.front')">
-          <template v-if="isOwn('front')" #note><StudyDefault :value="usual.front" @back="set('front', null)" /></template>
-          <StudySelect v-model="front" :options="fronts" :name="t('study.settings.front')" test-id="study-deck-front" />
-        </StudyLine>
-        <StudyLine :name="t('study.settings.backSound')">
-          <template v-if="isOwn('backSound')" #note><StudyDefault :value="usual.backSound" @back="set('backSound', null)" /></template>
-          <StudySelect v-model="backSound" :options="choices.backSounds.value" :name="t('study.settings.backSound')" test-id="study-deck-sound" />
-        </StudyLine>
-        <StudyLine :name="t('study.settings.hideTranslation')">
-          <template v-if="isOwn('hideTranslation')" #note><StudyDefault :value="usual.hideTranslation" @back="set('hideTranslation', null)" /></template>
-          <StudySwitch v-model="hideTranslation" :label="t('study.settings.hideTranslation')" data-testid="study-deck-translation" />
-        </StudyLine>
-        <StudyLine v-if="template === OUR_DESIGN" :name="t('study.settings.picture')">
-          <template v-if="isOwn('picture')" #note><StudyDefault :value="usual.picture" @back="set('picture', null)" /></template>
-          <StudySelect v-model="picture" :options="choices.pictures.value" :name="t('study.settings.picture')" test-id="study-deck-picture" />
+        <StudyLine :name="t('study.card.profile')">
+          <template #note>
+            <NuxtLink :to="localePath('/study/settings#card')" class="deck-settings__profile" data-testid="study-deck-profile-change" @click="looked = profile">
+              {{ t('study.card.change') }}<UiBaseIcon :path="mdiChevronRight" w="w-[15px]" h="h-[15px]" :size="15" />
+            </NuxtLink>
+          </template>
+          <StudySelect v-model="profile" :options="profiles" :name="t('study.card.profile')" test-id="study-deck-profile" />
         </StudyLine>
       </StudyGroup>
     </template>
@@ -196,6 +171,29 @@ const isOnlyAnki = computed(() => props.deck.anki !== null && props.deck.sources
 
 .deck-settings__back {
   margin-top: 11px;
+}
+
+.deck-settings__profile {
+  position: relative;
+  display: flex;
+  width: fit-content;
+  align-items: center;
+  gap: 2px;
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 20px;
+  color: var(--ink-muted);
+}
+
+.deck-settings__profile:hover {
+  color: var(--ink);
+}
+
+/* Room for a finger, without pushing the lines apart. */
+.deck-settings__profile::after {
+  position: absolute;
+  inset: -4px -10px -12px;
+  content: '';
 }
 
 @media (max-width: 640px) {

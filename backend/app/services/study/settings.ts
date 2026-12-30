@@ -25,6 +25,8 @@ import {
 import {
   dailyNew,
   BACK_SOUNDS,
+  CARD_SETTINGS,
+  type CardProfile,
   DRAG_ANSWERS,
   DECK_SETTINGS,
   type DeckSettings,
@@ -34,6 +36,7 @@ import {
   NEW_WORD_ORDERS,
   OPTION_LIMITS,
   PICTURE_PLACES,
+  PROFILE_LIMITS,
   SCENE_CHOICES,
   SOUND_SPEEDS,
   STUDY_FRONTS,
@@ -119,6 +122,7 @@ const DEFAULT_OPTIONS: StudyOptions = {
   keys: {},
   calendar: true,
   forecast: true,
+  profiles: [],
 };
 
 const isNumber = (value: unknown, min: number, max: number): value is number =>
@@ -165,6 +169,35 @@ const isDictionaryOrder = (value: unknown): boolean =>
     (one) => isRecord(one) && typeof one.id === 'string' && /^[\w:-]{1,64}$/.test(one.id) && isBoolean(one.on),
   ) &&
   new Set(value.map((one) => one.id)).size === value.length;
+
+/** When a profile was made, which is its id. */
+const isProfileId = (value: unknown): value is number => isInteger(value, 1, 8.64e15);
+/** What a profile says of the cards, of all that is written of it. */
+const readLook = (raw: unknown): CardProfile['look'] =>
+  Object.fromEntries(
+    CARD_SETTINGS.flatMap((key) =>
+      isRecord(raw) && key in raw && OPTION_CHECKS[key](raw[key]) ? [[key, raw[key]]] : [],
+    ),
+  );
+/** The ones that can be read. One loses what it says that is no choice any more, and not the rest. */
+function readProfiles(raw: unknown): CardProfile[] {
+  if (!Array.isArray(raw)) return [];
+  return raw.flatMap((one) =>
+    isRecord(one) && isProfileId(one.id) && typeof one.name === 'string'
+      ? [{ id: one.id, name: one.name, look: readLook(one.look) }]
+      : [],
+  );
+}
+const isProfiles = (value: unknown): boolean =>
+  Array.isArray(value) &&
+  value.length <= PROFILE_LIMITS.count &&
+  value.every(
+    ({ name }) =>
+      typeof name === 'string' && name.trim() === name && name !== '' && [...name].length <= PROFILE_LIMITS.name,
+  ) &&
+  new Set(value.map(({ id }) => id)).size === value.length &&
+  // Nothing in them is lost when they are read.
+  isDeepStrictEqual(readProfiles(value), value);
 
 const OPTION_CHECKS: { [K in keyof StudyOptions]: (value: unknown) => boolean } = {
   buttons: isOneOf([2, 4]),
@@ -228,6 +261,7 @@ const OPTION_CHECKS: { [K in keyof StudyOptions]: (value: unknown) => boolean } 
     isRecord(value) && Object.entries(value).every(([name, key]) => isOneOf(STUDY_KEYS)(name) && isKey(key)),
   calendar: isBoolean,
   forecast: isBoolean,
+  profiles: isProfiles,
 };
 const isNewPerDay = (value: unknown): value is number => isInteger(value, 0, MAX_NEW_PER_DAY);
 const isRetention = (value: unknown): value is number => isNumber(value, MIN_RETENTION, MAX_RETENTION);
@@ -244,6 +278,12 @@ function readOptions(raw: unknown): { options: Partial<StudyOptions>; valid: boo
   }
   return { options: options as Partial<StudyOptions>, valid };
 }
+
+/** The options that are stored of a reader. */
+const readStored = (raw: unknown): Partial<StudyOptions> => ({
+  ...readOptions(raw ?? {}).options,
+  ...(isRecord(raw) && raw.profiles ? { profiles: readProfiles(raw.profiles) } : {}),
+});
 
 export type StudySettingsPatch = SharedPatch<StudySettings>;
 
@@ -272,6 +312,7 @@ type DeckSetting = (typeof DECK_SETTINGS)[number];
 const isDeckSetting = (key: string): key is DeckSetting => DECK_SETTINGS.includes(key as DeckSetting);
 function suitsDeck(key: DeckSetting, value: unknown): boolean {
   if (key === 'newPerDay') return isNewPerDay(value);
+  if (key === 'profile') return isProfileId(value);
   return key === 'retention' ? isRetention(value) : OPTION_CHECKS[key](value);
 }
 
@@ -335,7 +376,7 @@ function settingsOf(row: SettingsRow | undefined): StudySettings {
       ...DEFAULT_OPTIONS,
       // One session has the cards of both, and the same buttons for all of them.
       ...(row?.anki_buttons === 4 ? { buttons: 4 } : {}),
-      ...readOptions(row?.options ?? {}).options,
+      ...readStored(row?.options),
       ...(weights ? { fsrs: versionOf(weights) } : {}),
     },
     started: row?.started ?? false,
@@ -414,7 +455,7 @@ export async function saveStudySettings(db: Db, userId: number, change: Settings
     started: true,
   };
   // What nobody has chosen is not stored: it goes on being the usual, or what they do in their Anki.
-  const chosen = { ...readOptions(row?.options ?? {}).options, ...patch.options, fsrs };
+  const chosen = { ...readStored(row?.options), ...patch.options, fsrs };
   const sameMemory = fsrs === before.options.fsrs && isDeepStrictEqual(before.weights, after.weights);
   // A reminder whose hour has just come waits for the job that sends it: another change must not put it off a day.
   const sameReminder =

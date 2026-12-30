@@ -4461,7 +4461,7 @@
       "more": "Opsi lainnya",
       "known": "Sudah tahu kata ini",
       "suspend": "Jeda kata ini",
-      "restart": "Mulai dari awal",
+      "restart": "Lupakan",
       "remove": "Hapus",
       "openWord": "Cari kata ini",
       "shortcuts": "Pintasan keyboard",
@@ -4477,7 +4477,7 @@
       "did": {
         "known": "{word}: ditandai sebagai dikenal",
         "suspend": "{word}: dijeda",
-        "restart": "{word}: mulai dari awal",
+        "restart": "{word}: dilupakan, menjadi baru lagi",
         "remove": "{word}: dihapus",
         "later": "{word}: muncul lagi besok"
       },
@@ -4490,8 +4490,7 @@
       "goOn": "Lanjutkan",
       "tooLate": "Waktu habis",
       "wrapUp": {
-        "start": "Selesai lebih awal",
-        "about": "Selesaikan hanya yang sudah kamu mulai, termasuk yang salah",
+        "start": "Selesaikan yang sudah dimulai saja",
         "left": "{count} lagi, lalu selesai | {count} lagi, lalu selesai",
         "cancel": "Tampilkan semua kartu lagi"
       }
@@ -4562,7 +4561,6 @@
       "ownDeleteText": "Kartumu dan riwayatnya tetap ada, dengan adegan Nadeshiko. Di Anki tidak ada yang berubah. Untuk mendapatkannya kembali, impor lagi filenya.",
       "frontHint": "Kata, kalimat tertutup",
       "frontBoth": "Kata dan kalimat",
-      "backSound": "Suara bersama jawaban",
       "soundNone": "Tidak ada",
       "soundScene": "Kalimat",
       "soundWord": "Kata",
@@ -4622,7 +4620,6 @@
       "widthWide": "Lebar",
       "widthFull": "Selebar layar",
       "compact": "Tampilan ringkas",
-      "keyHints": "Tampilkan di tombol",
       "failUnshown": "Hitung salah saat itu juga",
       "failAfter": "Hitung salah setelah",
       "failAfterAbout": "Saat jawaban sudah terlihat",
@@ -4672,7 +4669,6 @@
       "longestWait": "Interval maksimal",
       "longestWaitAbout": "Tidak ada kata yang menunggu lebih lama",
       "longestNone": "Tanpa batas",
-      "shows": "Yang ditampilkan",
       "sound": "Suara",
       "textSize": "Ukuran teks",
       "sizeSmall": "Kecil",
@@ -4757,6 +4753,34 @@
       "settings": "Setelan",
       "study": "Belajar"
     },
+    "card": {
+      "title": "Setelan kartu",
+      "profile": "Profil kartu",
+      "usual": "Normal",
+      "add": "Tambah",
+      "addProfile": "Tambah profil",
+      "manage": "Kelola",
+      "manageProfile": "Kelola profil ini",
+      "duplicate": "Duplikat",
+      "remove": "Hapus",
+      "removed": "“{name}” dihapus",
+      "new": "Profil baru",
+      "create": "Buat",
+      "example": "Misalnya, Dengan suara",
+      "copyName": "{name} (salinan)",
+      "copyOf": "Dimulai sebagai salinan “{name}”.",
+      "copyFor": "Dimulai sebagai salinan “{name}”, dan {deck} akan memakainya.",
+      "usedByNone": "Tidak ada dek yang memakainya",
+      "usedByOne": "Hanya dipakai {decks}",
+      "usedBy": "Dipakai {decks}",
+      "andMore": "{count} lainnya",
+      "onlyBasics": "Yang dasar saja",
+      "unseen": "Kamu akan melihatnya saat jawaban ditampilkan.",
+      "whichScene": "Adegan mana",
+      "fold": "Ciutkan",
+      "unfold": "Bentangkan",
+      "change": "Ubah profil ini"
+    },
     "cards": {
       "search": "Cari di kartumu",
       "searchHint": "Kata, cara baca, atau arti",
@@ -4815,7 +4839,7 @@
         "suspend": "{count} kartu dijeda",
         "resume": "{count} kartu kembali ke tinjauanmu",
         "known": "{count} kata ditandai sebagai dikenal",
-        "restart": "{count} kartu mulai dari awal",
+        "restart": "{count} kartu dilupakan, menjadi baru lagi",
         "remove": "{count} kartu dihapus",
         "restore": "{count} kartu dikembalikan",
         "move": "Kartu ini sekarang untuk {word}",
@@ -4880,7 +4904,7 @@
         "all": "Tampilkan semua ({count})",
         "date": "Tanggal",
         "rating": "Nilai",
-        "restarted": "Dari awal",
+        "restarted": "Dilupakan",
         "brought": "Sudah dikuasai",
         "anki": "di Anki",
         "import": "diimpor"
@@ -5199,7 +5223,7 @@
       "everythingAbout": "Semua yang menunggu, hari ini"
     },
     "later": {
-      "action": "Lewati hari ini",
+      "action": "Tunda sampai besok",
       "ahead": "Kerjakan {count} kata untuk besok sekarang"
     },
     "slipping": {

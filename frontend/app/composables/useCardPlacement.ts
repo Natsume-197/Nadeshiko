@@ -1,3 +1,4 @@
+import { useEventListener } from '@vueuse/core';
 import { ref } from 'vue';
 import { placeCard } from '~/utils/cardPlacement';
 
@@ -12,6 +13,8 @@ export function useCardPlacement(anchor: () => CardAnchorElement | null, isOpen:
   // Which side of the token the card hangs off. Decided once when it opens and
   // never revisited -- see `placeTooltip`.
   const tooltipBelow = ref(false);
+  /** Where the token was when the card was last moved. */
+  let from = { top: 0, left: 0 };
 
   /**
    * Settle placement before content arrives; see placeCard. Add page scroll offsets so the card
@@ -27,6 +30,7 @@ export function useCardPlacement(anchor: () => CardAnchorElement | null, isOpen:
       { width: window.innerWidth, height: window.innerHeight },
     );
 
+    from = { top, left };
     tooltipBelow.value = placement.below;
     tooltipStyle.value = {
       left: `${placement.left + window.scrollX}px`,
@@ -42,6 +46,24 @@ export function useCardPlacement(anchor: () => CardAnchorElement | null, isOpen:
     if (!isOpen()) return;
     placeTooltip();
   });
+
+  // The page carries the card with its sentence, but a box that scrolls on its own (a study card) does not.
+  useEventListener(
+    'scroll',
+    ({ target }: Event) => {
+      if (!isOpen() || !(target instanceof Element)) return;
+      const element = anchor();
+      if (!(element instanceof Element) || !target.contains(element)) return;
+      const { top, left } = element.getBoundingClientRect();
+      tooltipStyle.value = {
+        ...tooltipStyle.value,
+        left: `${Number.parseFloat(tooltipStyle.value.left ?? '0') + left - from.left}px`,
+        top: `${Number.parseFloat(tooltipStyle.value.top ?? '0') + top - from.top}px`,
+      };
+      from = { top, left };
+    },
+    { capture: true, passive: true },
+  );
 
   return { tooltipStyle, tooltipBelow, placeTooltip };
 }

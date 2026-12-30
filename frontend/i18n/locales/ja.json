@@ -4461,7 +4461,7 @@
       "more": "その他の操作",
       "known": "もう知っている",
       "suspend": "この単語を休止",
-      "restart": "最初からやり直す",
+      "restart": "忘れたことにする",
       "remove": "削除",
       "openWord": "この単語を検索",
       "shortcuts": "キーボードショートカット",
@@ -4477,7 +4477,7 @@
       "did": {
         "known": "{word}：既知にしました",
         "suspend": "{word}：休止しました",
-        "restart": "{word}：最初からやり直します",
+        "restart": "{word}：新しいカードに戻しました",
         "remove": "{word}：削除しました",
         "later": "{word}：明日また出てきます"
       },
@@ -4490,8 +4490,7 @@
       "goOn": "続ける",
       "tooLate": "時間切れ",
       "wrapUp": {
-        "start": "早めに終える",
-        "about": "始めたカードだけを終わらせます（間違えたものも）",
+        "start": "始めたカードだけ終わらせる",
         "left": "あと{count}枚で終わり | あと{count}枚で終わり",
         "cancel": "すべてのカードに戻す"
       }
@@ -4562,7 +4561,6 @@
       "ownDeleteText": "カードと履歴は残り、Nadeshikoのシーンが出ます。Ankiでは何も変わりません。元に戻すには、ファイルをもう一度取り込んでください。",
       "frontHint": "単語（文は隠す）",
       "frontBoth": "単語と文",
-      "backSound": "答えと一緒に流す音声",
       "soundNone": "なし",
       "soundScene": "文",
       "soundWord": "単語",
@@ -4622,7 +4620,6 @@
       "widthWide": "広い",
       "widthFull": "画面いっぱい",
       "compact": "コンパクト表示",
-      "keyHints": "ボタンに表示する",
       "failUnshown": "そのとき「わからなかった」にする",
       "failAfter": "「わからなかった」にするまでの時間",
       "failAfterAbout": "答えが出てから",
@@ -4672,7 +4669,6 @@
       "longestWait": "最大間隔",
       "longestWaitAbout": "これより長く間が空くことはありません",
       "longestNone": "上限なし",
-      "shows": "表示する内容",
       "sound": "音声",
       "textSize": "文字の大きさ",
       "sizeSmall": "小",
@@ -4757,6 +4753,34 @@
       "settings": "設定",
       "study": "学習"
     },
+    "card": {
+      "title": "カードの設定",
+      "profile": "カードのプロファイル",
+      "usual": "標準",
+      "add": "追加",
+      "addProfile": "プロファイルを追加",
+      "manage": "管理",
+      "manageProfile": "プロファイルを管理",
+      "duplicate": "複製",
+      "remove": "削除",
+      "removed": "「{name}」を削除しました",
+      "new": "新しいプロファイル",
+      "create": "作成",
+      "example": "例：音声あり",
+      "copyName": "{name}のコピー",
+      "copyOf": "「{name}」のコピーから始まります。",
+      "copyFor": "「{name}」のコピーから始まり、「{deck}」で使われます。",
+      "usedByNone": "使っているデッキはありません",
+      "usedByOne": "使用中のデッキは{decks}だけ",
+      "usedBy": "使用中のデッキ：{decks}",
+      "andMore": "ほか{count}個",
+      "onlyBasics": "基本のみ",
+      "unseen": "答えを表示すると確認できます。",
+      "whichScene": "使うシーン",
+      "fold": "折りたたむ",
+      "unfold": "展開する",
+      "change": "このプロファイルを変更"
+    },
     "cards": {
       "search": "カードを検索",
       "searchHint": "単語・読み・意味",
@@ -4815,7 +4839,7 @@
         "suspend": "{count}枚のカードを休止しました",
         "resume": "{count}枚のカードを復習に戻しました",
         "known": "{count}語を既知にしました",
-        "restart": "{count}枚のカードを最初からやり直します",
+        "restart": "{count}枚のカードを新しいカードに戻しました",
         "remove": "{count}枚のカードを削除しました",
         "restore": "{count}枚のカードを復元しました",
         "move": "カードを「{word}」に移しました",
@@ -4880,7 +4904,7 @@
         "all": "{count}件すべて表示",
         "date": "日付",
         "rating": "評価",
-        "restarted": "最初から",
+        "restarted": "新規に戻した",
         "brought": "習得済み",
         "anki": "Ankiで",
         "import": "取り込み"
@@ -5199,7 +5223,7 @@
       "everythingAbout": "たまっている分を今日すべて"
     },
     "later": {
-      "action": "今日は出さない",
+      "action": "明日にまわす",
       "ahead": "明日の分から{count}語を先に復習する"
     },
     "slipping": {

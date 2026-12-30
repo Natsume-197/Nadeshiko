@@ -4,17 +4,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { reactive, type Ref, ref } from 'vue';
 import type { AnkiDeckView } from '@brigadasos/nadeshiko-shared/ankiDeck';
 import type { AnkiKeptDeck } from '@brigadasos/nadeshiko-shared/ankiKept';
-import {
-  NOON,
-  reviewSchedule,
-  RULES,
-  scene,
-  settings,
-  studyCard,
-  studyDeck,
-  studySource,
-  summary,
-} from '../../test/study-fixtures';
+import { NOON, reviewSchedule, RULES, scene, settings, studyCard, studyDeck, summary } from '../../test/study-fixtures';
 import { studyComponents, studyStubs } from '../../test/study-components';
 import { studyI18n } from '../../test/study-i18n';
 import { deckView, deckWith } from '../../test/anki-deck-server';
@@ -348,14 +338,14 @@ describe('a review', () => {
   test('the wait on the buttons is counted from when the answer shows, after "Undo" too', async () => {
     const page = await review(3);
     await press(' ');
-    expect(read(page, 'study-answer-1')).toBe("Didn't know110 min");
+    expect(read(page, 'study-answer-1')).toBe("Didn't know10 min");
     await press('1');
     await press(' ');
     await settle(100_000);
     await press('u');
     expect(page.find('article').text()).toBe('0:たべる:reading');
     await press(' ');
-    expect(read(page, 'study-answer-1')).toBe("Didn't know110 min");
+    expect(read(page, 'study-answer-1')).toBe("Didn't know10 min");
   });
 
   test('that there are no other scenes is said only on the card that was asked about', async () => {
@@ -444,15 +434,15 @@ describe('a review', () => {
     const page = await review(3);
     await settle(10_000);
     expect(at(page, 'study-answer-3').exists()).toBe(false);
-    expect(read(page, 'study-answer-1')).toBe('Go onSpaceTime is up · 10 min');
+    expect(read(page, 'study-answer-1')).toBe('Go onTime is up · 10 min');
     await settle(500);
     // Whatever they press.
     await press('2');
     expect([page.find('article').text(), at(page, 'study-reveal').exists()]).toEqual([card(1).key, true]);
     await press('u');
     await press(' ');
-    expect(read(page, 'study-answer-1')).toBe("Didn't know110 min");
-    expect(read(page, 'study-answer-3')).toMatch(/^Knew it2\d+ days$/);
+    expect(read(page, 'study-answer-1')).toBe("Didn't know10 min");
+    expect(read(page, 'study-answer-3')).toMatch(/^Knew it\d+ days$/);
     await press('2');
     await settle(5_000);
     expect(sent['POST /reviews']).toMatchObject({ reviews: [{ rating: 3 }] });
@@ -549,7 +539,7 @@ describe('a review', () => {
     await settle(65_000);
     expect(at(page, 'study-clock').text()).toBe('1:05');
     await press(' ');
-    expect(read(page, 'study-answer-3')).toBe('Knew it2');
+    expect(read(page, 'study-answer-3')).toBe('Knew it');
     await press('2');
     await settle(30_000);
     expect(at(page, 'study-clock').text()).toBe('1:05');
@@ -696,7 +686,7 @@ describe('a review', () => {
     await press('-');
     expect(sent['POST /cards/actions']).toEqual({ action: 'later', keys: [card(0).key], deck: 1, reader: 7 });
     expect(page.find('article').text()).toContain(card(1).key);
-    expect(at(page, 'study-message').text()).toBe('食べる: back tomorrow');
+    expect(at(page, 'study-did').text()).toBe('食べる: back tomorrow');
 
     await press(' ');
     await press('-');
@@ -793,7 +783,7 @@ describe('a review', () => {
       await settle();
       for (const key of [' ', '1']) await press(key);
       expect(page.find('article').text()).toBe(card(2).key);
-      expect(at(page, 'study-message').text()).toContain('食べる');
+      expect(at(page, 'study-did').text()).toContain('食べる');
       await press('u');
       expect(page.find('article').text()).toBe('1:たべる:reading');
     });
@@ -1127,18 +1117,40 @@ describe('coming back to hundreds of reviews', () => {
   });
 });
 
+test('the menu of the bar edits and deletes the card, and leads to the keys and the settings', async () => {
+  cards = [
+    studyCard('0:たべる:reading', { schedule: reviewSchedule() }),
+    studyCard('1:たべる:reading', { schedule: reviewSchedule() }),
+  ];
+  const page = open(ReviewPage);
+  await settle();
+  const inMenu = (id: string) => at(page, 'study-session-more').find(`[data-testid="${id}"]`);
+  expect(inMenu('study-shortcuts').exists()).toBe(true);
+  expect(inMenu('study-card-settings').exists()).toBe(true);
+  // It would show the answer.
+  expect(inMenu('study-edit-open').exists()).toBe(false);
+  await press(' ');
+  expect(inMenu('study-edit-open').exists()).toBe(true);
+  await inMenu('study-remove').trigger('click');
+  await settle();
+  expect(page.find('article').text()).toBe('1:たべる:reading');
+});
+
 test('finishing early says how many are left, and after them the session is over', async () => {
   cards = Array.from({ length: 5 }, (_, n) => studyCard(`${n}:たべる:reading`, { schedule: reviewSchedule() }));
   const page = open(ReviewPage);
   await settle();
-  expect(at(page, 'study-wrap-up').exists()).toBe(false);
+  // Nothing is begun yet.
+  expect(at(page, 'study-wrap-up').attributes('disabled')).toBeDefined();
   await press(' ');
   await press('1');
+  expect(at(page, 'study-wrap-up-left').exists()).toBe(false);
   await at(page, 'study-wrap-up').trigger('click');
-  expect(read(page, 'study-wrap-up')).toBe('2 left, then done');
+  expect(read(page, 'study-wrap-up')).toBe('Bring all the cards back');
+  expect(read(page, 'study-wrap-up-left')).toBe('2 left, then done');
   await press(' ');
   await press('2');
-  expect(read(page, 'study-wrap-up')).toBe('1 left, then done');
+  expect(read(page, 'study-wrap-up-left')).toBe('1 left, then done');
   // The start page has the others.
   numbers = summary({ cards: 9, counts: { ...summary().counts, due: 3 } });
   await press(' ');

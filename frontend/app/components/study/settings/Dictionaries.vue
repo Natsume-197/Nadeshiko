@@ -5,6 +5,10 @@ import { inCardOrder } from '~/utils/cardDictionaries';
 import type { StudyOptions } from '~/utils/study';
 
 /** The dictionaries of the answer: as the search has them, or in an order of the cards' own. */
+const props = defineProps<{
+  /** It is part of a page to stay in, and says nothing of the one that brings more of them. */
+  stays?: boolean;
+}>();
 const model = defineModel<StudyOptions['dictionaries']>({ required: true });
 
 const { t } = useI18n();
@@ -42,6 +46,7 @@ const same = computed({
     else save(rows.value);
   },
 });
+const isEmpty = computed(() => props.stays && inSearch.value.length <= 1);
 const usable = computed(() => rows.value.filter((row) => row.on && row.searched).length);
 
 function move(from: number, by: number) {
@@ -53,7 +58,7 @@ const turn = (id: string, on: boolean) => save(rows.value.map((row) => (row.id =
 </script>
 
 <template>
-  <StudySettingsList v-if="stack" :title="t('accountSettings.tabs.dictionaries')" data-testid="study-set-dictionaries">
+  <StudySettingsList v-if="stack && !isEmpty" :title="t('accountSettings.tabs.dictionaries')" data-testid="study-set-dictionaries">
     <StudySettingsRow v-if="inSearch.length > 1" :name="t('study.settings.dictionariesSame')" :about="t('study.settings.dictionariesSameAbout')">
       <StudySwitch v-model="same" :label="t('study.settings.dictionariesSame')" data-testid="study-set-dictionaries-same" />
     </StudySettingsRow>
@@ -67,7 +72,7 @@ const turn = (id: string, on: boolean) => save(rows.value.map((row) => (row.id =
         </span>
       </StudySettingsRow>
     </template>
-    <StudySettingsRow :name="t('wordEntry.settings.manageDictionaries')" :about="inSearch.length > 1 ? undefined : t('study.settings.dictionariesNone')">
+    <StudySettingsRow v-if="!stays" :name="t('wordEntry.settings.manageDictionaries')" :about="inSearch.length > 1 ? undefined : t('study.settings.dictionariesNone')">
       <NuxtLink :to="localePath('/user/dictionaries')" class="nd-study-btn" data-testid="study-manage-dictionaries">{{ t('accountSettings.tabs.dictionaries') }}</NuxtLink>
     </StudySettingsRow>
   </StudySettingsList>

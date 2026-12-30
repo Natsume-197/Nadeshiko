@@ -6,20 +6,17 @@ export interface StudyView {
   width: CardWidth;
   /** Less room between things, so that a whole card fits on a small screen. */
   compact: boolean;
-  /** Each button says which key presses it. */
-  keys: boolean;
 }
 
 const VIEW_KEY = 'nd-study-view';
-const USUAL: StudyView = { width: 'normal', compact: false, keys: true };
+const USUAL: StudyView = { width: 'normal', compact: false };
 
 function savedView(): StudyView {
   try {
-    const { width, compact, keys } = JSON.parse(localStorage.getItem(VIEW_KEY) ?? '{}') as Partial<StudyView>;
+    const { width, compact } = JSON.parse(localStorage.getItem(VIEW_KEY) ?? '{}') as Partial<StudyView>;
     return {
       width: CARD_WIDTHS.find((one) => one === width) ?? USUAL.width,
       compact: compact === true,
-      keys: keys !== false,
     };
   } catch {
     return USUAL;
@@ -48,5 +45,5 @@ export function useStudyView() {
       },
     });
 
-  return { width: part('width'), compact: part('compact'), keys: part('keys') };
+  return { width: part('width'), compact: part('compact') };
 }

@@ -964,7 +964,7 @@ describe('the scene of a card', () => {
     await save(knew(TABERU, now - 9 * DAY));
     await makeDue(TABERU);
     await next();
-    expect(pickScenes.mock.calls[0]?.[2]).not.toHaveProperty('own');
+    expect(pickScenes.mock.calls[0]?.[2].own).toBeUndefined();
     pickScenes.mockClear();
     await updateStudySettings(TestDataSource, reader.id, { options: { scenes: 'mine' } });
     await next();

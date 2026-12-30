@@ -2,11 +2,11 @@
 import { CARD_TEMPLATES } from '#shared/utils/cardTemplates';
 import { OUR_DESIGN } from '~/composables/useStudyChoices';
 import { CARD_WIDTHS } from '~/composables/useStudyView';
-import type { StudyCard, StudySettings, StudySettingsPatch } from '~/utils/study';
+import type { StudySettings, StudySettingsPatch } from '~/utils/study';
 import { optionsOf } from '~/utils/studyOption';
 
 /** How the cards look: their design, and how big all of it is. */
-const props = defineProps<{ settings: StudySettings; card: StudyCard | null }>();
+const props = defineProps<{ settings: StudySettings }>();
 const emit = defineEmits<{ save: [patch: StudySettingsPatch] }>();
 
 const { t } = useI18n();
@@ -35,9 +35,8 @@ const widths = computed(() => CARD_WIDTHS.map((value) => ({ value, label: t(`stu
 </script>
 
 <template>
-  <StudySettingsSample :card="card" :look="settings.options" />
   <StudySettingsList>
-    <StudySettingsRow v-if="designs.length > 1" of="template" :name="t('study.settings.design')">
+    <StudySettingsRow v-if="designs.length > 1" :name="t('study.settings.design')">
       <template v-if="credit" #note>
         <small class="credit" data-testid="study-design-credit">
           <i18n-t keypath="study.settings.designCredit" tag="span" scope="global">

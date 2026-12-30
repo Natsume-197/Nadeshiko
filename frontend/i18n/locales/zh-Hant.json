@@ -4461,7 +4461,7 @@
       "more": "更多選項",
       "known": "我已經認識了",
       "suspend": "暫停這個單字",
-      "restart": "從頭開始",
+      "restart": "遺忘",
       "remove": "刪除",
       "openWord": "搜尋這個單字",
       "shortcuts": "鍵盤快速鍵",
@@ -4477,7 +4477,7 @@
       "did": {
         "known": "{word}：已標記為已知",
         "suspend": "{word}：已暫停",
-        "restart": "{word}：從頭開始",
+        "restart": "{word}：已遺忘，重新成為新卡片",
         "remove": "{word}：已刪除",
         "later": "{word}：明天再出現"
       },
@@ -4490,8 +4490,7 @@
       "goOn": "繼續",
       "tooLate": "時間到",
       "wrapUp": {
-        "start": "提前結束",
-        "about": "只完成已經開始的卡片，包括答錯的",
+        "start": "只完成已開始的卡片",
         "left": "再做 {count} 張就結束 | 再做 {count} 張就結束",
         "cancel": "恢復全部卡片"
       }
@@ -4562,7 +4561,6 @@
       "ownDeleteText": "卡片和複習紀錄會保留，並顯示 Nadeshiko 的場景。Anki 中不會有任何變化。想找回的話，重新匯入檔案即可。",
       "frontHint": "單字，句子遮住",
       "frontBoth": "單字和句子",
-      "backSound": "顯示答案時的聲音",
       "soundNone": "無",
       "soundScene": "句子",
       "soundWord": "單字",
@@ -4622,7 +4620,6 @@
       "widthWide": "寬",
       "widthFull": "佔滿螢幕",
       "compact": "緊湊檢視",
-      "keyHints": "顯示在按鈕上",
       "failUnshown": "屆時算作不認識",
       "failAfter": "多久後算作不認識",
       "failAfterAbout": "從顯示答案開始計時",
@@ -4672,7 +4669,6 @@
       "longestWait": "最長間隔",
       "longestWaitAbout": "沒有單字會間隔更久",
       "longestNone": "無上限",
-      "shows": "顯示內容",
       "sound": "聲音",
       "textSize": "文字大小",
       "sizeSmall": "小",
@@ -4757,6 +4753,34 @@
       "settings": "設定",
       "study": "學習"
     },
+    "card": {
+      "title": "卡片設定",
+      "profile": "卡片設定檔",
+      "usual": "標準",
+      "add": "新增",
+      "addProfile": "新增設定檔",
+      "manage": "管理",
+      "manageProfile": "管理此設定檔",
+      "duplicate": "建立副本",
+      "remove": "刪除",
+      "removed": "已刪除「{name}」",
+      "new": "新的設定檔",
+      "create": "建立",
+      "example": "例如：有聲音",
+      "copyName": "{name}（副本）",
+      "copyOf": "以「{name}」的副本開始。",
+      "copyFor": "以「{name}」的副本開始，{deck} 會改用它。",
+      "usedByNone": "沒有牌組在使用",
+      "usedByOne": "僅 {decks} 在使用",
+      "usedBy": "{decks} 在使用",
+      "andMore": "另外 {count} 個",
+      "onlyBasics": "僅基本內容",
+      "unseen": "顯示答案後就能看到。",
+      "whichScene": "用哪個場景",
+      "fold": "收合",
+      "unfold": "展開",
+      "change": "變更此設定檔"
+    },
     "cards": {
       "search": "搜尋你的卡片",
       "searchHint": "單字、讀音或釋義",
@@ -4815,7 +4839,7 @@
         "suspend": "已暫停 {count} 張卡片",
         "resume": "{count} 張卡片已恢復複習",
         "known": "已將 {count} 個單字標記為已知",
-        "restart": "{count} 張卡片從頭開始",
+        "restart": "{count} 張卡片已遺忘，重新成為新卡片",
         "remove": "已刪除 {count} 張卡片",
         "restore": "已還原 {count} 張卡片",
         "move": "卡片已移到 {word}",
@@ -4880,7 +4904,7 @@
         "all": "顯示全部 {count} 筆",
         "date": "日期",
         "rating": "評等",
-        "restarted": "從頭開始",
+        "restarted": "已遺忘",
         "brought": "新增時已學會",
         "anki": "在 Anki 中",
         "import": "匯入"
@@ -5199,7 +5223,7 @@
       "everythingAbout": "今天顯示所有積壓的卡片"
     },
     "later": {
-      "action": "今天先不學",
+      "action": "留到明天",
       "ahead": "提前複習明天的 {count} 個單字"
     },
     "slipping": {

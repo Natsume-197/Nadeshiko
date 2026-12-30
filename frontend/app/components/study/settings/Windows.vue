@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { handleApiError } from '~/utils/apiError';
 import { type StudyCard, type StudySettings, type StudySettingsPatch, studyApi } from '~/utils/study';
+import { type CardPart, partName } from '~/utils/studyCardParts';
 import type { Deck } from '~/utils/studyDecks';
 import type { SettingPart } from '~/utils/studySettingParts';
 import { glossLanguageFor } from '~/utils/wordCard';
@@ -19,9 +20,7 @@ const FORM = 'nd-study-setting';
 /** The ones that are only opened from another. */
 type Step = SettingPart | 'dates' | 'pace' | 'rounds' | 'history';
 const TITLES: Record<Exclude<Step, 'anki'>, string> = {
-  look: 'study.settings.design',
-  shows: 'study.settings.shows',
-  sound: 'study.settings.sound',
+  card: 'study.card.title',
   days: 'study.settings.weekdays',
   advanced: 'study.settings.advanced',
   slipping: 'study.settings.slipping',
@@ -50,17 +49,22 @@ function openAnki() {
 const last = computed(() => steps.value.at(-1));
 const step = computed(() => (typeof last.value === 'number' ? null : (last.value ?? null)));
 const deck = computed(() => props.decks.find(({ id }) => id === last.value) ?? null);
+/** The page of the settings of the cards. */
+const cardPart = ref<CardPart | null>(null);
 const title = computed(() => {
   if (deck.value) return deck.value.name;
+  if (step.value === 'card' && cardPart.value) return t(partName(cardPart.value));
   if (step.value === 'anki') return 'Anki';
   return step.value ? t(TITLES[step.value]) : '';
 });
 const isReady = ref(false);
-/** The next key they press is for one of the settings: Escape leaves that, and not the window. */
+/** The next key they press is for one of the settings, or for the name of a profile: Escape leaves that, and not the
+ * window. */
 const isAskingKey = ref(false);
 
 /** On to another one, or the first. */
 function go(to: Step | number) {
+  cardPart.value = null;
   steps.value = isOpen.value ? [...steps.value, to] : [to];
   isOpen.value = true;
 }
@@ -68,7 +72,8 @@ const close = () => {
   isOpen.value = false;
 };
 function back() {
-  if (steps.value.length > 1) steps.value = steps.value.slice(0, -1);
+  if (cardPart.value) cardPart.value = null;
+  else if (steps.value.length > 1) steps.value = steps.value.slice(0, -1);
   else close();
 }
 // Deleted somewhere else.
@@ -90,10 +95,17 @@ async function clearHistory() {
 const save = (patch: StudySettingsPatch) => props.study.saveSettings(patch);
 const hasOwnKeys = computed(() => Object.keys(props.settings.options.keys).length > 0);
 
+const profiles = useCardProfiles({
+  settings: () => props.settings,
+  decks: () => props.study.summary.value?.decks ?? null,
+  deck: () => undefined,
+  save,
+  assign: () => undefined,
+});
 /** One of their cards, for the settings to show what they do. */
 const card = shallowRef<StudyCard | null>(null);
 watch(step, async (now) => {
-  if (card.value || (now !== 'look' && now !== 'shows')) return;
+  if (card.value || now !== 'card') return;
   try {
     ({ card: card.value } = await studyApi.sample(glossLanguageFor(locale.value)));
   } catch (error) {
@@ -109,7 +121,7 @@ defineExpose({ go });
     :open="isOpen"
     :title="title"
     :size="deck ? 'form' : 'list'"
-    :back="steps.length > 1"
+    :back="steps.length > 1 || cardPart !== null"
     :close-on-escape="!isAskingKey"
     :data-step="deck ? 'deck' : step"
     data-testid="study-settings-window"
@@ -117,9 +129,10 @@ defineExpose({ go });
     @back="back"
   >
     <StudyDecksSettings v-if="deck" :key="deck.id" :deck="deck" :settings="settings" @save="study.setDeckSettings(deck.id, $event)" />
-    <StudySettingsLook v-else-if="step === 'look'" :settings="settings" :card="card" @save="save" />
-    <StudySettingsShows v-else-if="step === 'shows'" :settings="settings" :card="card" @save="save" />
-    <StudySettingsSound v-else-if="step === 'sound'" :settings="settings" @save="save" />
+    <template v-else-if="step === 'card'">
+      <StudySettingsSample :card="card" :look="profiles.now.value.options" class="card-sample" />
+      <StudyCardSettings v-model:page="cardPart" :profiles="profiles" :card="card" @writing="isAskingKey = $event" />
+    </template>
     <StudySettingsDays v-else-if="step === 'days'" :settings="settings" :study="study" @save="save" @dates="go('dates')" />
     <StudySettingsAdvanced v-else-if="step === 'advanced'" :settings="settings" @save="save" @dates="go('dates')" @pace="go('pace')" />
     <StudySettingsSlipping v-else-if="step === 'slipping'" :settings="settings" @save="save" />
@@ -145,3 +158,9 @@ defineExpose({ go });
     </template>
   </StudyWindow>
 </template>
+
+<style scoped>
+.card-sample {
+  margin-bottom: 20px;
+}
+</style>

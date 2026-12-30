@@ -1,10 +1,10 @@
 import {
   mdiCalendarArrowRight,
   mdiCheckAll,
+  mdiEraser,
   mdiEyeOffOutline,
   mdiPause,
   mdiPlay,
-  mdiRestart,
   mdiRestore,
   mdiTrashCanOutline,
 } from '@mdi/js';
@@ -16,7 +16,7 @@ const ICONS: Record<CardChange, string> = {
   resume: mdiPlay,
   known: mdiCheckAll,
   ignore: mdiEyeOffOutline,
-  restart: mdiRestart,
+  restart: mdiEraser,
   remove: mdiTrashCanOutline,
   restore: mdiRestore,
 };

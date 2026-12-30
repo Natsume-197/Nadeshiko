@@ -5,6 +5,7 @@ import { reactive, ref } from 'vue';
 import { importedByNuxt, studyComponents, studyStubs } from '../../../test/study-components';
 import { settings, studyDeck, summary } from '../../../test/study-fixtures';
 import { studyI18n, studyI18nPlugin } from '../../../test/study-i18n';
+import * as cardProfiles from '~/composables/useCardProfiles';
 import * as catchUpPaces from '~/composables/useCatchUpPaces';
 import * as leaving from '~/composables/useLeaveOnSignOut';
 import * as newDeck from '~/composables/useNewDeck';
@@ -25,7 +26,7 @@ vi.mock('~/utils/apiError', async (original) => ({
   handleApiError: vi.fn(),
 }));
 vi.mock('~/utils/posthogClient', () => ({ posthog: { capture: vi.fn() } }));
-importedByNuxt(catchUpPaces, leaving, newDeck, ownWays, paceItems, sourceChoices);
+importedByNuxt(cardProfiles, catchUpPaces, leaving, newDeck, ownWays, paceItems, sourceChoices);
 importedByNuxt(study, studyChoices, studyDecks, studyDevice);
 const account = reactive({ userId: '7' as string | null, isLoggedIn: true });
 vi.stubGlobal('userStore', () => account);
@@ -156,12 +157,12 @@ test('without an answer it can be asked for again', async () => {
   const page = await open();
   expect(at(page, 'study-set-new').exists()).toBe(false);
   vi.stubGlobal('$fetch', answer);
-  route.hash = '#sound';
+  route.hash = '#breaks';
   await page.get('.study-settings__wait button').trigger('click');
   await flushPromises();
   expect(newWords(page)).toBe('10');
   // What the address asked for is still to be opened.
-  expect(at(page, 'study-settings-window').attributes('data-step')).toBe('sound');
+  expect(at(page, 'study-settings-window').attributes('data-step')).toBe('breaks');
 });
 
 test('they are gone as soon as the reader signs out, and the page with them', async () => {

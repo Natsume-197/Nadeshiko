@@ -34,7 +34,7 @@ import {
 import { pickScenes, RECENT_SCENES, type SceneReader, type SceneRequest, type StudyScene } from './scenes';
 import { describeOwn, hasOwnScene, loadOwn, ownAddress, type OwnRow, type OwnScene } from './own/scenes';
 import { loadStudySettings, todayOf, type StudySettings } from './settings';
-import { loadDecks, ownSettings } from './decks';
+import { byDeck, loadDecks, ownSettings } from './decks';
 import { inTurn, noClearScene, wordsForEar } from './listening';
 import { countNewLater, loadSupply, type NewWord, newWordsToday } from './newWords';
 import { isComprehensionLevelAllowed, resolveUserSmartSearchAccess } from '../vocabulary/quota';
@@ -461,10 +461,11 @@ export const vocabularyOf = (db: DataSource, reader: StudyReader): Promise<Cache
   getCachedUserVocabulary(db, reader.id, reader.vocabularyRevision ?? 0);
 
 export async function sceneReader(db: DataSource, reader: StudyReader) {
-  const [vocabulary, familiar, settings, shows, access] = await Promise.all([
+  const [vocabulary, familiar, settings, decks, shows, access] = await Promise.all([
     vocabularyOf(db, reader),
     familiarWords(db, reader.id),
     loadStudySettings(db, reader.id),
+    loadDecks(db, reader.id),
     db.query(
       `SELECT media_id, active AND deck_id IS NOT NULL AND removed_at IS NULL AS current FROM "StudySource"
         WHERE user_id = $1 AND media_id IS NOT NULL`,
@@ -472,16 +473,18 @@ export async function sceneReader(db: DataSource, reader: StudyReader) {
     ) as Promise<Array<{ media_id: number; current: boolean }>>,
     resolveUserSmartSearchAccess(reader),
   ]);
+  /** The shows that a deck learns from now. */
+  const inDecks = new Set(shows.flatMap((show) => (show.current ? show.media_id : [])));
   return {
     user: reader,
     personalized: isComprehensionLevelAllowed(access, 1),
     vocabulary,
     familiar,
     settings,
+    by: byDeck(settings, decks),
     studied: new Set(shows.map((show) => show.media_id)),
-    ...(settings.options.scenes === 'mine'
-      ? { own: new Set(shows.flatMap((show) => (show.current ? show.media_id : []))) }
-      : {}),
+    inDecks,
+    ...(settings.options.scenes === 'mine' ? { own: inDecks } : {}),
   };
 }
 
@@ -678,7 +681,19 @@ export async function completeCards(
   } = {},
 ): Promise<StudySessionCard[]> {
   if (slots.length === 0) return [];
-  const { settings } = context;
+  const { settings, by } = context;
+  const cardSettings = new Map(slots.map((slot) => [slot.key, by.settingsOf(slot.deckId)]));
+  /** Each deck may want its scenes from other places. */
+  async function scenesOf(asked: readonly SceneRequest[], only?: typeof within): Promise<Map<string, StudyScene[]>> {
+    const isMine = ({ key }: SceneRequest) => cardSettings.get(key)?.options.scenes === 'mine';
+    const mine = asked.filter(isMine);
+    const rest = asked.filter((request) => !isMine(request));
+    const found = await Promise.all([
+      mine.length > 0 ? pickScenes(db, mine, { ...context, own: context.inDecks }, only) : [],
+      rest.length > 0 ? pickScenes(db, rest, { ...context, own: undefined }, only) : [],
+    ]);
+    return new Map(found.flatMap((scenes) => [...scenes]));
+  }
   const isByEar = (key: string) => parseStudyCardKey(key)?.kind === 'listening';
   const [own, recent, read] = await Promise.all([
     // The words of an episode come with a line from there.
@@ -713,7 +728,9 @@ export async function completeCards(
       {
         key: slot.key,
         wordId: slot.wordId,
-        segmentId: within ? null : ((made?.shown ? made.segment_id : null) ?? sceneFor(slot, seen, settings)),
+        segmentId: within
+          ? null
+          : ((made?.shown ? made.segment_id : null) ?? sceneFor(slot, seen, by.settingsOf(slot.deckId))),
         recent: seen,
         seed: slot.wordId + slot.schedule.reps * 7919,
         days: slot.schedule.state === 'review' ? slot.schedule.intervalDays : 0,
@@ -729,7 +746,7 @@ export async function completeCards(
       slots.filter((s) => s.wordId > 0),
       locale,
     ),
-    pickScenes(db, requests, context, within),
+    scenesOf(requests, within),
     slippingCards(db, slots, settings.options.slipAt),
     // A word failed today is still being learned.
     loadFailures(db, settings, learning, now),
@@ -738,11 +755,7 @@ export async function completeCards(
   // A scene that is gone (deleted, reported) or now hidden is replaced by another one.
   const missing = requests.filter((request) => (request.segmentId || within) && !scenes.has(request.key));
   if (missing.length > 0) {
-    const others = await pickScenes(
-      db,
-      missing.map((request) => ({ ...request, segmentId: null })),
-      context,
-    );
+    const others = await scenesOf(missing.map((request) => ({ ...request, segmentId: null })));
     for (const [key, list] of others) scenes.set(key, list);
   }
   const [alike, kanjis] = await Promise.all([

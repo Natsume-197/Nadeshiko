@@ -153,7 +153,38 @@ export interface StudyOptions {
   /** What the start page has below today: the days they studied, and what comes back in the next ones. */
   calendar: boolean;
   forecast: boolean;
+  /** Other ways for the cards to be, for a deck to choose one. The usual one is what the settings above say. */
+  profiles: CardProfile[];
 }
+
+/** What says how a card is: its design, what it shows, its scene and its sound. A profile has all of it. */
+export const CARD_SETTINGS = [
+  'template',
+  'textSize',
+  'front',
+  'frontReading',
+  'picture',
+  'scenes',
+  'hideTranslation',
+  'pitch',
+  'rank',
+  'kanji',
+  'standing',
+  'dictionaries',
+  'frontSound',
+  'backSound',
+  'soundSpeed',
+] as const;
+export type CardSettings = Pick<StudyOptions, (typeof CARD_SETTINGS)[number]>;
+
+/** A way for the cards to be, with the name that the reader gave it. What it does not say goes as in the usual one. */
+export interface CardProfile {
+  /** When it was made, in ms. No other one ever has it, so a deck whose profile is gone goes back to the usual one. */
+  id: number;
+  name: string;
+  look: Partial<CardSettings>;
+}
+export const PROFILE_LIMITS = { name: 40, count: 100 } as const;
 
 /** The most that each of these can be. */
 export const OPTION_LIMITS = {
@@ -264,24 +295,29 @@ export const DECK_SETTINGS = [
   'slipPause',
   'newOrder',
   'order',
-  'template',
-  'front',
-  'backSound',
-  'hideTranslation',
-  'picture',
+  'profile',
 ] as const;
 /** What a deck decides for itself. What is not here goes as in the settings of the reader. */
 export type DeckSettings = Partial<
   Pick<StudySettings, 'newPerDay' | 'retention'> &
-    Pick<StudyOptions, Exclude<(typeof DECK_SETTINGS)[number], 'newPerDay' | 'retention'>>
+    Pick<StudyOptions, Exclude<(typeof DECK_SETTINGS)[number], 'newPerDay' | 'retention' | 'profile'>> & {
+      /** How its cards are, by the id of the profile. Without it, as usual. */
+      profile: number;
+    }
 >;
+
+/** The profile that a deck goes by. Null is the usual one. */
+export const profileOf = (options: Pick<StudyOptions, 'profiles'>, id: number | undefined): CardProfile | null =>
+  // Settings that this device kept from before have none.
+  options.profiles?.find((profile) => profile.id === id) ?? null;
 
 /** The settings of a reader as one of their decks has them. */
 export function settingsIn<S extends StudySettings>(
   settings: S,
-  { newPerDay = settings.newPerDay, retention = settings.retention, ...options }: DeckSettings,
+  { newPerDay = settings.newPerDay, retention = settings.retention, profile, ...options }: DeckSettings,
 ): S {
-  return { ...settings, newPerDay, retention, options: { ...settings.options, ...options } };
+  const look = profileOf(settings.options, profile)?.look;
+  return { ...settings, newPerDay, retention, options: { ...settings.options, ...look, ...options } };
 }
 
 /** The rules that dates are worked out with, as one of the decks has them. */

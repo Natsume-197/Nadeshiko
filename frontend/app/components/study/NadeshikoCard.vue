@@ -7,7 +7,7 @@ import { cardStandingOf } from '~/utils/studyCards';
 import { pitchPatterns } from '~/utils/wordCard';
 
 /** Our own card: the word and its sentence on the front; its reading, a real scene, or the reader's own, what it means and
- * its kanji on the back. The reader moves some of it to the front or takes it out. */
+ * its kanji on the back. The reader moves some of it to the front or takes it out: `data-shows` has the settings of each part. */
 const props = defineProps<{
   card: StudyCard;
   revealed: boolean;
@@ -110,8 +110,8 @@ const textSize = computed(() => ({ '--card-text': TEXT_SCALE[props.look.textSize
   </div>
 
   <div v-else class="study-back" :style="textSize" data-testid="study-back">
-    <div class="study-back__top" :class="{ 'is-wide': shown?.picture && look.picture !== 'never' }">
-      <section class="study-tile study-back__word" :aria-label="t('study.review.word')">
+    <div class="study-back__top" :class="{ 'is-wide': shown?.picture && look.picture !== 'never' }" data-shows="picture">
+      <section class="study-tile study-back__word" data-shows="pitch rank standing" :aria-label="t('study.review.word')">
         <div v-if="pitch.length > 0" class="study-back__reading">
           <StudyCardAccent v-for="pattern in pitch" :key="pattern.downstep" :pattern="pattern" :as-written="!reading" :playing="playingUrl !== '' && playingUrl === pattern.audioUrl" @play="playWord" />
         </div>
@@ -143,13 +143,13 @@ const textSize = computed(() => ({ '--card-text': TEXT_SCALE[props.look.textSize
       </p>
       <p v-else-if="example" class="study-back__sentence" lang="ja" data-testid="study-example"><span v-for="(run, i) in exampleRuns" :key="i" :class="run.classes">{{ run.text }}</span></p>
       <!-- A covered translation is there, out of focus, until it is touched. -->
-      <div v-if="ownTranslation" class="study-back__translation ph-no-capture" data-testid="study-translation-own">
+      <div v-if="ownTranslation" class="study-back__translation ph-no-capture" data-shows="hideTranslation" data-testid="study-translation-own">
         <button v-if="ownTranslation.covered" type="button" class="study-back__covered" :aria-label="t('study.review.showTranslation')" @click.stop="uncover(ownTranslation.language)">
           <span aria-hidden="true">{{ ownTranslation.text }}</span>
         </button>
         <template v-else>{{ ownTranslation.text }}</template>
       </div>
-      <div v-for="row in translations" :key="row.language" class="study-back__translation" :data-testid="`study-translation-${row.language}`">
+      <div v-for="row in translations" :key="row.language" class="study-back__translation" data-shows="hideTranslation" :data-testid="`study-translation-${row.language}`">
         <button v-if="row.covered" type="button" class="study-back__covered" :aria-label="t('study.review.showTranslation')" @click.stop="uncover(row.language)">
           <span aria-hidden="true" v-html="row.html" />
         </button>
@@ -174,12 +174,12 @@ const textSize = computed(() => ({ '--card-text': TEXT_SCALE[props.look.textSize
       </UiAudioButton>
     </section>
 
-    <section class="study-tile study-back__meaning">
+    <section class="study-tile study-back__meaning" data-shows="dictionaries">
       <p v-if="card.meaning" class="study-back__own" data-testid="study-own-meaning">{{ card.meaning }}</p>
       <StudyCardMeanings v-else :key="card.key" :pages="pages" />
       <StudyCardNote v-if="card.note" :note="card.note" />
     </section>
-    <StudyKanjiRows v-if="kanji.length > 0" :kanji="kanji" :furigana="furigana" :headword="word.headword" />
+    <StudyKanjiRows v-if="kanji.length > 0" data-shows="kanji" :kanji="kanji" :furigana="furigana" :headword="word.headword" />
   </div>
 </template>
 

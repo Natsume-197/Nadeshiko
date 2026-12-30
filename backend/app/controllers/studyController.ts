@@ -393,13 +393,15 @@ export async function editStudyCard(req: Request, res: Response): Promise<void> 
 /** Other scenes for a card on screen, without the ones already shown. */
 export async function getStudyScenes(req: Request, res: Response): Promise<void> {
   const user = assertUser(req);
-  const { key, exclude, seed } = bodyOf(req);
+  const { key, exclude, seed, deck } = bodyOf(req);
   const card = parseStudyCardKey(key);
   if (!card || !Array.isArray(exclude) || exclude.length > 100 || !exclude.every(isPublicId)) {
     throw new InvalidRequestError('Expected a card and the scenes already shown');
   }
   const shown = new Set(exclude as string[]);
   const recent = [...(await segmentIds(exclude as string[])).values()];
+  const reader = await sceneReader(AppDataSource, user);
+  const isMine = reader.by.settingsOf(readId(deck)).options.scenes === 'mine';
   const scenes = await pickScenes(
     AppDataSource,
     [
@@ -411,7 +413,7 @@ export async function getStudyScenes(req: Request, res: Response): Promise<void>
         count: 6,
       },
     ],
-    await sceneReader(AppDataSource, user),
+    { ...reader, own: isMine ? reader.inDecks : undefined },
   );
   const found = (scenes.get(key as string) ?? []).filter((scene) => !shown.has(scene.segment.publicId));
   const parts =

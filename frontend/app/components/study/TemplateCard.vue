@@ -2,6 +2,7 @@
 import type { StudyRating } from '@brigadasos/nadeshiko-shared/study';
 import type { CardDrag, DragSide } from '~/utils/cardDrag';
 import type { CardTemplateId } from '#shared/utils/cardTemplates';
+import { isAside } from '~/utils/reviewAside';
 import { shownScene, type StudyCard, type StudyOptions } from '~/utils/study';
 import { posthog } from '~/utils/posthogClient';
 import CardStage from './CardStage.vue';
@@ -64,7 +65,7 @@ watch(
 watch(
   () => [props.card.key, props.card.schedule.reps, props.idle, props.revealed, up.value],
   () => {
-    if (!ours.value && !props.idle) frame.value?.focus();
+    if (!ours.value && !props.idle && !isAside(document.activeElement)) frame.value?.focus();
   },
   { flush: 'post' },
 );

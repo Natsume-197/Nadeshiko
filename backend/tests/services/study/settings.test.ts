@@ -136,7 +136,7 @@ describe('settings', () => {
 
 describe('what a deck decides for itself', () => {
   it('is some of the settings, and the rest is left to the reader', () => {
-    const own = { newPerDay: 0, retention: 0.95, maxReviews: 50, learningSteps: [1, 10], front: 'sentence' };
+    const own = { newPerDay: 0, retention: 0.95, maxReviews: 50, learningSteps: [1, 10], profile: 1_790_000_000_000 };
     expect(readDeckPatch(own)).toEqual({ own, usual: [] });
     expect(readDeckPatch({ newPerDay: 5, retention: null, order: null })).toEqual({
       own: { newPerDay: 5 },
