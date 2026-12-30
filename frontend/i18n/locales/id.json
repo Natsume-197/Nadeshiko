@@ -5017,7 +5017,9 @@
       },
       "downloaded": {
         "about": "Pilih berkas persis seperti saat kamu mengunduhnya. Kata yang ada di kamus kami akan masuk; kartu tata bahasa atau kalimat utuh mungkin tidak ikut.",
-        "noHistory": "Semua kata mulai sebagai kata baru. Kata yang sudah kamu pelajari di sini tetap menyimpan kemajuannya."
+        "noHistory": "Semua kata mulai sebagai kata baru. Kata yang sudah kamu pelajari di sini tetap menyimpan kemajuannya.",
+        "unknown": "Berkas ini bukan dek Anki. Pilih berkas .apkg persis seperti saat kamu mengunduhnya.",
+        "tooBig": "Berkas ini terlalu besar untuk perangkat ini. Coba di komputer."
       },
       "file": {
         "title": "File dari {app}",

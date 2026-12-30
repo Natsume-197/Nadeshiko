@@ -75,7 +75,7 @@ const take = (file: File) =>
     </details>
 
     <StudyNewDrop ref="drop" :title="t('study.import.file.choose')" :about="t('study.import.file.drop')" :accept="accept" test-id="study-import-file" @file="take" />
-    <StudyImportProblem v-if="problem && !isRefusal(problem)" :problem="problem" :app="app" />
+    <StudyImportProblem v-if="problem && !isRefusal(problem)" :problem="problem" :app="app" :downloaded="downloaded" />
     <p v-if="source === 'anki' && !downloaded" data-testid="study-import-copy">
       {{ t('study.import.copy') }}
       <NuxtLink v-if="isOffered" :to="localePath('/study#anki')" class="import-file__link">{{ t('study.import.both') }}</NuxtLink>

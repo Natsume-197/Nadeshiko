@@ -5,7 +5,7 @@ import { isSafariBrowser } from '~/utils/ankiAddress';
 import { ANKI_REMEDIES, isRefusal } from '~/utils/studyImport/ankiRefusal';
 
 /** Why the cards could not be read, and what the reader can do about it. */
-const props = defineProps<{ problem: ImportProblem; app: string }>();
+const props = defineProps<{ problem: ImportProblem; app: string; /** A deck of Anki that someone else made. */ downloaded?: boolean }>();
 /** With an Anki that cannot be read, a file is the way. */
 const emit = defineEmits<{ file: [] }>();
 
@@ -18,7 +18,10 @@ const isSafari = computed(() => refusal.value === 'unreachable' && isSafariBrows
 const remedies = computed(() => (refusal.value && !isSafari.value ? ANKI_REMEDIES[refusal.value] : []));
 
 const title = computed(() => {
-  if (!refusal.value) return t(`study.import.problem.${props.problem}`, { app: props.app });
+  const { problem } = props;
+  // Who downloaded it has no steps to go through again, and cannot export less of it.
+  if (props.downloaded && (problem === 'unknown' || problem === 'tooBig')) return t(`study.import.downloaded.${problem}`);
+  if (!refusal.value) return t(`study.import.problem.${problem}`, { app: props.app });
   if (isSafari.value) return t('accountSettings.anki.safariHttpWarningTitle');
   if (refusal.value === 'browser' || refusal.value === 'key') return t(`study.import.refused.${refusal.value}`);
   return t(`accountSettings.anki.connectFailure.${refusal.value}.title`);

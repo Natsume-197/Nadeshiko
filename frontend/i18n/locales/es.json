@@ -5017,7 +5017,9 @@
       },
       "downloaded": {
         "about": "Elige el archivo tal como lo descargaste. Entran las palabras que estén en nuestro diccionario; las tarjetas de gramática o de frases completas pueden quedarse fuera.",
-        "noHistory": "Las palabras empiezan como nuevas. Las que ya estudias aquí conservan su progreso."
+        "noHistory": "Las palabras empiezan como nuevas. Las que ya estudias aquí conservan su progreso.",
+        "unknown": "Este archivo no es un mazo de Anki. Elige el .apkg tal como lo descargaste.",
+        "tooBig": "Este archivo es demasiado grande para este dispositivo. Prueba en un ordenador."
       },
       "file": {
         "title": "Tu archivo de {app}",

@@ -500,6 +500,26 @@ test('a downloaded deck asks for no export, and its words start as new', async (
   expect(page.text()).not.toContain('Include scheduling information');
 });
 
+test('who downloaded a deck is not told to export it again when its file is of no use', async () => {
+  const huge = new File(['{}'], 'shared.apkg');
+  Object.defineProperty(huge, 'size', { value: 2 ** 40 });
+  const told = async (file: File, address: string) => {
+    await visit(address);
+    await choose(file, 'problem');
+    const said = at('problem').text();
+    page.unmount();
+    return said;
+  };
+  const [downloaded, exported] = ['/study/import?from=anki&deck=downloaded', '/study/import?from=anki'];
+  const book = new File(['a book'], 'other.pdf');
+  expect(await told(book, downloaded)).toBe(
+    'This is not an Anki deck. Choose the .apkg file just as you downloaded it.',
+  );
+  expect(await told(huge, downloaded)).toBe('This file is too big for this device. Try it on a computer.');
+  expect(await told(book, exported)).toContain('with the steps above');
+  expect(await told(huge, exported)).toContain('Export only some decks');
+});
+
 describe('the pictures and sounds of a deck', () => {
   /** What the file has, once its cards say which ones they want. */
   const media = (): OwnFiles => ({

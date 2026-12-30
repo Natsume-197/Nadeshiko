@@ -5017,7 +5017,9 @@
       },
       "downloaded": {
         "about": "Choose the file just as you downloaded it. The words that are in our dictionary come in; cards for grammar or whole sentences may be left out.",
-        "noHistory": "The words start as new. The ones you already study here keep their progress."
+        "noHistory": "The words start as new. The ones you already study here keep their progress.",
+        "unknown": "This is not an Anki deck. Choose the .apkg file just as you downloaded it.",
+        "tooBig": "This file is too big for this device. Try it on a computer."
       },
       "file": {
         "title": "Your file from {app}",
