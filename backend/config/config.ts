@@ -78,6 +78,11 @@ const envSchema = z.object({
   PATREON_CAMPAIGN_ID: z.string().default(''),
   PATREON_CAMPAIGN_URL: z.string().url().default('https://www.patreon.com/c/NadeshikoApp'),
   PATREON_CREATOR_ACCESS_TOKEN: z.string().default(''),
+  // Our word model, on a GPU of Modal (`modal/README.md`). The keys only call it, and each environment has its own. Blank
+  // reads nothing. Only Modal's own addresses are taken, so that the keys cannot be sent anywhere else.
+  WORD_MODEL_URL: z.union([z.literal(''), z.string().regex(/^https:\/\/[a-z0-9-]+\.modal\.run\/?$/)]).default(''),
+  WORD_MODEL_KEY: z.string().trim().default(''),
+  WORD_MODEL_SECRET: z.string().trim().default(''),
   PATREON_WEBHOOK_SECRET: optionalString,
   PATREON_CONNECTION_SECRET: z
     .string()

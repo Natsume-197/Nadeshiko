@@ -27,6 +27,7 @@ import {
 } from '@app/workers/studyReminderQueue';
 import { registerStudyVocabularyWorker, STUDY_VOCABULARY_QUEUE_OPTIONS } from '@app/workers/studyVocabularyQueue';
 import { ANKI_IMPORT_JOB_EXPIRE_SECONDS, ANKI_IMPORT_JOB_HEARTBEAT_SECONDS } from '@app/services/vocabulary/ankiImport';
+import { readTitles } from '@app/services/admin/modelReader';
 import { closeAllArtifactHandles } from '@app/services/dictionary/custom/sqlitePool';
 import { setBossInstance } from '@app/workers/pgBossClient';
 import { registerQueueMetrics } from '@app/workers/workerInstrumentation';
@@ -65,12 +66,14 @@ import {
   STUDY_REMINDER_QUEUE,
   STUDY_VOCABULARY_QUEUE,
 } from '@app/workers/queueNames';
+import { AppDataSource } from '@config/database';
 import { isLocalEnvironment } from '@config/environment';
 import { getAppPostgresConfig } from '@config/postgresConfig';
 import { logger } from '@config/log';
 import type { RuntimeInitializer } from './types';
 
 let boss: PgBoss | null = null;
+let reading: AbortController | null = null;
 
 export const workersInitializer: RuntimeInitializer = {
   name: 'workers',
@@ -396,11 +399,16 @@ export const workersInitializer: RuntimeInitializer = {
     await registerStudyVocabularyWorker(boss);
     await registerStudyImportWorker(boss);
     await registerStudyReminderWorker(boss);
-    // The `jobs` role works it everywhere else.
-    if (isLocalEnvironment()) await registerStudyMemoryWorker(boss);
+    // The `jobs` role works them everywhere else.
+    if (isLocalEnvironment()) {
+      await registerStudyMemoryWorker(boss);
+      reading = new AbortController();
+      void readTitles(AppDataSource, { signal: reading.signal });
+    }
   },
   shutdown: async () => {
     closeAllArtifactHandles();
+    reading?.abort();
     if (boss) {
       await boss.stop();
       boss = null;

@@ -356,13 +356,13 @@ export async function showWords(db: Db, show: StudyShow): Promise<SourceWords> {
     return Cache.getOrCompute(SOURCE_WORDS, `text:${textId}`, 6 * HOUR_MS, () => textWords(db, textId));
   }
   const { mediaId, episode } = show;
-  // The importer runs outside this process. Use the completed index revision in every worker.
-  const [release] = await db.query(
-    'SELECT id FROM "WordModelRelease" WHERE $1=ANY(media_ids) AND indexed_at IS NOT NULL ORDER BY indexed_at DESC LIMIT 1',
-    [mediaId],
-  );
-  return Cache.getOrCompute(SOURCE_WORDS, `media:${mediaId}:${episode ?? 'all'}:${release?.id ?? 0}`, 6 * HOUR_MS, () =>
-    mediaWords(db, mediaId, episode),
+  // The program that reads the titles with our model is another process: what it changes is known by its date.
+  const [read] = await db.query('SELECT read_at AS at FROM "WordModelTitle" WHERE media_id = $1', [mediaId]);
+  return Cache.getOrCompute(
+    SOURCE_WORDS,
+    `media:${mediaId}:${episode ?? 'all'}:${read?.at?.getTime() ?? 0}`,
+    6 * HOUR_MS,
+    () => mediaWords(db, mediaId, episode),
   );
 }
 

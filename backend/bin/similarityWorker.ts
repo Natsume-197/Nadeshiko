@@ -18,6 +18,8 @@ import type { MediaNamesJobData } from '@app/workers/mediaNamesQueue';
  * - the study weights of the readers with enough new answers (`app/services/study/memoryFit.ts`), once an hour and
  *   when one of them asks for it. When there is anybody, one child process looks at them all: it trains with native code.
  *
+ * It also reads the titles that an admin asks for with our word model, which runs outside (`app/services/admin/modelReader.ts`).
+ *
  * `/up` answers the image's Docker HEALTHCHECK, and starts before anything else loads.
  *
  *   npm run media:similar-worker
@@ -61,6 +63,8 @@ const { sendBulkEsSyncJobs } = await import('@app/workers/esSyncQueue');
 const { setBossInstance } = await import('@app/workers/pgBossClient');
 const { STUDY_MEMORY_QUEUE } = await import('@app/workers/queueNames');
 const { runStudyFit, STUDY_MEMORY_QUEUE_OPTIONS } = await import('@app/workers/studyMemoryQueue');
+const { readTitles } = await import('@app/services/admin/modelReader');
+const { resetWordAttributionLookup } = await import('@app/services/search/segmentDocument/wordAttributionLookup');
 
 const stopping = new AbortController();
 
@@ -159,6 +163,11 @@ await boss.work(STUDY_MEMORY_QUEUE, { batchSize: 1 }, async () => {
     throw error;
   }
 });
+const reading = readTitles(AppDataSource, {
+  signal: stopping.signal,
+  isBusy: () => child !== null,
+  onRest: resetWordAttributionLookup,
+});
 logger.info('jobs worker waiting for similar-titles, title figures, title names and study weights jobs');
 
 async function shutdown(signal: NodeJS.Signals) {
@@ -166,6 +175,7 @@ async function shutdown(signal: NodeJS.Signals) {
   child?.kill(signal);
   stopping.abort();
   await boss.stop({ graceful: false }).catch(() => undefined);
+  await reading;
   server.close();
   await AppDataSource.destroy().catch(() => undefined);
   process.exit(0);

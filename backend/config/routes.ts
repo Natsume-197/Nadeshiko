@@ -294,8 +294,14 @@ import {
   moveStudyDates,
   undoStudyDates,
 } from '@app/controllers/studyWorkloadController';
-import { modelStatus, modelAction } from '@app/controllers/modelJobsController';
-import { getModelTitles, getSaidWords, setSaidWord } from '@app/controllers/adminSaidWordsController';
+import {
+  getModelProgress,
+  getModelTitles,
+  getSaidWords,
+  runModel,
+  setSaidWord,
+  stopModel,
+} from '@app/controllers/adminSaidWordsController';
 import { getStudyAhead } from '@app/controllers/studyOfflineController';
 import {
   getWelcome,
@@ -1378,13 +1384,14 @@ router.post(
   setAdminTierPreview,
 );
 
-// What our model changed in the words of a title, for an admin to look through and put right.
+// What our model changed or doubts in the words of each title, for an admin to look through and put right.
 const saidWords = routesUnder('/v1/admin/said-words', requireSessionAuth, enforceSessionAdmin);
 saidWords('get', '', getSaidWords);
-saidWords('get', '/titles', getModelTitles);
-saidWords('get', '/jobs', modelStatus);
-saidWords('post', '/jobs', modelAction);
 saidWords('post', '', setSaidWord);
+saidWords('get', '/titles', getModelTitles);
+saidWords('get', '/titles/progress', getModelProgress);
+saidWords('post', '/titles/run', runModel);
+saidWords('post', '/titles/stop', stopModel);
 
 export function mountRoutes(app: Application): Application {
   app.get('/up', noCache, healthCheck);

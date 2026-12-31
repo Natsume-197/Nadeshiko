@@ -1,49 +1,45 @@
 import '@config/boot';
-import { publish } from '@app/services/admin/publishModel';
 import { readFile } from 'node:fs/promises';
 import { parseArgs } from 'node:util';
-import type { FoundSaidWord } from '@app/services/search/segmentDocument/saidWords';
-import { prepareRelease } from '@app/services/admin/modelRelease';
+import { keepAnswers, type ModelWord, publishTitle, saveReading } from '@app/services/admin/modelReading';
+import { isSaidWordVersion } from '@brigadasos/nadeshiko-shared/saidWords';
+import { MODEL_VERSION } from '@app/services/admin/modelTitles';
+import { Segment } from '@app/models';
 import { AppDataSource as db } from '@config/database';
 import { logger } from '@config/log';
 import { runWithDatabase } from './lib/runWithDatabase';
 
-// Preview first. Repeat with --apply <preview id>. After an interrupted index use --resume <id>.
+/** Puts in place what our model found in some titles that were read in another computer:
+ * `npm run media:said-words -- --media 1,64 --file words.jsonl [--source v1]`, a line for each word where it is at least 90%
+ * sure of another one. A title with no line in the file goes back to how it was before the model. What another version than
+ * the one in use says changes nothing: it is kept to be compared in /admin/words. */
 const { values } = parseArgs({
-  options: {
-    media: { type: 'string' },
-    file: { type: 'string' },
-    source: { type: 'string' },
-    apply: { type: 'string' },
-    resume: { type: 'string' },
-  },
+  options: { media: { type: 'string' }, file: { type: 'string' }, source: { type: 'string', default: MODEL_VERSION } },
 });
-function releaseId(raw: string) {
-  if (!/^[1-9]\d*$/.test(raw)) throw new Error('Invalid release ID');
-  return Number(raw);
-}
+
 runWithDatabase('media:said-words', async () => {
-  await db.initialize();
-  if (values.resume !== undefined) return publish(releaseId(values.resume));
-  if (!values.file || !values.source) throw new Error('Expected --media 1,64 --file predictions.jsonl --source v1');
-  const media = (values.media ?? '').split(',').map(Number);
-  const words: FoundSaidWord[] = (await readFile(values.file, 'utf8'))
+  const titles = (values.media ?? '').split(',').map(Number);
+  if (!values.file || !titles.every((id) => Number.isSafeInteger(id) && id > 0) || !isSaidWordVersion(values.source)) {
+    throw new Error('Expected --media 1,64 --file words.jsonl [--source v1]');
+  }
+  const words: ModelWord[] = (await readFile(values.file, 'utf8'))
     .split('\n')
     .filter((line) => line.trim())
     .map((line) => JSON.parse(line));
-  if (!words.length) throw new Error('Empty predictions file');
-  const apply = values.apply === undefined ? undefined : releaseId(values.apply);
-  const { id, report } = await prepareRelease(db, media, values.source, words, apply);
-  const summary = report.map(({ mediaId, previous, manual, changes }) => ({
-    mediaId,
-    previous,
-    manual,
-    changes: changes.length,
-    review: changes.filter((x) => x.reviewed > 0).length,
-  }));
-  logger.info(
-    { id, summary },
-    apply ? 'Applying release' : 'Preview saved. Inspect in Study > Cards, then repeat with --apply ' + id,
+  await db.initialize();
+  const rows: Array<Pick<Segment, 'id' | 'mediaId'>> = await db.query(
+    'SELECT id, media_id AS "mediaId" FROM "Segment" WHERE id = ANY($1::int[])',
+    [[...new Set(words.map((word) => word.segmentId))]],
   );
-  if (apply) await publish(id);
+  const titleOf = new Map(rows.map(({ id, mediaId }) => [id, mediaId]));
+  if (!words.every((word) => titles.includes(titleOf.get(word.segmentId) ?? 0))) {
+    throw new Error('The file has words of other titles');
+  }
+  for (const title of new Set(titles)) {
+    const own = words.filter((word) => titleOf.get(word.segmentId) === title);
+    const isInUse = values.source === MODEL_VERSION;
+    await db.transaction((tx) => (isInUse ? saveReading : keepAnswers)(tx, title, values.source, own));
+    if (isInUse) await publishTitle(db, title);
+    logger.info({ title, words: own.length, isInUse }, 'What the model says is kept');
+  }
 });

@@ -347,6 +347,11 @@ out-of-memory kill there never touches the API.
   `npm run media:names -- --review`, and correct one with
   `npm run media:names -- --media 83 --set 月=らいと` (also `--reject`, `--forget`).
   What is set by hand wins and stays.
+- **Which word is said:** the titles that an admin runs in Admin → Words, and the
+  new ones, are read by our word model, which is on a GPU of Modal: this process
+  only sends it the sentences and keeps what it answers. Its keys
+  (`WORD_MODEL_*`) are optional; without them nothing is read. See
+  `backend/modal/README.md`.
 - **Episode figures:** every episode's figures on the title page (speech
   time, words, coverage estimates, difficulty, thumbnail) are stored per title
   in `MediaEpisodeFigures`, which is all a visit reads. A title with none is
