@@ -29,7 +29,7 @@ test('queues the selected anime and approves only the displayed preview', async 
       return {};
     }
     if (url.endsWith('/titles')) return { titles };
-    if (url.endsWith('/jobs')) return { jobs: [...jobs], workers: [] };
+    if (url.endsWith('/jobs')) return { jobs: [...jobs], online: true };
     return { changes: [], release: jobs.length ? { id: 10, version: 'v1', changes: [], status: 'preview' } : null };
   });
   for (const [key, value] of Object.entries({
@@ -64,8 +64,7 @@ test('queues the selected anime and approves only the displayed preview', async 
     await flushPromises();
   }
   try {
-    await click('Workers');
-    expect(wrapper.text()).toContain('Register PC');
+    expect(wrapper.text()).not.toContain('Workers');
     await click('Catalog');
     await wrapper.get('input[type="search"]').setValue('Two');
     expect(wrapper.findAll('.entry')).toHaveLength(1);

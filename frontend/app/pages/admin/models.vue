@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { mdiRefresh, mdiMagnify, mdiChevronRight, mdiPlay, mdiMonitor, mdiViewListOutline, mdiTrayFull, mdiCheckCircleOutline } from '@mdi/js';
+import { mdiRefresh, mdiMagnify, mdiChevronRight, mdiPlay, mdiViewListOutline, mdiTrayFull, mdiCheckCircleOutline } from '@mdi/js';
 import type { ModelReport, ModelTitle, SaidWordChange } from '@brigadasos/nadeshiko-shared/saidWords';
 import AdminUiCard from '~/components/admin/ui/Card.vue';
 import AdminUiPageHeader from '~/components/admin/ui/PageHeader.vue';
@@ -65,25 +65,21 @@ function update(rows: SaidWordChange[]) {
 interface Job {
   runId: string | null; version: string;
   id: number; title: string; media: string; status: string; done: number; total: number;
-  worker: number | null; release: number | null; expired: boolean; created: string;
+  release: number | null; expired: boolean; created: string;
 }
-interface Worker { id: number; name: string; lastSeen: string | null; online: boolean }
 const api = '/v1/admin/said-words/jobs';
-const tabs = ['Catalog', 'Jobs', 'Workers'] as const;
+const tabs = ['Catalog', 'Jobs'] as const;
 const tab = ref<typeof tabs[number]>('Catalog');
 const jobs = shallowRef<Job[]>([]);
-const connected = ref(false);
-const workers = shallowRef<Worker[]>([]);
+const online = ref<boolean|null>(null);
 const busy = ref(false);
 const issue = ref('');
-const name = ref('');
-const token = ref('');
 const es = computed(() => locale.value.startsWith('es'));
 const openJobs = computed(() => new Map(jobs.value.filter(j => !['cancelled','applied','rejected'].includes(j.status)).map(j => [j.media,j])));
 const currentJob = computed(() => openJobs.value.get(selected.value));
 const filter = ref('all');
 const broken = ref<string[]>([]);
-const icons = { Catalog: mdiViewListOutline, Jobs: mdiTrayFull, Workers: mdiMonitor };
+const icons = { Catalog: mdiViewListOutline, Jobs: mdiTrayFull };
 const local = (spanish: string, english: string) => es.value ? spanish : english;
 const reviewCount = computed(() => jobs.value.filter(j => j.status === 'review').length);
 const catalog = computed(() => titles.value.map(item => {
@@ -159,7 +155,6 @@ const analyzed = (item: ModelTitle) => item.version ? local('Volver a analizar',
 function switchTab(key: typeof tab.value) {
   tab.value = key;
   fromJobs.value = false;
-  token.value = '';
   if (selected.value) {
     ++turn;
     selected.value = '';
@@ -168,7 +163,6 @@ function switchTab(key: typeof tab.value) {
   }
 }
 
-const online = computed(() => workers.value.filter(w => w.online).length);
 const labels: Record<string, [string,string]> = {
   active:['Activo','Active'], new:['Sin analizar','Not analyzed'], preview:['Vista previa','Preview'],
   queued:['En cola','Queued'], running:['Analizando','Running'], paused:['En pausa','Paused'],
@@ -176,7 +170,7 @@ const labels: Record<string, [string,string]> = {
   applied:['Publicado','Published'], rejected:['Rechazado','Rejected'], cancelled:['Cancelado','Cancelled'],
   failed:['Error de análisis','Analysis failed'], pause:['Pausar','Pause'], resume:['Continuar','Resume'],
   retry:['Reintentar','Retry'], cancel:['Cancelar','Cancel'], approve:['Aprobar y publicar','Approve and publish'],
-  reject:['Rechazar','Reject'], revoke:['Revocar acceso','Revoke access'],
+  reject:['Rechazar','Reject'],
 };
 const label = (key: string) => labels[key]?.[es.value ? 0 : 1] ?? key;
 function controls(j: Job) {
@@ -190,14 +184,13 @@ let sequence = 0;
 async function refreshJobs() {
   const seq = ++sequence;
   try {
-    const result = await $fetch<{jobs: Job[]; workers: Worker[]}>(api);
+    const result = await $fetch<{jobs: Job[]; online:boolean}>(api);
     if (seq !== sequence) return;
     const previous = new Map(jobs.value.map(job => [job.id,job.status]));
     const changed = result.jobs.filter(next => next.status !== previous.get(next.id) &&
       ['review','applied','rejected','indexing'].includes(next.status));
     jobs.value = result.jobs;
-    workers.value = result.workers;
-    connected.value = true;
+    online.value = result.online;
     if (!busy.value && !loading.value && previous.size && changed.length) {
       if (!active.value || changed.some(job=>job.media===selected.value)) await load();
       else {
@@ -211,15 +204,14 @@ async function refreshJobs() {
 }
 async function run(action: string, id?: number, media = selected.value) {
   if (busy.value) return;
-  if (['approve','reject','cancel','revoke'].includes(action) &&
+  if (['approve','reject','cancel'].includes(action) &&
     !window.confirm(`${label(action)} · ${['approve','reject'].includes(action) ? active.value?.title : `#${id}`}?`)) return;
   busy.value = true;
   issue.value = '';
   try {
-    const result = await $fetch<{token?:string}>(api, {
-      method: 'POST', body: {action, id, name: name.value, media, preview: action === "reject" ? currentJob.value?.release : report.value?.id},
+    await $fetch(api, {
+      method: 'POST', body: {action, id, media, preview: action === "reject" ? currentJob.value?.release : report.value?.id},
     });
-    if (result.token) { token.value = result.token; name.value = ''; }
     if (action === 'queue') { group.value='';notice.value='';switchTab('Jobs'); }
   } catch (err) {
     const detail = (err as {data?:{message?:string}}).data?.message;
@@ -253,9 +245,6 @@ onBeforeUnmount(() => clearInterval(timer));
     <AdminUiPageHeader v-if="!active" :title="t('adminModels.title')">
       <template #meta><span class="tag" title="310M">V1 · {{ local('99,7 %','99.7%') }}</span></template>
       <template #actions>
-        <button type="button" v-if="connected" class="connection" @click="switchTab('Workers')">
-          <i :class="{ green: online }" />{{ online ? local(`${online} PC en línea`,`${online} online`) : local('Sin conexión','Offline') }}
-        </button>
         <button class="action" type="button" :aria-label="t('adminLayout.reload')" :title="t('adminLayout.reload')" :disabled="loading" @click="reload">
           <UiBaseIcon :path="mdiRefresh" :size="17" :class="{ 'animate-spin': loading }" />
         </button>
@@ -272,47 +261,13 @@ onBeforeUnmount(() => clearInterval(timer));
     <nav v-else>
       <button v-for="key in tabs" :key="key" type="button" :aria-pressed="tab === key" @click="switchTab(key)">
         <UiBaseIcon :path="icons[key]" :size="18" />
-        {{ es ? { Catalog:'Catálogo', Jobs:'Trabajos', Workers:'Equipos' }[key] : key }}
+        {{ es ? { Catalog:'Catálogo', Jobs:'Trabajos' }[key] : key }}
         <span v-if="key === 'Jobs' && openJobs.size" class="count">{{ openJobs.size }}</span>
       </button>
     </nav>
     <p v-if="issue || failed" role="alert" class="text-red-400">{{ issue || t('adminModels.error') }}</p>
-    <p v-if="connected && !online && tab !== 'Workers'" class="text-amber-500">{{ local('Los análisis esperarán hasta que conectes un PC.', 'Analyses will wait until a worker connects.') }}</p>
-    <template v-if="tab === 'Workers'">
-      <div class="section">
-        <h2>{{ local('Equipos registrados','Registered workers') }}</h2>
-        <p>{{ local('Los equipos conectados recogen trabajos de la cola automáticamente.', 'Connected computers pick up queued analyses automatically.') }}</p>
-      </div>
-      <AdminUiCard v-if="workers.length" flush>
-        <div v-for="w in workers" :key="w.id" class="line">
-          <UiBaseIcon :path="mdiMonitor" :size="23" />
-          <div class="grow"><strong>{{ w.name }}</strong>
-            <small>{{ w.lastSeen ? `${local('Última conexión','Last seen')} · ${new Date(w.lastSeen).toLocaleString(locale)}` : local('Esperando conexión','Waiting for connection') }}</small>
-          </div>
-          <span class="state" :data-state="w.online ? 'active' : 'new'"><i />{{ w.online ? local('En línea','Online') : local('Desconectado','Offline') }}</span>
-          <button type="button" class="action danger" :disabled="busy" @click="run('revoke', w.id)">{{ label('revoke') }}</button>
-        </div>
-      </AdminUiCard>
-      <details class="setup" :open="!workers.length || !!token">
-        <summary>{{ local('Conectar otro PC','Register PC') }}</summary>
-        <p>{{ local('Elige un nombre para generar una clave de conexión.', 'Choose a name to generate a connection key.') }}</p>
-      <details class="mb-4 text-sm">
-        <summary class="cursor-pointer text-brand">{{ es ? 'Comando para conectar tu PC' : 'PC connection command' }}</summary>
-        <p class="my-2">{{ es ? 'Desde la raíz del repositorio, sustituye la URL por la de tu API. Pega la clave cuando se solicite.' : 'From the repository root, replace the URL with your API origin. Paste the key when prompted.' }}</p>
-        <code class="block break-all select-all">~/Documentos/nadeshiko-backups/own-model/.venv/bin/python scripts/model-worker.py --server https://api.example.org --token-file ~/.nadeshiko-production-key</code>
-      </details>
-      <form class="flex flex-wrap gap-2" @submit.prevent="run('register')">
-        <input v-model.trim="name" class="max-w-xs" maxlength="80" required :placeholder="es ? 'Nombre del PC' : 'PC name'" />
-        <button type="submit" class="nd-btn" :disabled="busy || !name || !!token">{{ es ? 'Registrar PC' : 'Register PC' }}</button>
-      </form>
-      <div v-if="token" class="my-4 space-y-2">
-        <p>{{ es ? 'Copia la clave ahora. Solo se muestra una vez.' : 'Copy this key now. It is shown only once.' }}</p>
-        <code class="block break-all select-all">{{ token }}</code>
-        <button type="button" class="nd-btn" @click="token = ''">{{ es ? 'Ocultar' : 'Hide' }}</button>
-      </div>
-      </details>
-    </template>
-    <template v-else-if="tab === 'Jobs'">
+    <p v-if="online === false" class="text-amber-500">{{ local('El análisis en el servidor está detenido. Los trabajos quedan en cola.', 'Server analysis is offline. Jobs will stay queued.') }}</p>
+    <template v-if="tab === 'Jobs'">
       <div class="section"><h2>{{ local('Análisis recientes','Recent analyses') }}</h2>
         <p>{{ local('Cada análisis genera una vista previa. Solo se publica con tu aprobación.', 'Each analysis creates a preview. Only your approval publishes it.') }}</p>
       </div>
@@ -340,7 +295,7 @@ onBeforeUnmount(() => clearInterval(timer));
         </div>
         <article v-for="j in visibleJobs" :key="j.id" class="line">
           <button type="button" class="grow text-left hover:underline" @click="openJob(j)"><strong>{{ j.title }}</strong>
-            <small>#{{ j.id }} · {{ new Date(j.created).toLocaleString(locale) }} <span v-if="j.worker">· {{ workers.find(w => w.id === j.worker)?.name }}</span></small>
+            <small>#{{ j.id }} · {{ new Date(j.created).toLocaleString(locale) }}</small>
           </button>
           <div class="progress">
             <span class="state" :data-state="j.status"><i />{{ label(j.status) }}</span>
@@ -443,9 +398,9 @@ onBeforeUnmount(() => clearInterval(timer));
 </template>
 <style scoped>
 .row{display:grid;grid-template-columns:18px minmax(180px,1fr) minmax(148px,19%) 160px 170px;align-items:center;gap:15px}
-.connection,.state,.total{font-size:13px;color:var(--quiet);width:fit-content}
+.state,.total{font-size:13px;color:var(--quiet);width:fit-content}
 .models { display:grid; grid-template-columns:minmax(0,1fr); gap:20px; font-size:14px; --border:color-mix(in srgb,currentColor 13%,transparent); --quiet:var(--ink-muted,#999); --tint:color-mix(in srgb,currentColor 5%,transparent); }
-nav,.line,.bar,.actions,.title,.connection,.action,.search,.state,nav button {display:flex; align-items:center;gap:8px}
+nav,.line,.bar,.actions,.title,.action,.search,.state,nav button {display:flex; align-items:center;gap:8px}
 nav {border-bottom:1px solid var(--border);gap:26px}
 nav button {font-weight:600;color:var(--quiet);padding:8px 2px 13px;border-bottom:2px solid transparent;margin-bottom:-1px}
 .switcher button{padding-block:8px;color:var(--quiet);border-bottom:2px solid transparent}
@@ -453,23 +408,22 @@ nav button[aria-pressed=true]{color:inherit;border-color:#f34e52}
 nav button:hover,.title:hover strong {color:#f65c60}
 .tag,.count {font-size:12px;border-radius:6px;padding:3px 8px;background:var(--tint);color:var(--quiet)}
 .count {background:#f052521c;color:#ed6262;padding:1px 6px}
-.connection{margin-right:8px}
 i{display:inline-block;width:7px;height:7px;background:currentColor;border-radius:100%;flex:none}
-.green,[data-state=active] i,[data-state=applied] i{color:#32bb89}
+[data-state=active] i,[data-state=applied] i{color:#32bb89}
 [data-state=review],[data-state=paused]{color:light-dark(#946011,#fac26a)}
 [data-state=running],[data-state=indexing]{color:light-dark(#2069bb,#7cb7ff)}
-[data-state=failed],.danger:hover{color:#f65c60}
+[data-state=failed]{color:#f65c60}
 .bar,.line,.actions {gap:14px;flex-wrap:wrap}
 .line,.row {padding:13px 20px}
 .line + .line,.row + .row,.actions {border-top:1px solid var(--border)}
 .actions {padding-top:16px;margin-top:18px;justify-content:flex-end}
 h2{font-size:20px;font-weight:650;letter-spacing:-.02em}
-small,.section p,.setup p,.empty {display:block;color:var(--quiet);margin-top:4px}
+small,.section p,.empty {display:block;color:var(--quiet);margin-top:4px}
 small {font-size:12px}
 .section h2{margin-top:6px}
 .progress {min-width:175px}
 progress {width:100%;height:6px;accent-color:#f34e52}
-input,select,.action,.search,.setup{border:1px solid var(--border);border-radius:8px;background:transparent;padding:8px 12px}
+input,select,.action,.search{border:1px solid var(--border);border-radius:8px;background:transparent;padding:8px 12px}
 select{color:inherit;max-width:100%;height:39px}
 option{background:Canvas;color:CanvasText}
 .action{font-weight:550;font-size:13px;gap:5px;min-height:34px;justify-content:center;padding:6px 12px;transition:background .15s}
@@ -488,9 +442,6 @@ input {max-width:100%}
 .title {text-align:left;gap:14px;overflow-wrap:anywhere}
 .title img,.poster{width:38px;height:52px;border-radius:5px;object-fit:cover;flex:none;background:var(--tint)}
 .poster{display:grid;place-items:center;font-size:19px;color:var(--quiet)}
-.setup{padding:16px 20px;overflow:auto}
-.setup summary{cursor:pointer;font-weight:600}
-.setup[open] > * + * {margin-top:16px}
 .empty{padding:50px 10px;text-align:center}
 .empty .action {margin:15px auto}
 .pick{width:16px;height:16px;accent-color:#e33a44;cursor:pointer;padding:0}

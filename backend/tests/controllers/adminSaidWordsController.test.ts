@@ -207,17 +207,23 @@ describe('admin model catalog', () => {
 import { AppDataSource } from '@config/database';
 import { client } from '@config/elasticsearch';
 import * as modelInputs from '@app/services/admin/modelPrompts';
-describe('PC scoring queue', () => {
+import { claimModelBatch, saveModelBatch } from '@app/services/admin/modelQueue';
+describe('local scoring queue', () => {
   const path = '/v1/admin/said-words/jobs';
   const action = (action: string, body: object = {}) =>
     request(app)
       .post(path)
       .send({ action, ...body });
-  const worker = (token: string, action: string, body: object = {}) =>
-    request(app)
-      .post('/v1/model-worker')
-      .set('X-Model-Worker', token)
-      .send({ action, ...body });
+  async function take() {
+    const result = await claimModelBatch(TestDataSource.manager);
+    if (!result || 'error' in result) throw new Error('Expected a batch');
+    return result;
+  }
+  it('exposes no external scoring route or registration', async () => {
+    expect((await request(app).post('/v1/model-worker').send({ action: 'poll' })).status).toBe(404);
+    expect((await action('register', { name: 'external' })).status).toBe(400);
+    expect((await request(app).get(path)).body).not.toHaveProperty('workers');
+  });
   it('queues a durable selection, skips duplicates, and cancels only unfinished members', async () => {
     const transaction = vi
       .spyOn(AppDataSource, 'transaction')
@@ -239,7 +245,6 @@ describe('PC scoring queue', () => {
       },
     ]);
     try {
-      const { token } = (await action('register', { name: 'worker' })).body;
       const selection = { version: 'v1', media: [media, media, other.media.publicId, 'unknown'] };
       expect((await action('queueRun', { ...selection, version: 'v2' })).status).toBe(400);
       const result = await action('queueRun', selection);
@@ -248,14 +253,13 @@ describe('PC scoring queue', () => {
       expect((await action('queueRun', selection)).body.queued).toBe(0);
       expect(input).not.toHaveBeenCalled();
       await action('pauseRun', { runId });
-      expect((await worker(token, 'poll')).body.idle).toBe(true);
+      expect(await claimModelBatch(TestDataSource.manager)).toBeNull();
       await action('resumeRun', { runId });
-      expect((await worker(token, 'poll', { version: 'v2' })).body.idle).toBe(true);
-      const { ticket } = (await worker(token, 'poll')).body;
+      const { ticket } = await take();
       expect(ticket).toBeTruthy();
       expect(input).toHaveBeenCalledTimes(1);
       await action('cancelRun', { runId });
-      expect((await worker(token, 'submit', { ticket, scores: [[0, 1]] })).body.stale).toBe(true);
+      expect(await saveModelBatch(TestDataSource.manager, ticket, [[0, 1]])).toEqual({ stale: true });
       const jobs = (await request(app).get(path)).body.jobs.filter((j: { runId: string }) => j.runId === runId);
       expect(jobs.map((j: { status: string }) => j.status)).toEqual(['cancelled', 'cancelled']);
       expect(bulkIndex).not.toHaveBeenCalled();
@@ -287,31 +291,26 @@ describe('PC scoring queue', () => {
       })),
     );
     try {
-      const { token } = (await action('register', { name: 'PC' })).body;
-      expect((await worker('bad', 'poll')).status).toBe(401);
       const { id } = (await action('queue', { media })).body;
       expect(id).toBeTruthy();
       expect((await action('queue', { media })).status).toBe(400);
-      const first = (await worker(token, 'poll')).body;
+      expect(input).not.toHaveBeenCalled();
+      const first = await take();
       expect(first.items).toHaveLength(3);
       await action('pause', { id });
-      expect((await worker(token, 'submit', { ticket: first.ticket })).body.stale).toBe(true);
+      expect(await saveModelBatch(TestDataSource.manager, first.ticket, [])).toEqual({ stale: true });
       await action('resume', { id });
-      const { ticket } = (await worker(token, 'poll')).body;
-      expect((await worker(token, 'submit', { ticket, scores: [] })).status).toBe(400);
-      const result = await worker(token, 'submit', {
-        ticket,
-        scores: [
-          [1, 0.997],
-          [1, 0.9969],
-          [2, 1],
-        ],
-      });
-      expect(result.body).toMatchObject({ complete: true });
+      const { ticket } = await take();
+      await expect(saveModelBatch(TestDataSource.manager, ticket, [])).rejects.toThrow('Incomplete batch');
+      const result = await saveModelBatch(TestDataSource.manager, ticket, [
+        [1, 0.997],
+        [1, 0.9969],
+        [2, 1],
+      ]);
+      expect(result).toMatchObject({ complete: true });
       const preview = (await list()).body.release.id;
       const status = (await request(app).get(path)).body;
       expect(status.jobs[0]).toMatchObject({ id, status: 'review', release: preview });
-      expect(JSON.stringify(status)).not.toContain(token);
       expect(bulkIndex).not.toHaveBeenCalled();
       signedIn = reader;
       expect((await action(decision, { id, preview })).status).toBe(403);
@@ -321,8 +320,6 @@ describe('PC scoring queue', () => {
       expect((await action(decision, { id, preview })).status).toBe(200);
       expect((await list()).body.release?.status).toBe(decision === 'approve' ? 'active' : undefined);
       expect(refresh).toHaveBeenCalledTimes(decision === 'approve' ? 1 : 0);
-      await action('revoke', { id: status.workers[0].id });
-      expect((await worker(token, 'poll')).status).toBe(401);
     } finally {
       transaction.mockRestore();
       refresh.mockRestore();

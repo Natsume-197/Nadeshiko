@@ -1,0 +1,26 @@
+[Unit]
+Description=Nadeshiko local V1 analysis
+After=network.target
+
+[Service]
+Type=simple
+WorkingDirectory=%h/Documentos/Github/Nadeshiko/backend
+Environment=LOG_LEVEL=info
+Environment="MODEL_DIR=%h/Documentos/nadeshiko-backups/own-model"
+ExecStart=/usr/bin/node --env-file=.env --max-old-space-size=1024 --import tsx bin/modelServer.ts
+Restart=on-failure
+RestartSec=30
+TimeoutStopSec=15
+Nice=15
+CPUWeight=10
+CPUQuota=75%
+IOWeight=10
+MemoryHigh=3500M
+MemoryMax=4G
+MemorySwapMax=256M
+OOMPolicy=kill
+NoNewPrivileges=true
+UMask=0077
+
+[Install]
+WantedBy=default.target

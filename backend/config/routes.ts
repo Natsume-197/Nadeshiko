@@ -294,7 +294,7 @@ import {
   moveStudyDates,
   undoStudyDates,
 } from '@app/controllers/studyWorkloadController';
-import { modelStatus, modelAction, modelWorker } from '@app/controllers/modelJobsController';
+import { modelStatus, modelAction } from '@app/controllers/modelJobsController';
 import { getModelTitles, getSaidWords, setSaidWord } from '@app/controllers/adminSaidWordsController';
 import { getStudyAhead } from '@app/controllers/studyOfflineController';
 import {
@@ -1384,7 +1384,6 @@ saidWords('get', '', getSaidWords);
 saidWords('get', '/titles', getModelTitles);
 saidWords('get', '/jobs', modelStatus);
 saidWords('post', '/jobs', modelAction);
-routesUnder('/v1/model-worker')('post', '', modelWorker);
 saidWords('post', '', setSaidWord);
 
 export function mountRoutes(app: Application): Application {

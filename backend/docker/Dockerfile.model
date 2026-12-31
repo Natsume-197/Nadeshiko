@@ -1,0 +1,13 @@
+# Extend the same backend release without adding Python or model assets to the web container.
+ARG BACKEND_IMAGE
+FROM ${BACKEND_IMAGE}
+USER root
+RUN apt-get update && apt-get install -y --no-install-recommends python3-venv libgomp1 ca-certificates \
+ && python3 -m venv /opt/runtime \
+ && /opt/runtime/bin/pip install --no-cache-dir --index-url https://download.pytorch.org/whl/cpu torch==2.16.0+cpu \
+ && /opt/runtime/bin/pip install --no-cache-dir transformers==5.27.1 \
+ && rm -rf /var/lib/apt/lists/*
+ENV MODEL_DIR=/opt/nadeshiko/v1 MODEL_PYTHON=/opt/runtime/bin/python
+USER node
+HEALTHCHECK NONE
+CMD ["node","--import","tsx","bin/modelServer.ts"]
