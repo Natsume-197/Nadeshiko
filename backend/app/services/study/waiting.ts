@@ -3,7 +3,7 @@ import { countsEachAnswer } from '@brigadasos/nadeshiko-shared/study';
 import { dailyNew, type StudyCounts } from '@brigadasos/nadeshiko-shared/studyApi';
 import { comesUp } from './cards';
 import { type ByDeck, byDeck, type DeckRow } from './decks';
-import { extraLeftOf, newLeftOf, type StudySettings, startOfDay, todayOf } from './settings';
+import { extraLeftOf, extraNewOn, newLeftOf, type StudySettings, startOfDay, todayOf } from './settings';
 import { askedInAnki, TAKEN_IN_ANKI } from './theirAnki';
 
 /** What waits for a reader today, in each of their decks and in all. */
@@ -216,7 +216,7 @@ export function isStopped(
   return pauseNewAbove > 0 && learning + reviews > pauseNewAbove;
 }
 
-type NewOfDay = Pick<Day, 'settings' | 'by' | 'waiting'>;
+type NewOfDay = Pick<Day, 'settings' | 'decks' | 'by' | 'waiting'>;
 
 /** What stops the new words of a deck or, without one, of all of them together. */
 function stopping(day: NewOfDay, deckId?: number | null) {
@@ -233,19 +233,49 @@ export function isStoppedNow(day: NewOfDay, deckId?: number | null): boolean {
   return isStopped(own, part);
 }
 
-/** New words that a deck brings today by itself when nothing stops it, and how many of the ones begun there or still to
- * come are beyond its daily amount: on a day without new words, the saved ones too. */
-export function usualNew({ settings, by, waiting }: NewOfDay, deckId: number | null): { left: number; over: number } {
+/** New words that come today when nothing stops them, and how many of the ones begun or still to come are beyond the
+ * daily amount: on a day without new words, the saved ones too. */
+function usualNew(settings: StudySettings, { newDone, saved }: Waiting): { left: number; over: number } {
   const today = todayOf(settings);
-  const [own, { newDone, saved }] = [by.settingsOf(deckId), waiting.of(deckId)];
-  const left = newLeftOf(own, today, newDone, saved);
-  return { left, over: Math.max(0, newDone + left - dailyNew(own, today)) };
+  const left = newLeftOf(settings, today, newDone, saved);
+  return { left, over: Math.max(0, newDone + left - dailyNew(settings, today)) };
 }
 
-/** Those and the ones that the reader asked for in it besides. Each deck counts only its own, as in Anki. */
+/** The extra words asked for today in the decks that are there: the ones of a deck go away with it. */
+const extraOfAll = (decks: readonly DeckRow[], extra: Record<number, number>): number =>
+  [0, ...decks.map(({ id }) => id)].reduce((sum, id) => sum + (extra[id] ?? 0), 0);
+
+/** New words left for today in all the decks together. The amount of the settings is one for all of them, like the one
+ * of a deck of Anki with the others inside and its limits starting from the top. */
+export function newLeftToday({ decks, by, waiting }: NewOfDay): number {
+  const settings = by.settingsOf(null);
+  const { left, over } = usualNew(settings, waiting.all);
+  return left + extraLeftOf(settings, extraOfAll(decks, extraNewOn(settings, todayOf(settings))), over);
+}
+
+/** The most that a deck can bring: its own amount and what was asked for in it, within what is left of the day. */
 export function newLeftIn(day: NewOfDay, deckId: number | null): number {
-  const { left, over } = usualNew(day, deckId);
-  return left + extraLeftOf(day.settings, todayOf(day.settings), deckId, over);
+  const { settings, by, waiting } = day;
+  const { left, over } = usualNew(by.settingsOf(deckId), waiting.of(deckId));
+  const extra = extraNewOn(settings, todayOf(settings))[deckId ?? 0] ?? 0;
+  return Math.min(left + extraLeftOf(settings, extra, over), newLeftToday(day));
+}
+
+/** The extra words of today with `count` more in a deck. They go on top of what was done: the amounts may have been
+ * lowered since, or another deck that is gone may have taken more than the day had. */
+export function withExtra(
+  { settings, decks, by, waiting }: NewOfDay,
+  extra: Record<number, number>,
+  deckId: number | null,
+  count: number,
+): Record<number, number> {
+  const asked = extra[deckId ?? 0] ?? 0;
+  const over = Math.max(
+    0,
+    usualNew(by.settingsOf(deckId), waiting.of(deckId)).over - asked,
+    usualNew(settings, waiting.all).over - extraOfAll(decks, extra),
+  );
+  return { ...extra, [deckId ?? 0]: asked + over + count };
 }
 
 /** The ones that can come now. */

@@ -22,6 +22,8 @@ const props = defineProps<{
 const emit = defineEmits<{
   /** They are about to study it. */
   near: [];
+  /** So many more of its new words, today. */
+  more: [count: number];
   toggle: [];
   settings: [];
   add: [];
@@ -38,6 +40,9 @@ const emit = defineEmits<{
   leaveKept: [];
 }>();
 
+/** How many more a press asks for. */
+const MORE = 10;
+
 const { t } = useI18n();
 const { formatNumber } = useFormat();
 const localePath = useLocalePath();
@@ -48,9 +53,14 @@ const near = useHoverIntent(() => emit('near'));
 const can = computed(() => props.coming || canStudy(props.deck, props.summary, Date.now(), earlyFor(props.settings)));
 /** There is nothing in it to be done with, nor to say that is done. */
 const isBare = computed(() => props.deck.cards === 0 && props.deck.sources.length === 0 && !props.deck.view);
+/** The new words of today are done, maybe in another deck, and this one has more. */
+const hasMore = computed(() => props.deck.more && props.deck.today.fresh === 0);
 function press() {
-  if (isBare.value) emit('toggle');
-  else say(t('study.decks.done', { name: props.deck.name }));
+  if (isBare.value) return emit('toggle');
+  if (!hasMore.value) return say(t('study.decks.done', { name: props.deck.name }));
+  const { newDone } = props.summary.counts;
+  const told = newDone > 0 ? t('study.decks.newDone', { count: formatNumber(newDone) }, newDone) : t('study.decks.done', { name: props.deck.name });
+  say(told, t('study.end.more', { count: MORE }), () => emit('more', MORE));
 }
 
 const sources = computed(() => props.deck.sources);
@@ -81,7 +91,7 @@ useDragOrder(list, { isOn: () => isInOrder.value && !props.busy, move });
         <template v-else><span class="sr-only">{{ t(name) }}: </span>{{ formatNumber(deck.today[kind]) }}</template>
       </p>
       <!-- While it is being kept only here, nothing else can be done with it. -->
-      <StudyDecksDeckMenu :deck="deck" :place="place" :busy="busy || Boolean(deck.view?.leaving)" class="deck__menu" @settings="emit('settings')" @add="emit('add')" @rename="emit('rename')" @move="emit('move', $event)" @remove="emit('remove')" />
+      <StudyDecksDeckMenu :deck="deck" :more="hasMore && !coming ? MORE : null" :place="place" :busy="busy || Boolean(deck.view?.leaving)" class="deck__menu" @more="emit('more', MORE)" @settings="emit('settings')" @add="emit('add')" @rename="emit('rename')" @move="emit('move', $event)" @remove="emit('remove')" />
     </div>
     <StudyDecksAnkiNotes v-if="notes.length > 0" :notes="notes" :busy="busy" class="deck__notes" @resume="emit('resumeAnki')" @turn-on="emit('turnOnFsrs')" @leave="emit('leaveKept')" />
     <div v-if="open" :id="panel" class="deck__sources">

@@ -567,7 +567,7 @@ export const sessionFrame = (settings: StudySettings, now = Date.now()) => ({
   now,
 });
 
-/** New words that a deck has left on a study day, with `done` of them begun and `saved` ones waiting, which go before the
+/** New words that a deck, or all of them, have left on a study day, with `done` of them begun and `saved` ones waiting, which go before the
  * ones of its sources. A day set to "None" in Easy days brings only those. None at all while they catch up after a
  * break. */
 export function newLeftOf(settings: StudySettings, day: number, done: number, saved: number): number {
@@ -579,7 +579,6 @@ export function newLeftOf(settings: StudySettings, day: number, done: number, sa
 export const extraNewOn = ({ options: { extraNew } }: StudySettings, day: number): Record<number, number> =>
   extraNew?.day === day ? extraNew.decks : {};
 
-/** New words left of the ones that the reader asked for in a deck on top of its usual ones, with `begun` of them
- * already. */
-export const extraLeftOf = (settings: StudySettings, day: number, deckId: number | null, begun: number): number =>
-  settings.options.catchUp ? 0 : Math.max(0, (extraNewOn(settings, day)[deckId ?? 0] ?? 0) - begun);
+/** New words left of the `asked` ones that the reader wanted on top of the usual ones, with `begun` of them already. */
+export const extraLeftOf = (settings: StudySettings, asked: number, begun: number): number =>
+  settings.options.catchUp ? 0 : Math.max(0, asked - begun);

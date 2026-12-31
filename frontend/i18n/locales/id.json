@@ -4645,6 +4645,8 @@
     "settings": {
       "title": "Setelan",
       "newPerDay": "Kata baru per hari",
+      "newPerDayAll": "Gabungan semua dekmu",
+      "newPerDayDeck": "Dari {count} per hari",
       "front": "Yang kamu lihat dulu",
       "frontWord": "Kata",
       "frontSentence": "Kalimat",
@@ -5486,6 +5488,7 @@
       "name": "Nama dek",
       "firstName": "Dekku",
       "done": "{name} sudah selesai untuk hari ini",
+      "newDone": "Kamu sudah melihat {count} kata baru hari ini",
       "sourcesOf": "Sumber {name}",
       "orSave": "Atau simpan kata ke dalamnya dari kalimat mana pun",
       "fromAnki": "Untuk saat ini, katanya berasal dari Anki",

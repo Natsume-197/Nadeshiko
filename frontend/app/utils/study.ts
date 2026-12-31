@@ -396,11 +396,12 @@ export const studyApi = {
   /** Looks for weights that suit them better, without waiting for the next round. */
   fit: (reader: number) =>
     sendChange<StudyMemory>(`${STUDY_API}/memory`, { method: 'POST', body: { reader }, retry: 0, timeout: TIMEOUT_MS }),
-  /** Lets more new words in today, from the first decks that have them. Asking twice would let in twice as many. */
-  moreWords: (count: number, reader: number) =>
+  /** Lets more new words in today, from the first decks that have them or from one. Asking twice would let in twice as
+   * many. */
+  moreWords: (count: number, reader: number, deck?: number) =>
     sendChange<{ settings: StudySettings }>(`${STUDY_API}/more`, {
       method: 'POST',
-      body: { count, timeZone: deviceTimeZone(), reader },
+      body: { count, deck, timeZone: deviceTimeZone(), reader },
       retry: 0,
       timeout: TIMEOUT_MS,
     }),

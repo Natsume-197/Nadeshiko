@@ -81,7 +81,7 @@ const ahead = computed(() =>
 /** The table with what other goals come to. */
 const goals = useId();
 const isAsked = ref(false);
-const canCompare = computed(() => ahead.value > 0 && followsRetention(props.decks));
+const canCompare = computed(() => ahead.value > 0 && followsRetention(props.settings, props.decks));
 const isComparing = computed(() => isAsked.value && canCompare.value);
 watch(isComparing, () => {
   // One that was chosen there and not saved goes with it.
@@ -155,7 +155,7 @@ const anki = computed(() => {
 <template>
   <div class="settings">
     <StudyGroup page :title="t('study.settings.limits')">
-      <StudySettingsRow of="newPerDay" :name="t('study.settings.newPerDay')">
+      <StudySettingsRow of="newPerDay" :name="t('study.settings.newPerDay')" :about="t('study.settings.newPerDayAll')">
         <StudyStepper v-model="newPerDay" :label="t('study.settings.newPerDay')" :min="0" :max="MAX_NEW_PER_DAY" :step="5" data-testid="study-set-new" />
       </StudySettingsRow>
       <StudySettingsRow of="maxReviews" :name="t('study.settings.maxReviews')">

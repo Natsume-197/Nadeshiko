@@ -28,8 +28,8 @@ import { resetWordSetCache } from '@app/services/vocabulary/wordSets';
 
 setupTestSuite();
 
-/** The new words that each deck brings today: its own amount and what is asked for in it, and nothing of another one. The
- * numbers are the ones that Anki 26.11 gives for the same story. */
+/** The new words that each deck can bring today: up to its own amount and what is asked for in it, within the one amount
+ * that the day has for all of them, as in a deck of Anki with the others inside and its limits starting from the top. */
 
 const LIMIT = 10;
 /** Words enough for any day of these, a list each. */
@@ -103,8 +103,62 @@ beforeEach(async () => {
   now = Date.now();
 });
 
+describe('the amount of a day', () => {
+  it('is one for all the decks: the first ones fill it, and any of them can have it whole', async () => {
+    const third = await learnFrom('C', 'jlpt-n4');
+    const second = await learnFrom('B', 'jlpt-n5');
+    const first = await learnFrom('A', 'jlpt-n3');
+    // Four words are all that the first one has.
+    expect(await fresh()).toEqual({ A: 4, B: LIMIT, C: LIMIT });
+    expect((await summary()).counts.newLeft).toBe(LIMIT);
+    const decksOf = async () => (await next()).cards.map(({ deck }) => deck);
+    expect((await decksOf()).toSorted()).toEqual(
+      [first, second].flatMap((id) => Array(id === first ? 4 : 6).fill(id)).toSorted(),
+    );
+    expect((await next(third)).cards).toHaveLength(LIMIT);
+
+    await study(third, 7);
+    expect(await fresh()).toEqual({ A: 3, B: 3, C: 3 });
+    expect((await summary()).counts).toMatchObject({ newLeft: 3, newDone: 7 });
+    expect(await decksOf()).toEqual([first, first, first]);
+  });
+
+  it('is not passed by a deck that wants more, and one that wants fewer leaves the rest to the next ones', async () => {
+    const second = await learnFrom('B', 'jlpt-n4');
+    const first = await learnFrom('A', 'jlpt-n5');
+    await updateDeck(TestDataSource, reader.id, second, { own: { newPerDay: 25 }, usual: [] });
+    await updateDeck(TestDataSource, reader.id, first, { own: { newPerDay: 3 }, usual: [] });
+    expect(await fresh()).toEqual({ A: 3, B: LIMIT });
+    const { cards } = await next();
+    expect(cards.filter(({ deck }) => deck === first)).toHaveLength(3);
+    expect(cards.filter(({ deck }) => deck === second)).toHaveLength(7);
+  });
+
+  it('counts what a page holds of any deck', async () => {
+    await learnFrom('B', 'jlpt-n4');
+    const first = await learnFrom('A', 'jlpt-n5');
+    const { cards } = await next(first);
+    const have = cards.map(({ key }) => key);
+    const all = await nextStudyCards(TestDataSource, reader, await settings(), {
+      have,
+      inDecks: have.map(() => first),
+      limit: 60,
+      locale: 'en',
+    });
+    expect(all).toMatchObject({ cards: [], counts: { newLeft: 0 } });
+  });
+
+  it('leaves the words that were only counted for tomorrow', async () => {
+    await learnFrom('B', 'jlpt-n3');
+    const first = await learnFrom('A', 'jlpt-n4');
+    await updateDeck(TestDataSource, reader.id, first, { own: { newPerDay: 8 }, usual: [] });
+    // Today takes two of the four of B, and tomorrow the other two.
+    expect(await summary()).toMatchObject({ counts: { newLeft: LIMIT }, tomorrow: { fresh: LIMIT } });
+  });
+});
+
 describe('a new deck', () => {
-  it('begins with its own amount after another one with extra words is deleted', async () => {
+  it('does not give the day again after another one with extra words is deleted', async () => {
     const deck = await learnFrom('A', 'jlpt-n5');
     await study(deck, LIMIT);
     expect(await fresh()).toEqual({ A: 0 });
@@ -115,17 +169,20 @@ describe('a new deck', () => {
 
     await remove(deck);
     const other = await learnFrom('New', 'jlpt-n4');
-    expect(await fresh()).toEqual({ New: LIMIT });
-    expect((await summary()).counts).toMatchObject({ newLeft: LIMIT, newDone: 16 });
-    expect((await next()).cards).toHaveLength(LIMIT);
-    expect((await next(other)).cards).toHaveLength(LIMIT);
+    expect(await fresh()).toEqual({ New: 0 });
+    expect(await summary()).toMatchObject({ counts: { newLeft: 0, newDone: 16 }, more: true });
+    // What is asked for comes whole, whatever the one that is gone had taken.
+    await askFor(5);
+    expect(await fresh()).toEqual({ New: 5 });
+    expect((await next()).cards).toHaveLength(5);
+    expect((await next(other)).cards).toHaveLength(5);
   });
 
-  it('takes no part of what was asked for in the one beside it', async () => {
+  it('adds nothing to the day', async () => {
     await study(await learnFrom('A', 'jlpt-n5'), LIMIT);
-    await askFor(5);
     await learnFrom('New', 'jlpt-n4');
-    expect(await fresh()).toEqual({ A: 5, New: LIMIT });
+    expect(await fresh()).toEqual({ A: 0, New: 0 });
+    expect(await summary()).toMatchObject({ counts: { newLeft: 0 }, more: true });
   });
 
   it('gives nothing over its amount because of an extra that was kept for no deck', async () => {
@@ -140,6 +197,24 @@ describe('a new deck', () => {
 });
 
 describe('the words asked for', () => {
+  it('can be of one deck, wherever it stands', async () => {
+    const second = await learnFrom('B', 'jlpt-n4');
+    await study(await learnFrom('A', 'jlpt-n5'), LIMIT);
+    await askForMoreWords(TestDataSource, reader, await settings(), 5, second);
+    expect(await fresh()).toEqual({ A: 0, B: 5 });
+    expect((await next()).cards.map(({ deck }) => deck)).toEqual(Array(5).fill(second));
+    await study(second, 2);
+    expect(await fresh()).toEqual({ A: 0, B: 3 });
+    await askForMoreWords(TestDataSource, reader, await settings(), 10, second);
+    expect(await fresh()).toEqual({ A: 0, B: 13 });
+  });
+
+  it('are none of a deck of somebody else', async () => {
+    await study(await learnFrom('A', 'jlpt-n5'), LIMIT);
+    await askForMoreWords(TestDataSource, reader, await settings(), 5, 999_999);
+    expect(await fresh()).toEqual({ A: 0 });
+  });
+
   it('stay on top of the amount of their deck when it is lowered', async () => {
     const deck = await learnFrom('A', 'jlpt-n5');
     await study(deck, LIMIT);
@@ -181,9 +256,11 @@ describe('the words asked for', () => {
     // The last one made goes first.
     const second = await learnFrom('B', 'jlpt-n5');
     const first = await learnFrom('A', 'jlpt-n3');
-    await updateStudySettings(TestDataSource, reader.id, { newPerDay: 3 });
-    await study(first, 3);
-    await study(second, 3);
+    await updateStudySettings(TestDataSource, reader.id, { newPerDay: 6 });
+    for (const deck of [first, second]) {
+      await updateDeck(TestDataSource, reader.id, deck, { own: { newPerDay: 3 }, usual: [] });
+      await study(deck, 3);
+    }
     expect((await askFor(5)).options.extraNew?.decks).toEqual({ [first]: 1, [second]: 4 });
     expect(await fresh()).toEqual({ A: 1, B: 4 });
     // What a page holds of a deck leaves the room of the other as it is.
@@ -202,8 +279,8 @@ describe('the words asked for', () => {
   it('are not of a deck that brings none today', async () => {
     const second = await learnFrom('B', 'jlpt-n5');
     const first = await learnFrom('A', 'jlpt-n4');
-    await study(first, LIMIT);
-    await study(second, LIMIT);
+    await study(first, 6);
+    await study(second, 4);
     await TestDataSource.query(`UPDATE "StudyCard" SET due_at = now() - interval '1 minute' WHERE deck_id = $1`, [
       first,
     ]);
@@ -244,20 +321,21 @@ describe('what was begun today', () => {
   it('counts in its deck, wherever its cards go', async () => {
     const second = await learnFrom('B', 'jlpt-n4');
     const first = await learnFrom('A', 'jlpt-n5');
-    const keys = await study(first, LIMIT);
-    expect(await fresh()).toEqual({ A: 0, B: LIMIT });
+    await updateDeck(TestDataSource, reader.id, first, { own: { newPerDay: 4 }, usual: [] });
+    const keys = await study(first, 4);
+    expect(await fresh()).toEqual({ A: 0, B: 6 });
     await changeDeck(TestDataSource, reader.id, keys, second);
-    expect(await fresh()).toEqual({ A: 0, B: LIMIT });
+    expect(await fresh()).toEqual({ A: 0, B: 6 });
   });
 
-  it('takes nothing from the deck that gets the cards of a deleted one', async () => {
+  it('stays in the day when its deck is deleted, and when it comes back', async () => {
     const second = await learnFrom('B', 'jlpt-n4');
     const first = await learnFrom('A', 'jlpt-n5');
-    await study(first, LIMIT);
+    await study(first, 7);
     await remove(first, second);
-    expect(await fresh()).toEqual({ B: LIMIT });
+    expect(await fresh()).toEqual({ B: 3 });
     await restoreDeck(TestDataSource, reader.id, first, null);
-    expect(await fresh()).toEqual({ A: 0, B: LIMIT });
+    expect(await fresh()).toEqual({ A: 3, B: 3 });
   });
 
   it('counts so for the reviews of a deck that wants only some a day', async () => {
@@ -291,7 +369,7 @@ describe('what was begun today', () => {
     const answer = knew(word, now, { deckId: first });
     await saveReviews(TestDataSource, reader.id, [answer]);
     await changeDeck(TestDataSource, reader.id, [answer.key], second);
-    expect(await fresh()).toEqual({ A: 9, B: LIMIT });
+    expect(await fresh()).toEqual({ A: 9, B: 9 });
     await undoReview(TestDataSource, reader.id, answer.clientId);
     // Its card waits in the other one now, as one more of its words.
     expect(await fresh()).toEqual({ A: LIMIT, B: LIMIT });
@@ -300,10 +378,13 @@ describe('what was begun today', () => {
   it('counts where its card is when the answer is from before each one said its deck', async () => {
     const second = await learnFrom('B', 'jlpt-n4');
     const first = await learnFrom('A', 'jlpt-n5');
+    for (const deck of [first, second]) {
+      await updateDeck(TestDataSource, reader.id, deck, { own: { newPerDay: 5 }, usual: [] });
+    }
     const keys = await study(first, 4);
     await TestDataSource.query(`UPDATE "StudyReview" SET deck_id = NULL WHERE user_id = $1`, [reader.id]);
-    expect(await fresh()).toEqual({ A: 6, B: LIMIT });
+    expect(await fresh()).toEqual({ A: 1, B: 5 });
     await changeDeck(TestDataSource, reader.id, keys, second);
-    expect(await fresh()).toEqual({ A: LIMIT, B: 6 });
+    expect(await fresh()).toEqual({ A: 5, B: 1 });
   });
 });

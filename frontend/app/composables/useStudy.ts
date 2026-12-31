@@ -112,11 +112,11 @@ export function useStudy() {
     }
   }
 
-  /** More new words, today only. */
-  async function askForMore(count: number): Promise<boolean> {
+  /** More new words, today only: of one deck, or of the first ones that have them. */
+  async function askForMore(count: number, deck?: number): Promise<boolean> {
     const reader = account.userId;
     try {
-      const saved = (await studyApi.moreWords(count, Number(reader))).settings;
+      const saved = (await studyApi.moreWords(count, Number(reader), deck)).settings;
       if (account.userId === reader) settings.value = saved;
       return true;
     } catch (error) {

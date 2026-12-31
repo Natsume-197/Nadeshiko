@@ -147,6 +147,35 @@ describe('the table', () => {
     expect(said).toEqual([]);
   });
 
+  test('a deck with more words, once the ones of today are done, says so and offers them', async () => {
+    const today = { fresh: 0, learning: 0, due: 0, minutes: 0 };
+    const page = table([{ ...IMMERSION, today, more: true }]);
+    await page.setProps({ summary: { ...page.props('summary'), counts: { ...summary().counts, newDone: 10 } } });
+    await at(page, 'study-deck-start').trigger('click');
+    expect(said).toEqual([["You've had your 10 new words for today", '10 more words']]);
+    run?.();
+    await at(page, 'study-deck-menu-3').trigger('click');
+    await at(page, 'study-deck-more').trigger('click');
+    expect(page.emitted('more')?.map(([deck, count]) => [(deck as StudyDeck).id, count])).toEqual([
+      [3, 10],
+      [3, 10],
+    ]);
+  });
+
+  test('a deck offers no more while it has new words, nor when it has none left', async () => {
+    const none = { fresh: 0, learning: 0, due: 0, minutes: 0 };
+    const page = table([
+      { ...IMMERSION, today: { ...none, fresh: 4 }, more: true },
+      studyDeck({ id: 2, today: none, more: false }),
+    ]);
+    for (const id of [3, 2]) {
+      await at(page, `study-deck-menu-${id}`).trigger('click');
+      expect(at(page, 'study-deck-more').exists()).toBe(false);
+    }
+    await at(page, 'study-deck-2').get('[data-testid="study-deck-start"]').trigger('click');
+    expect(said).toEqual([['JLPT N5 is done for today']]);
+  });
+
   test('a source says how far its words are, and leads to its page or to its words', () => {
     const page = table([IMMERSION]);
     const [show, list] = [at(page, 'study-source-21'), at(page, 'study-source-22')];
@@ -597,8 +626,10 @@ describe('the windows', () => {
     await at(page, 'study-default').trigger('click');
     expect(study.setDeckSettings).toHaveBeenLastCalledWith(3, { newPerDay: null });
     const number = at(page, 'study-deck-new').get('input');
-    await number.setValue('30');
-    expect(study.setDeckSettings).toHaveBeenLastCalledWith(3, { newPerDay: 30 });
+    await number.setValue('5');
+    expect(study.setDeckSettings).toHaveBeenLastCalledWith(3, { newPerDay: 5 });
+    // It is a part of the day, which is one for all the decks.
+    expect(page.text()).toContain('Out of your 10 a day');
     // Chosen by hand, the usual one follows the settings from then on.
     await number.setValue('10');
     expect(study.setDeckSettings).toHaveBeenLastCalledWith(3, { newPerDay: null });

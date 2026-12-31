@@ -4645,6 +4645,8 @@
     "settings": {
       "title": "設定",
       "newPerDay": "1日の新しい単語",
+      "newPerDayAll": "すべてのデッキの合計",
+      "newPerDayDeck": "1日{count}語のうち",
       "front": "最初に見えるもの",
       "frontWord": "単語",
       "frontSentence": "文",
@@ -5486,6 +5488,7 @@
       "name": "デッキ名",
       "firstName": "マイデッキ",
       "done": "{name}は今日の分が終わりました",
+      "newDone": "今日の新しい単語{count}語は終わりました",
       "sourcesOf": "{name}の学習元",
       "orSave": "どの文からでも単語を保存できます",
       "fromAnki": "今はAnkiのカードだけです",

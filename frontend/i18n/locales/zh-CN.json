@@ -4645,6 +4645,8 @@
     "settings": {
       "title": "设置",
       "newPerDay": "每天的新单词",
+      "newPerDayAll": "所有牌组合计",
+      "newPerDayDeck": "占每天 {count} 个中的数量",
       "front": "先看到什么",
       "frontWord": "单词",
       "frontSentence": "句子",
@@ -5486,6 +5488,7 @@
       "name": "牌组名称",
       "firstName": "我的牌组",
       "done": "{name} 今天已完成",
+      "newDone": "今天的 {count} 个新单词已学完",
       "sourcesOf": "{name} 的来源",
       "orSave": "也可以从任何句子保存单词到这里",
       "fromAnki": "目前，单词来自 Anki",

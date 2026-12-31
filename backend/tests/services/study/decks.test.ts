@@ -301,18 +301,12 @@ describe('a session', () => {
 
   it('brings more new words of the first decks that have them when the reader asks for more', async () => {
     await updateStudySettings(TestDataSource, reader.id, { newPerDay: 1 });
+    expect((await next()).words).toEqual([[keyOf(TABERU), first]]);
+    await askForMoreWords(TestDataSource, reader, await settings(), 1);
     expect((await next()).words).toEqual([
       [keyOf(TABERU), first],
-      [keyOf(KAO), second],
+      [keyOf(NOMU), first],
     ]);
-    await askForMoreWords(TestDataSource, reader, await settings(), 1);
-    expect((await next()).words.toSorted()).toEqual(
-      [
-        [keyOf(TABERU), first],
-        [keyOf(NOMU), first],
-        [keyOf(KAO), second],
-      ].toSorted(),
-    );
     expect((await next(second)).words).toEqual([[keyOf(KAO), second]]);
   });
 });
@@ -337,11 +331,11 @@ describe('the numbers of each deck', () => {
     }
   });
 
-  it('never pass what each one brings in a day', async () => {
+  it('never pass what a day has for all of them', async () => {
     await updateStudySettings(TestDataSource, reader.id, { newPerDay: 1 });
     expect(await numbers()).toEqual({ [first]: [1, 0, 0], [second]: [1, 0, 0] });
     await save(knew(TABERU, now, { sourceId: firstList }));
-    expect(await numbers()).toEqual({ [first]: [0, 0, 0], [second]: [1, 0, 0] });
+    expect(await numbers()).toEqual({ [first]: [0, 0, 0], [second]: [0, 0, 0] });
   });
 });
 
