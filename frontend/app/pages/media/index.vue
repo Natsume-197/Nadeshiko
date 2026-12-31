@@ -10,7 +10,7 @@ import {
   mdiSortDescending,
 } from '@mdi/js';
 import { useTimeoutFn } from '@vueuse/core';
-import type { Category, Media } from '@brigadasos/nadeshiko-sdk';
+import type { Category, Media, MediaListResponse } from '@brigadasos/nadeshiko-sdk';
 import { userStore } from '@/stores/auth';
 import { useVocabulary } from '~/composables/useVocabulary';
 import { handleApiError } from '~/utils/apiError';
@@ -98,14 +98,14 @@ const filterCategory = computed(() => normalizeCategory(route.query.category));
 // Changing search/category drops the opaque cursor and starts again at page one.
 const pageCursor = computed(() => (typeof route.query.cursor === 'string' ? route.query.cursor : undefined));
 
-const filterKeys = ['category', 'genre', 'tag', 'studio', 'difficulty', 'length', 'year', 'season', 'format', 'sort'] as const;
+const filterKeys = ['category', 'genre', 'tag', 'studio', 'difficulty', 'length', 'year', 'season', 'format', 'minCoverage', 'sort'] as const;
 type FilterKey = (typeof filterKeys)[number];
 type MediaBrowseParams = Partial<Record<FilterKey | 'view' | 'query', string>>;
 
 const allowedDifficulties = new Set(['EASY', 'MEDIUM', 'HARD']);
 const allowedLengths = new Set(['SHORT', 'MEDIUM', 'LONG']);
 const allowedSorts = new Set(['RECENT', 'EASIEST', 'HARDEST', 'SHORTEST', 'LONGEST', 'MOST_SENTENCES', 'COVERAGE']);
-const MIN_COVERAGE_OPTIONS = [0, 70, 80, 90, 95] as const;
+const MIN_COVERAGE_OPTIONS = ['70', '80', '90', '95'];
 
 const filters = computed(() => {
   const rawDifficulty = normalizeQuery(route.query.difficulty);
@@ -121,6 +121,7 @@ const filters = computed(() => {
     year: /^[1-9]\d{0,3}$/.test(normalizeQuery(route.query.year)) ? String(route.query.year) : '',
     season: normalizeQuery(route.query.season),
     format: normalizeQuery(route.query.format),
+    minCoverage: MIN_COVERAGE_OPTIONS.find((pct) => pct === route.query.minCoverage) ?? '',
     sort: allowedSorts.has(rawSort) ? rawSort : '',
   };
 });
@@ -162,6 +163,7 @@ const buildQueryParams = (params: MediaBrowseParams = {}) => {
     year: (params.year ?? filters.value.year) || undefined,
     season: (params.season ?? filters.value.season) || undefined,
     format: (params.format ?? filters.value.format) || undefined,
+    minCoverage: (params.minCoverage ?? filters.value.minCoverage) || undefined,
     sort: (params.sort ?? filters.value.sort) || undefined,
   };
 };
@@ -190,6 +192,27 @@ const updateUrl = async (params: MediaBrowseParams = {}) => {
   await router.push({ query: nextQuery });
 };
 
+const sortByCoverage = computed(() => filters.value.sort === 'COVERAGE');
+const minCoverage = computed(() => (user.isLoggedIn ? Number(filters.value.minCoverage) : 0));
+/** Only the server can order or filter the whole catalogue by the reader's coverage; this page holds part of it. */
+const byCoverage = computed(() => user.isLoggedIn && (sortByCoverage.value || minCoverage.value > 0));
+
+function fetchCatalogPage(cursor: string | undefined) {
+  const request = { query: searchQuery.value || undefined, take: pageSize, ...apiFilters.value, cursor };
+  if (!byCoverage.value || !requestFetch) return sdk.listMedia(request);
+  return requestFetch<Pick<MediaListResponse, 'media' | 'filters' | 'pagination'>>(
+    '/v1/search/comprehension/media/catalog',
+    {
+      method: 'POST',
+      body: {
+        ...request,
+        sort: sortByCoverage.value ? 'COVERAGE' : request.sort,
+        minCoverage: minCoverage.value || undefined,
+      },
+    },
+  );
+}
+
 const media = ref<Media[]>([]);
 const { hasMore, loadingMore, loadMore: fetchNextPage, seed: seedPagination } = useCursorPagination();
 
@@ -211,14 +234,15 @@ const {
   error,
   refresh,
 } = await useAsyncData(
-  () => `search-media-${JSON.stringify([searchQuery.value, apiFilters.value, pageCursor.value])}`,
+  () =>
+    `search-media-${JSON.stringify([
+      searchQuery.value,
+      apiFilters.value,
+      pageCursor.value,
+      byCoverage.value && [sortByCoverage.value, minCoverage.value],
+    ])}`,
   async () => {
-    const raw = await sdk.listMedia({
-      query: searchQuery.value || undefined,
-      take: pageSize,
-      ...apiFilters.value,
-      cursor: pageCursor.value,
-    });
+    const raw = await fetchCatalogPage(pageCursor.value);
     const list = raw?.media ?? [];
 
     // Fetch personal comprehension during SSR as well so logged-in readers get 0 ms first paint with zero layout shift.
@@ -308,11 +332,6 @@ watch(initialResponse, () => {
 });
 
 const showHidden = ref(false);
-const minCoverage = ref<number>(0);
-const sortByCoverage = computed({
-  get: () => filters.value.sort === 'COVERAGE',
-  set: (value: boolean) => changeFilter('sort', value ? 'COVERAGE' : ''),
-});
 
 // My list: the catalog titles on the reader's AniList / MAL list, fetched whole (the catalog itself is paginated).
 const { state: trackerState, isConnected: trackerConnected, load: loadTracker } = useTrackerSync();
@@ -408,6 +427,9 @@ const filteredMedia = computed(() => {
     list = list.filter((m) => !(m.category && isCategoryHidden(m.category)));
   }
 
+  // The catalogue already comes filtered and ordered by coverage. My list is whole here, so the page does it.
+  if (!myListOnly.value) return list;
+
   if (minCoverage.value > 0 && vocabEnabled.value && vocabHasProfile.value) {
     const comp = mediaComprehension.value;
     list = list.filter((m) => {
@@ -476,12 +498,7 @@ const setListView = () => {
 const loadMore = async () => {
   const outcome = await fetchNextPage(async (cursor) => {
     try {
-      const raw = await sdk.listMedia({
-        cursor: cursor ?? undefined,
-        query: searchQuery.value || undefined,
-        take: pageSize,
-        ...apiFilters.value,
-      });
+      const raw = await fetchCatalogPage(cursor ?? undefined);
       return {
         media: raw?.media ?? [],
         hasMore: raw?.pagination?.hasMore ?? false,
@@ -495,7 +512,9 @@ const loadMore = async () => {
   });
 
   if (outcome.status !== 'ok') return;
-  media.value = [...media.value, ...outcome.page.media];
+  // A title can come again when the reader's words changed since the page before.
+  const shown = new Set(media.value.map((m) => m.publicId));
+  media.value = [...media.value, ...outcome.page.media.filter((m) => !shown.has(m.publicId))];
 };
 
 const filterOptions = computed(() => {
@@ -521,7 +540,9 @@ const filterOptions = computed(() => {
     ],
   };
 });
-const activeFilters = computed(() => filterKeys.filter((key) => key !== 'sort' && filters.value[key]));
+const activeFilters = computed(() =>
+  filterKeys.filter((key) => key !== 'sort' && key !== 'minCoverage' && filters.value[key]),
+);
 type PanelFilterKey = 'genre' | 'tag' | 'studio' | 'difficulty' | 'length' | 'year' | 'season' | 'format';
 const panelFilterKeys = computed<readonly PanelFilterKey[]>(() => {
   if (filterCategory.value === 'YOUTUBE' || filterCategory.value === 'AUDIOBOOK') {
@@ -604,12 +625,9 @@ const filterBuilderFields = computed<FilterFieldDef[]>(() => {
       label: t('mediaBrowse.filters.minCoverage'),
       icon: mdiBookCheckOutline,
       section: 'personal',
-      value: minCoverage.value ? String(minCoverage.value) : '',
+      value: filters.value.minCoverage,
       valueLabel: minCoverage.value ? `≥ ${minCoverage.value}%` : '',
-      options: MIN_COVERAGE_OPTIONS.filter((pct) => pct > 0).map((pct) => ({
-        value: String(pct),
-        label: `≥ ${pct}%`,
-      })),
+      options: MIN_COVERAGE_OPTIONS.map((pct) => ({ value: pct, label: `≥ ${pct}%` })),
     });
   }
 
@@ -619,10 +637,6 @@ const filterBuilderFields = computed<FilterFieldDef[]>(() => {
 function handleBuilderSet(key: string, value: string) {
   if (key === 'myList') {
     void setMyListFilter(value);
-    return;
-  }
-  if (key === 'minCoverage') {
-    minCoverage.value = Number(value) || 0;
     return;
   }
   changeFilter(key as FilterKey, value);
@@ -650,7 +664,6 @@ function changeFilter(key: FilterKey, value: string) {
 
 function clearFilters() {
   cancelUrlUpdate();
-  minCoverage.value = 0;
   myListFilter.value = '';
   if (!searchQuery.value) query.value = '';
   updateUrl({
@@ -663,6 +676,7 @@ function clearFilters() {
     year: '',
     season: '',
     format: '',
+    minCoverage: '',
     sort: '',
     query: '',
   });
@@ -808,7 +822,7 @@ watch(
             <button
               type="button"
               class="inline-flex h-full items-center border-s border-hairline px-1.5 text-ink-muted hover:bg-control-hover hover:text-ink"
-              @click="minCoverage = 0"
+              @click="changeFilter('minCoverage', '')"
             >
               <UiBaseIcon :path="mdiClose" size="13" w="w-3.5" h="h-3.5" />
             </button>

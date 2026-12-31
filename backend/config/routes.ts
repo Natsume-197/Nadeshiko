@@ -97,6 +97,7 @@ import { listTiers, getAdminUserQuota, updateAdminUserQuota } from '@app/control
 import { getAnnouncement, updateAnnouncement } from '@app/controllers/announcementController';
 import {
   listMedia,
+  listMediaForReader,
   createMedia,
   getMedia,
   updateMedia,
@@ -1279,6 +1280,14 @@ router.post(
   requireSessionAuth,
   searchInFlightLimit,
   getMediaComprehension,
+);
+router.post(
+  '/v1/search/comprehension/media/catalog',
+  noCache,
+  setRouteTemplate('/v1/search/comprehension/media/catalog'),
+  requireSessionAuth,
+  searchInFlightLimit,
+  listMediaForReader,
 );
 router.post(
   '/v1/search/comprehension/media/episodes',

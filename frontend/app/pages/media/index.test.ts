@@ -128,6 +128,7 @@ async function render(titles: unknown[] = [title('a'), title('b')], cursor: stri
         MediaTrackerStatus: true,
         MediaNextEpisode: true,
         CommonBaseModal: true,
+        CommonInfiniteScrollObserver: { template: '<i data-testid="list-end" @click="$emit(\'intersect\')" />' },
       },
     },
   });
@@ -329,6 +330,101 @@ describe('my list', () => {
 
     await pickMyListOption(wrapper, 'NOT_IN_LIST');
     expect(cardTitles(wrapper)).toEqual(['fresh-one']);
+  });
+});
+
+describe('by the coverage of the reader', () => {
+  const CATALOG = '/v1/search/comprehension/media/catalog';
+  /** What the server knows about each title, to answer for the ones on the page. */
+  const known: Record<string, number> = { a: 40, b: 90, c: 95, mine: 50, other: 85 };
+  const pages: Record<string, unknown> = {};
+  const plainFetch = globalThis.$fetch;
+  const personal = vi.fn(async (url: string, options?: { body: Record<string, unknown> }) => {
+    if (url === CATALOG) return pages[String(options?.body.cursor)];
+    if (url === '/v1/user/connections/tracker/media') return { media: [title('mine'), title('other')] };
+    const ids = (options?.body.mediaPublicIds ?? []) as string[];
+    const media = ids.map((id) => [id, { mediaPublicId: id, knownWordPct: known[id], totalRated: 10 }]);
+    return { media: Object.fromEntries(media) };
+  });
+  const asked = () => personal.mock.calls.filter(([url]) => url === CATALOG).map(([, options]) => options?.body);
+
+  beforeEach(() => {
+    userStore().isLoggedIn = true;
+    useVocabulary().overview.value = {
+      enabled: true,
+      counts: { known: 500 },
+      frequencyBootstrapRank: null,
+      access: { unlimited: false },
+    } as VocabularyOverview;
+    vi.stubGlobal('$fetch', personal);
+    pages.undefined = { media: [title('b'), title('a')], pagination: { hasMore: true, cursor: 'NEXT' } };
+    pages.NEXT = { media: [title('c'), title('a')], pagination: { hasMore: false, cursor: null } };
+  });
+  afterEach(() => {
+    userStore().isLoggedIn = false;
+    const { overview, mediaComprehension } = useVocabulary();
+    overview.value = null;
+    mediaComprehension.value = {};
+    trackerConnected.value = false;
+    vi.stubGlobal('$fetch', plainFetch);
+  });
+
+  test('asks the server for the order, and later pages move nothing already seen', async () => {
+    route.query = { sort: 'COVERAGE', category: 'ANIME', query: 'bo' };
+    const wrapper = await render();
+
+    expect(listMedia).not.toHaveBeenCalled();
+    expect(asked()).toEqual([expect.objectContaining({ sort: 'COVERAGE', category: 'ANIME', query: 'bo', take: 28 })]);
+    expect(cardTitles(wrapper)).toEqual(['b', 'a']);
+
+    await wrapper.get('[data-testid="list-end"]').trigger('click');
+    await flushPromises();
+
+    expect(asked()[1]).toMatchObject({ sort: 'COVERAGE', cursor: 'NEXT' });
+    // `c` is known better than the ones above it, and `a` came twice.
+    expect(cardTitles(wrapper)).toEqual(['b', 'a', 'c']);
+  });
+
+  test('asks the server for the minimum too, with the order picked, and keeps it in the address', async () => {
+    route.query = { sort: 'EASIEST', minCoverage: '80' };
+    const wrapper = await render();
+
+    expect(asked()).toEqual([expect.objectContaining({ sort: 'EASIEST', minCoverage: 80 })]);
+    const next = wrapper.findAll('a').find((link) => link.text().includes('mediaBrowse.nextPage'));
+    expect(JSON.parse(next!.attributes('data-to')!).query).toMatchObject({ minCoverage: '80', cursor: 'NEXT' });
+  });
+
+  test('picking a minimum starts the list again', async () => {
+    route.query = { cursor: 'NEXT' };
+    const wrapper = await render();
+    await wrapper.get('[data-testid="media-more-filters-button"]').trigger('click');
+    await wrapper.get('[data-testid="media-filter-field-minCoverage"]').trigger('click');
+    await wrapper.get('[data-testid="media-filter-option-90"]').trigger('click');
+
+    const [{ query }] = push.mock.calls.at(-1) as [{ query: Record<string, unknown> }];
+    expect(query.minCoverage).toBe('90');
+    expect(query.cursor).toBeUndefined();
+  });
+
+  test('a visitor gets the usual catalogue', async () => {
+    userStore().isLoggedIn = false;
+    route.query = { sort: 'COVERAGE', minCoverage: '80' };
+    const wrapper = await render([title('a'), title('b')]);
+
+    expect(personal).not.toHaveBeenCalledWith(CATALOG, expect.anything());
+    expect(cardTitles(wrapper)).toEqual(['a', 'b']);
+  });
+
+  test('orders and filters my list here, where it is whole', async () => {
+    trackerConnected.value = true;
+    route.query = { sort: 'COVERAGE' };
+    const wrapper = await render();
+    await wrapper.get('[data-testid="media-more-filters-button"]').trigger('click');
+    await wrapper.get('[data-testid="media-filter-field-myList"]').trigger('click');
+    await wrapper.get('[data-testid="media-filter-option-ALL"]').trigger('click');
+    await flushPromises();
+
+    expect(cardTitles(wrapper)).toEqual(['other', 'mine']);
   });
 });
 

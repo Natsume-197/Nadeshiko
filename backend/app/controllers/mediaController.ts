@@ -1,3 +1,5 @@
+import type { Request, Response } from 'express';
+import { z } from 'zod/v4';
 import { escapeLikePattern } from '@lib/utils/escapeLikePattern';
 import { linkProgressForMedia } from '@app/services/tracker/service';
 import type {
@@ -11,7 +13,7 @@ import type {
 import type { SearchMedia } from 'generated/routes/search';
 import type { ListMediaQueryOutput } from 'generated/outputTypes';
 import type { t_ExternalId } from 'generated/models';
-import type { DeepPartial, EntityManager, SelectQueryBuilder } from 'typeorm';
+import { type DeepPartial, type EntityManager, In, type SelectQueryBuilder } from 'typeorm';
 import { CategoryType, Media, MediaExternalId, Segment } from '@app/models';
 import { MEDIA_INFO_CACHE } from '@app/models/Media';
 import {
@@ -29,8 +31,11 @@ import { sendBulkEsSyncJobs } from '@app/workers/esSyncQueue';
 import { requestSimilarityRebuild } from '@app/workers/mediaSimilarityQueue';
 import { InvalidRequestError } from '@app/errors';
 import { slugify, pickSlugSource, FALLBACK_SLUG } from '@lib/utils/slug';
+import { AppDataSource } from '@config/database';
+import { catalogCoverage } from '@app/services/media/catalogCoverage';
 import { fillCatalogStats } from '@app/services/media/catalogStats';
 import { findSynopsis } from '@app/services/media/synopsis';
+import { getCachedUserVocabulary } from '@app/services/vocabulary/repository';
 
 const DIFFICULTY_EASY_MAX = 3000;
 const DIFFICULTY_HARD_MIN = 3085;
@@ -205,6 +210,78 @@ async function listMediaRanked(query: ListMediaQueryOutput, respond: ListMediaRe
       totalSegments: globalStats.fullTotalSegments,
       totalEpisodes: globalStats.fullTotalEpisodes,
     },
+  });
+}
+
+const CatalogForReader = z.object({
+  take: z.number().int().min(1).max(40).default(20),
+  cursor: z.string().optional(),
+  category: z.enum(['ANIME', 'JDRAMA', 'YOUTUBE', 'AUDIOBOOK']).optional(),
+  genre: z.string().optional(),
+  tag: z.string().optional(),
+  studio: z.string().optional(),
+  difficulty: z.enum(['EASY', 'MEDIUM', 'HARD']).optional(),
+  length: z.enum(['SHORT', 'MEDIUM', 'LONG']).optional(),
+  sort: z.enum(['RECENT', 'EASIEST', 'HARDEST', 'SHORTEST', 'LONGEST', 'MOST_SENTENCES', 'COVERAGE']).optional(),
+  year: z.number().int().min(1).max(9999).optional(),
+  season: z.string().optional(),
+  format: z.string().optional(),
+  query: z.string().optional(),
+  minCoverage: z.number().min(0).max(100).default(0),
+});
+
+/**
+ * The catalogue for one reader: like `listMedia`, and it can also be ordered by how much of each title they
+ * understand, or leave out the titles they understand less than `minCoverage` of. Both look at the whole catalogue
+ * before cutting the page. The other orders, or the match with the name searched, decide between equals. A reader who
+ * has no known words yet gets the catalogue as `listMedia` gives it, and so does everyone until the words of the titles
+ * are stored (`title_figures`).
+ */
+export async function listMediaForReader(req: Request, res: Response): Promise<void> {
+  const user = req.user;
+  if (!user) {
+    res.status(401).json({ code: 'UNAUTHORIZED', detail: 'Sign in required.' });
+    return;
+  }
+  const parsed = CatalogForReader.safeParse(req.body ?? {});
+  if (!parsed.success) {
+    const issue = parsed.error.issues[0];
+    throw new InvalidRequestError(issue ? `${issue.path.join('.') || 'body'}: ${issue.message}` : 'Invalid request.');
+  }
+  const { sort, minCoverage, ...query } = parsed.data;
+  const skip = decodeOffsetCursor(cursorMatchesKind(query.cursor, 'offset') ? query.cursor : undefined);
+
+  const qb = Media.createQueryBuilder('media').select('media.id', 'id');
+  const name = (query.query ?? '').trim().toLowerCase();
+  if (name) applyMediaNameSearch(qb, name);
+  else applyCatalogSort(qb, sort === 'COVERAGE' ? undefined : sort);
+  applyCatalogFilters(qb, query);
+
+  const [rows, vocabulary] = await Promise.all([
+    qb.getRawMany<{ id: number }>(),
+    getCachedUserVocabulary(AppDataSource, user.id, user.vocabularyRevision ?? 0),
+  ]);
+  let ids = rows.map(({ id }) => id);
+  const personal = vocabulary.knownSet.size > 0 && (sort === 'COVERAGE' || minCoverage > 0);
+  const coverage = personal ? await catalogCoverage.of(AppDataSource, vocabulary) : null;
+  if (coverage?.size) {
+    const of = (id: number) => coverage.get(id) ?? -1;
+    if (minCoverage > 0) ids = ids.filter((id) => of(id) >= minCoverage);
+    if (sort === 'COVERAGE') ids.sort((a, b) => of(b) - of(a));
+  }
+
+  const page = ids.slice(skip, skip + query.take);
+  const found = new Map(
+    (await Media.find({ where: { id: In(page) }, relations: { externalIds: true } })).map((media) => [media.id, media]),
+  );
+  const mediaList = page.flatMap((id) => found.get(id) ?? []);
+  await fillCatalogStats(mediaList);
+  const next = skip + page.length;
+  const hasMore = next < ids.length;
+  res.json({
+    media: toMediaListDTO(mediaList),
+    filters: await Media.getBrowseFilters(query.category as CategoryType | undefined),
+    pagination: { hasMore, cursor: hasMore ? encodeOffsetCursor(next) : null },
   });
 }
 
