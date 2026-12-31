@@ -327,7 +327,6 @@ onBeforeUnmount(() => clearInterval(timer));
   </div>
 </template>
 <style scoped>
-.empty .action {margin:15px auto}
 .row{display:grid;grid-template-columns:minmax(180px,1fr) minmax(148px,19%) 160px 170px;align-items:center;gap:15px}
 .connection,.back,.state,.total{font-size:13px;color:var(--quiet);width:fit-content}
 .models { display:grid; grid-template-columns:minmax(0,1fr); gap:20px; font-size:14px; --border:color-mix(in srgb,currentColor 13%,transparent); --quiet:var(--ink-muted,#999); --tint:color-mix(in srgb,currentColor 5%,transparent); }
@@ -377,6 +376,7 @@ input {max-width:100%}
 .setup summary{cursor:pointer;font-weight:600}
 .setup[open] > * + * {margin-top:16px}
 .empty{padding:50px 10px;text-align:center}
+.empty .action {margin:15px auto}
 @media(max-width:950px){
 .row{grid-template-columns:minmax(0,1fr) 165px 140px}
 .num{display:none}
