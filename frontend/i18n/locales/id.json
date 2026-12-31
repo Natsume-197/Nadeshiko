@@ -3232,6 +3232,18 @@
       "study": "Tinjau"
     }
   },
+  "adminModels": {
+    "nav": "Model",
+    "title": "Model AI",
+    "titles": "Judul",
+    "corrections": "Koreksi aktif",
+    "review": "Perubahan untuk diperiksa",
+    "pending": "Pembaruan tertunda",
+    "search": "Cari judul",
+    "words": "Cari kata atau arti",
+    "error": "Data model gagal dimuat.",
+    "empty": "Tidak ada judul yang cocok."
+  },
   "adminLayout": {
     "sections": {
       "home": "Beranda",

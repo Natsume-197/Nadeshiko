@@ -3232,6 +3232,18 @@
       "study": "複習"
     }
   },
+  "adminModels": {
+    "nav": "模型",
+    "title": "AI 模型",
+    "titles": "作品",
+    "corrections": "生效的修正",
+    "review": "待檢查的變更",
+    "pending": "待處理的更新",
+    "search": "搜尋作品",
+    "words": "搜尋單字或釋義",
+    "error": "無法載入模型資料。",
+    "empty": "沒有符合的作品。"
+  },
   "adminLayout": {
     "sections": {
       "home": "首頁",

@@ -1,7 +1,7 @@
 import { modelReport } from '@app/services/admin/modelRelease';
 import type { Request, Response } from 'express';
 import { recordOf } from '@brigadasos/nadeshiko-shared/records';
-import { MAX_SAID_PLACES } from '@brigadasos/nadeshiko-shared/saidWords';
+import { MAX_SAID_PLACES, type ModelTitle } from '@brigadasos/nadeshiko-shared/saidWords';
 import { isPublicId, localeOf, readId } from '@app/controllers/studyRequest';
 import { InvalidRequestError, NotFoundError } from '@app/errors';
 import { Media } from '@app/models';
@@ -48,4 +48,33 @@ export async function setSaidWord(req: Request, res: Response): Promise<void> {
   const mediaId = await titleOf(body.media);
   await chooseSaidWord(AppDataSource, mediaId, places, to);
   res.json({ changes: await listSaidWords(AppDataSource, mediaId, localeOf(body.locale)) });
+}
+
+/** Model coverage across the catalog, independent of the admin's own decks. */
+export async function getModelTitles(_req: Request, res: Response): Promise<void> {
+  const titles: ModelTitle[] = await AppDataSource.query(`
+    WITH releases AS (
+      SELECT r.id, r.version, r.applied_at, r.indexed_at, (t->>'mediaId')::int AS media_id, t
+      FROM "WordModelRelease" r CROSS JOIN LATERAL jsonb_array_elements(r.report) t
+    ), latest AS (
+      SELECT DISTINCT ON (media_id) * FROM releases ORDER BY media_id, id DESC
+    ), published AS (
+      SELECT DISTINCT ON (media_id) media_id, version FROM releases
+      WHERE indexed_at IS NOT NULL ORDER BY media_id, indexed_at DESC
+    ), counts AS (
+      SELECT s.media_id, count(*)::int AS corrections
+      FROM "SegmentSaidWord" w JOIN "Segment" s ON s.id=w.segment_id
+      WHERE s.status='ACTIVE' AND w.source <> 'hand' GROUP BY s.media_id
+    )
+    SELECT m.public_id AS "publicId", coalesce(nullif(m.english_name,''),m.romaji_name,m.japanese_name) AS title,
+           m.japanese_name AS japanese, p.version,
+           CASE WHEN l.indexed_at IS NULL THEN l.version END AS pending,
+           l.applied_at IS NOT NULL AND l.indexed_at IS NULL AS indexing,
+           coalesce(c.corrections,0) AS corrections,
+           (SELECT count(*)::int FROM jsonb_array_elements(l.t->'changes') x WHERE (x->>'reviewed')::int > 0) AS review
+      FROM "Media" m LEFT JOIN latest l ON l.media_id=m.id LEFT JOIN published p ON p.media_id=m.id
+      LEFT JOIN counts c ON c.media_id=m.id
+     WHERE l.id IS NOT NULL OR c.media_id IS NOT NULL
+     ORDER BY (l.id IS NOT NULL AND l.indexed_at IS NULL) DESC, review DESC, title, m.id`);
+  res.json({ titles });
 }

@@ -3232,6 +3232,18 @@
       "study": "復習"
     }
   },
+  "adminModels": {
+    "nav": "モデル",
+    "title": "AIモデル",
+    "titles": "作品",
+    "corrections": "適用中の修正",
+    "review": "要確認の変更",
+    "pending": "保留中の更新",
+    "search": "作品を検索",
+    "words": "単語や意味を検索",
+    "error": "モデルのデータを取得できませんでした。",
+    "empty": "該当する作品はありません。"
+  },
   "adminLayout": {
     "sections": {
       "home": "ホーム",

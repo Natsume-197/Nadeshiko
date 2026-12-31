@@ -3232,6 +3232,18 @@
       "study": "复习"
     }
   },
+  "adminModels": {
+    "nav": "模型",
+    "title": "AI 模型",
+    "titles": "作品",
+    "corrections": "生效的修正",
+    "review": "待检查的更改",
+    "pending": "待处理的更新",
+    "search": "搜索作品",
+    "words": "搜索单词或释义",
+    "error": "无法加载模型数据。",
+    "empty": "没有匹配的作品。"
+  },
   "adminLayout": {
     "sections": {
       "home": "首页",

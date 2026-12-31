@@ -47,3 +47,14 @@ export interface ModelReport extends ModelImpact {
   status: 'preview' | 'indexing' | 'active';
   labels: Record<number, string>;
 }
+
+export interface ModelTitle {
+  publicId: string;
+  title: string;
+  japanese: string;
+  version: string | null;
+  pending: string | null;
+  indexing: boolean;
+  corrections: number;
+  review: number;
+}

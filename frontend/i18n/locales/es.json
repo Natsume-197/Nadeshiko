@@ -3232,6 +3232,18 @@
       "study": "Repasar"
     }
   },
+  "adminModels": {
+    "nav": "Modelos",
+    "title": "Modelos de IA",
+    "titles": "Títulos",
+    "corrections": "Correcciones activas",
+    "review": "Cambios para revisar",
+    "pending": "Actualizaciones pendientes",
+    "search": "Buscar títulos",
+    "words": "Buscar palabras o significados",
+    "error": "No se pudieron cargar los datos del modelo.",
+    "empty": "No hay títulos que coincidan."
+  },
   "adminLayout": {
     "sections": {
       "home": "Inicio",

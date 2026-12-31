@@ -3,6 +3,7 @@ import { onKeyStroke } from '@vueuse/core';
 import {
   mdiAccountGroupOutline,
   mdiBellOutline,
+  mdiBrain,
   mdiBookOpenPageVariantOutline,
   mdiCalendarSyncOutline,
   mdiCardsOutline,
@@ -34,7 +35,7 @@ import type { AdminTone } from '~/components/admin/ui/Badge.vue';
 import { useAdminTierPreview } from '~/composables/useAdminTierPreview';
 import { splitLocalePrefix } from '~/utils/routes';
 
-type RailSectionId = 'home' | 'inbox' | 'people' | 'communication' | 'system' | 'testing';
+type RailSectionId = 'home' | 'inbox' | 'people' | 'communication' | 'models' | 'system' | 'testing';
 
 interface NavPageItem {
   id: string;
@@ -201,6 +202,14 @@ const sections = computed<RailSection[]>(() => [
         },
       },
     ],
+  },
+  {
+    id: 'models',
+    label: t('adminModels.nav'),
+    icon: mdiBrain,
+    defaultTo: '/admin/models',
+    matchPrefixes: ['/admin/models'],
+    items: [{ id: 'models', label: t('adminModels.title'), to: '/admin/models', icon: mdiBrain }],
   },
   {
     id: 'system',

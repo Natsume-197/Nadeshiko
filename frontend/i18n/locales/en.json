@@ -3232,6 +3232,18 @@
       "study": "Review"
     }
   },
+  "adminModels": {
+    "nav": "Models",
+    "title": "AI models",
+    "titles": "Titles",
+    "corrections": "Active corrections",
+    "review": "Changes to check",
+    "pending": "Pending updates",
+    "search": "Search titles",
+    "words": "Search words or meanings",
+    "error": "Could not load model data.",
+    "empty": "No matching titles."
+  },
   "adminLayout": {
     "sections": {
       "home": "Home",

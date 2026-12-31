@@ -194,3 +194,12 @@ describe('versioned model updates', () => {
     expect((await list()).body.release.status).toBe('indexing');
   });
 });
+
+describe('admin model catalog', () => {
+  it('includes titles outside the admin’s decks and keeps the catalog private', async () => {
+    const titles = () => request(app).get('/v1/admin/said-words/titles');
+    expect((await titles()).body.titles).toContainEqual(expect.objectContaining({ publicId: media, corrections: 3 }));
+    signedIn = reader;
+    expect((await titles()).status).toBe(403);
+  });
+});
