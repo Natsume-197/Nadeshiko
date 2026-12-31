@@ -294,6 +294,7 @@ import {
   moveStudyDates,
   undoStudyDates,
 } from '@app/controllers/studyWorkloadController';
+import { modelStatus, modelAction, modelWorker } from '@app/controllers/modelJobsController';
 import { getModelTitles, getSaidWords, setSaidWord } from '@app/controllers/adminSaidWordsController';
 import { getStudyAhead } from '@app/controllers/studyOfflineController';
 import {
@@ -1381,6 +1382,9 @@ router.post(
 const saidWords = routesUnder('/v1/admin/said-words', requireSessionAuth, enforceSessionAdmin);
 saidWords('get', '', getSaidWords);
 saidWords('get', '/titles', getModelTitles);
+saidWords('get', '/jobs', modelStatus);
+saidWords('post', '/jobs', modelAction);
+routesUnder('/v1/model-worker')('post', '', modelWorker);
 saidWords('post', '', setSaidWord);
 
 export function mountRoutes(app: Application): Application {

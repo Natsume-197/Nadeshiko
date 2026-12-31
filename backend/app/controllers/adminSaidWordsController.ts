@@ -10,7 +10,7 @@ import { AppDataSource } from '@config/database';
 
 /** What our model changed in the words of a title, and what an admin chooses instead. */
 
-async function titleOf(raw: unknown): Promise<number> {
+export async function titleOf(raw: unknown): Promise<number> {
   const media = isPublicId(raw) ? await Media.findOne({ where: { publicId: raw }, select: { id: true } }) : null;
   if (!media) throw new NotFoundError('There is no such title');
   return media.id;
@@ -74,7 +74,7 @@ export async function getModelTitles(_req: Request, res: Response): Promise<void
            (SELECT count(*)::int FROM jsonb_array_elements(l.t->'changes') x WHERE (x->>'reviewed')::int > 0) AS review
       FROM "Media" m LEFT JOIN latest l ON l.media_id=m.id LEFT JOIN published p ON p.media_id=m.id
       LEFT JOIN counts c ON c.media_id=m.id
-     WHERE l.id IS NOT NULL OR c.media_id IS NOT NULL
+     WHERE l.id IS NOT NULL OR c.media_id IS NOT NULL OR EXISTS (SELECT FROM "Segment" s WHERE s.media_id=m.id AND s.status='ACTIVE' AND s.tokens IS NOT NULL)
      ORDER BY (l.id IS NOT NULL AND l.indexed_at IS NULL) DESC, review DESC, title, m.id`);
   res.json({ titles });
 }

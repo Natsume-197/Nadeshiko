@@ -109,7 +109,7 @@ async function countCards(db: EntityManager, report: ModelImpact[]) {
 }
 
 export async function prepareRelease(
-  db: DataSource,
+  db: DataSource | EntityManager,
   mediaIds: number[],
   version: string,
   words: FoundSaidWord[],
@@ -149,7 +149,7 @@ export async function prepareRelease(
       [dictionary],
     );
     if (valid.n !== dictionary.length) throw new Error('Unknown dictionary entry');
-    if (!mediaIds.every((id) => sentences.some((s) => s.media === id)))
+    if (words.length && !mediaIds.every((id) => sentences.some((s) => s.media === id)))
       throw new Error('Title has no predictions to compare');
     await countCards(manager, report);
     const fingerprint = createHash('sha256')

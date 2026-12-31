@@ -203,3 +203,84 @@ describe('admin model catalog', () => {
     expect((await titles()).status).toBe(403);
   });
 });
+
+import { AppDataSource } from '@config/database';
+import { client } from '@config/elasticsearch';
+import * as modelInputs from '@app/services/admin/modelPrompts';
+describe('PC scoring queue', () => {
+  const path = '/v1/admin/said-words/jobs';
+  const action = (action: string, body: object = {}) =>
+    request(app)
+      .post(path)
+      .send({ action, ...body });
+  const worker = (token: string, action: string, body: object = {}) =>
+    request(app)
+      .post('/v1/model-worker')
+      .set('X-Model-Worker', token)
+      .send({ action, ...body });
+  it.each(['approve', 'reject'])('requires admin to %s the exact preview', async (decision) => {
+    const transaction = vi
+      .spyOn(AppDataSource, 'transaction')
+      .mockImplementation(TestDataSource.transaction.bind(TestDataSource));
+    const refresh = vi.spyOn(client.indices, 'refresh').mockResolvedValue({} as never);
+    const ids = segments.map((s) => s.id);
+    await TestDataSource.query(
+      `UPDATE "Segment" SET tokens=jsonb_build_array(jsonb_build_object('b',0,'s',CASE WHEN id=$2 THEN 'すみません' ELSE 'すずめ' END)) WHERE id=ANY($1::int[])`,
+      [ids, ids[2]],
+    );
+    const input = vi.spyOn(modelInputs, 'prompts').mockResolvedValue(
+      ids.map((sid, i) => ({
+        sid,
+        id: i === 2 ? LIVE.id : SPARROW.id,
+        s: i === 2 ? 'すみません' : 'すずめ',
+        b: 0,
+        ja: '',
+        en: '',
+        m: title.media.id,
+        opts: [i === 2 ? LIVE.id : SPARROW.id, SORRY.id],
+      })),
+    );
+    try {
+      const { token } = (await action('register', { name: 'PC' })).body;
+      expect((await worker('bad', 'poll')).status).toBe(401);
+      const { id } = (await action('queue', { media })).body;
+      expect(id).toBeTruthy();
+      expect((await action('queue', { media })).status).toBe(400);
+      const first = (await worker(token, 'poll')).body;
+      expect(first.items).toHaveLength(3);
+      await action('pause', { id });
+      expect((await worker(token, 'submit', { ticket: first.ticket })).body.stale).toBe(true);
+      await action('resume', { id });
+      const { ticket } = (await worker(token, 'poll')).body;
+      expect((await worker(token, 'submit', { ticket, scores: [] })).status).toBe(400);
+      const result = await worker(token, 'submit', {
+        ticket,
+        scores: [
+          [1, 0.997],
+          [1, 0.9969],
+          [2, 1],
+        ],
+      });
+      expect(result.body).toMatchObject({ complete: true });
+      const preview = (await list()).body.release.id;
+      const status = (await request(app).get(path)).body;
+      expect(status.jobs[0]).toMatchObject({ id, status: 'review', release: preview });
+      expect(JSON.stringify(status)).not.toContain(token);
+      expect(bulkIndex).not.toHaveBeenCalled();
+      signedIn = reader;
+      expect((await action(decision, { id, preview })).status).toBe(403);
+      signedIn = admin;
+      expect((await action(decision, { id, preview: preview + 1 })).status).toBe(400);
+      bulkIndex.mockResolvedValue({ succeeded: 3, failed: 0 });
+      expect((await action(decision, { id, preview })).status).toBe(200);
+      expect((await list()).body.release?.status).toBe(decision === 'approve' ? 'active' : undefined);
+      expect(refresh).toHaveBeenCalledTimes(decision === 'approve' ? 1 : 0);
+      await action('revoke', { id: status.workers[0].id });
+      expect((await worker(token, 'poll')).status).toBe(401);
+    } finally {
+      transaction.mockRestore();
+      refresh.mockRestore();
+      input.mockRestore();
+    }
+  });
+});

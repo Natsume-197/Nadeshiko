@@ -19,6 +19,7 @@
 const HEADERS = [
   'req.headers.cookie',
   'req.headers.authorization',
+  'req.headers.x-model-worker',
   'req.headers.set-cookie',
   'req.headers.x-internal-proxy-auth',
   'req.headers.x-rate-limit-bypass',
