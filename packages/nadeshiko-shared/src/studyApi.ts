@@ -105,8 +105,8 @@ export interface StudyOptions {
   longestWait: number;
   /** Follows the clock of the device in use. */
   autoTimeZone: boolean;
-  /** Extra new words asked for on one study day, by the deck that brings them, with 0 for the cards of none. They are of
-   * that deck alone, as in Anki: they go away with it, and a new one begins with its usual amount. */
+  /** Extra new words asked for on one study day, by the deck that brings them, with 0 for the cards of none. That day has
+   * room for so many more, until its deck goes away. */
   extraNew: { day: number; decks: Record<number, number> } | null;
   /** After a break: at most this many reviews a day until what piled up is gone. */
   catchUp: { perDay: number; since: number } | null;
@@ -574,6 +574,8 @@ export interface StudyDeck {
   sources: StudySource[];
 }
 
+  /** It has new words beyond the ones of today, for who asks for more of them. */
+  more: boolean;
 export type StudySourceTarget =
   | { kind: 'kanji'; kanji: KanjiSelection }
   | { kind: 'word_set'; list: string }

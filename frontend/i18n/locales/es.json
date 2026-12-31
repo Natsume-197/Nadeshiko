@@ -4645,6 +4645,8 @@
     "settings": {
       "title": "Ajustes",
       "newPerDay": "Palabras nuevas al día",
+      "newPerDayAll": "Entre todos tus mazos",
+      "newPerDayDeck": "De tus {count} al día",
       "front": "Lo que ves primero",
       "frontWord": "Palabra",
       "frontSentence": "Frase",
@@ -5486,6 +5488,7 @@
       "name": "Nombre del mazo",
       "firstName": "Mi mazo",
       "done": "{name}: listo por hoy",
+      "newDone": "Ya viste tu palabra nueva de hoy | Ya viste tus {count} palabras nuevas de hoy",
       "sourcesOf": "Fuentes de {name}",
       "orSave": "O guarda en él palabras de cualquier frase",
       "fromAnki": "Por ahora, sus palabras vienen de Anki",

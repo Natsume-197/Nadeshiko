@@ -13,23 +13,28 @@ const deck = (own: Parameters<typeof studyDeck>[0] = {}) =>
 describe('about how many reviews a day', () => {
   const ahead = (...decks: Array<ReturnType<typeof deck>>) => reviewsAhead(decksAhead(usual, decks));
 
-  test('are those of the new words that all the decks bring', () => {
+  test('are those of the new words of a day, however many decks share them', () => {
     const one = ahead();
     expect(one).toBeGreaterThan(50);
     expect(ahead(deck())).toBe(one);
     // A deck without anything to learn from brings none.
     expect(ahead(deck(), deck({ settings: { newPerDay: 50 }, sources: [] }))).toBe(one);
-    expect(ahead(deck(), deck())).toBe(ahead(deck({ settings: { newPerDay: 20 } })));
+    expect(ahead(deck(), deck())).toBe(one);
+    expect(ahead(deck({ settings: { newPerDay: 50 } }))).toBe(one);
+    expect(ahead(deck({ settings: { newPerDay: 4 } }))).toBeLessThan(one);
+    expect(Math.abs(ahead(deck({ settings: { newPerDay: 4 } }), deck()) - one)).toBeLessThan(2);
     expect(ahead(deck({ settings: { newPerDay: 0 } }))).toBe(0);
   });
 
   test('are more for a deck that wants to remember more, and no more than each one has at most', () => {
     const own = ahead(deck({ settings: { retention: 0.95 } }));
     expect(own).toBeGreaterThan(ahead(deck()));
-    expect(Math.abs(ahead(deck(), deck({ settings: { retention: 0.95 } })) - own - ahead(deck()))).toBeLessThan(2);
-    expect(ahead(deck({ settings: { maxReviews: 5 } }), deck({ settings: { maxReviews: 7 } }))).toBe(12);
-    // As on the day itself, the room of one deck is not for the others.
-    expect(ahead(deck({ settings: { maxReviews: 5 } }), deck())).toBe(5 + ahead(deck()));
+    const half = { newPerDay: 5 };
+    const both = ahead(deck({ settings: half }), deck({ settings: { retention: 0.95 } }));
+    expect(Math.abs(both - (own + ahead(deck())) / 2)).toBeLessThan(2);
+    expect(ahead(deck({ settings: { ...half, maxReviews: 5 } }), deck({ settings: { maxReviews: 7 } }))).toBe(12);
+    // As on the day itself, the room for reviews of one deck is not for the others.
+    expect(ahead(deck({ settings: { ...half, maxReviews: 5 } }), deck())).toBe(5 + ahead(deck({ settings: half })));
   });
 });
 
@@ -38,11 +43,11 @@ test('each deck goes by the memory, the steps and the longest wait of the reader
   const options = { maxReviews: 80, learningSteps: [1, 10], relearningSteps: [5], longestWait: 60 } as StudyOptions;
   const now = settings({ newPerDay: 10, retention: 0.85, weights, options });
   const [same, own] = decksAhead(now, [
-    deck(),
+    deck({ settings: { newPerDay: 6 } }),
     deck({ settings: { newPerDay: 3, retention: 0.95, maxReviews: 0, learningSteps: [] } }),
   ]);
   const rules = { weights, retention: 0.85, learningSteps: [1, 10], relearningSteps: [5], maxIntervalDays: 60 };
-  expect(same).toMatchObject({ newPerDay: 10, maxReviews: 80, rules });
+  expect(same).toMatchObject({ newPerDay: 6, maxReviews: 80, rules });
   expect(own).toMatchObject({ newPerDay: 3, maxReviews: 0, rules: { ...rules, retention: 0.95, learningSteps: [] } });
 
   const [plain] = decksAhead(settings({ options: { fsrs: 7 } as StudyOptions }), []);
@@ -51,9 +56,13 @@ test('each deck goes by the memory, the steps and the longest wait of the reader
 
 test('the retention of the settings says nothing of decks that all have their own', () => {
   const own = deck({ settings: { retention: 0.95 } });
-  expect([[], [deck()], [own, deck()]].every(followsRetention)).toBe(true);
-  expect(followsRetention([own])).toBe(false);
-  expect(followsRetention([own, deck({ sources: [] })])).toBe(false);
+  const few = deck({ settings: { retention: 0.95, newPerDay: 4 } });
+  const follows = (...decks: Array<ReturnType<typeof deck>>) => followsRetention(usual, decks);
+  expect([follows(), follows(deck()), follows(few, deck())]).toEqual([true, true, true]);
+  expect(follows(own)).toBe(false);
+  expect(follows(own, deck({ sources: [] }))).toBe(false);
+  // The first one takes all the new words of the day.
+  expect(follows(own, deck())).toBe(false);
 });
 
 test('a day asked as text is the same day', () => {

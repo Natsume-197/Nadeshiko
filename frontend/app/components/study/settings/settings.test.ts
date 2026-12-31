@@ -505,7 +505,7 @@ describe('the page', () => {
     test('are not offered when they would all be the same', () => {
       const offers = (...asked: Parameters<typeof render>) => at(render(...asked), 'study-set-compare').exists();
       expect(offers()).toBe(true);
-      expect(offers(settings(), { decks: decksWith({ retention: 0.95 }, {}) })).toBe(true);
+      expect(offers(settings(), { decks: decksWith({ retention: 0.95, newPerDay: 4 }, {}) })).toBe(true);
       expect(offers(settings(), { decks: decksWith({ retention: 0.95 }) })).toBe(false);
       expect(offers(settings({ newPerDay: 0 }))).toBe(false);
     });
@@ -1332,8 +1332,8 @@ describe('the windows', () => {
     const { page, study, open, title } = render();
     await open(3);
     expect(title()).toBe('JLPT N5');
-    await change(page, 'study-deck-new', '25');
-    expect(study.setDeckSettings).toHaveBeenCalledWith(3, { newPerDay: 25 });
+    await change(page, 'study-deck-new', '5');
+    expect(study.setDeckSettings).toHaveBeenCalledWith(3, { newPerDay: 5 });
     expect(study.saveSettings).not.toHaveBeenCalled();
   });
 

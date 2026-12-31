@@ -5,6 +5,7 @@ import type { User } from '@app/models';
 import { saveReviews } from '@app/services/study/reviews';
 import {
   extraLeftOf,
+  extraNewOn,
   loadStudySettings,
   newLeftOf,
   nextReminder,
@@ -114,14 +115,12 @@ describe('settings', () => {
     expect(rulesOf(light).weekdayLoad).toEqual([0.5, 1, 1, 1, 1, 1, 1]);
   });
 
-  it('allow the extra words asked for only in their deck, on the day they were asked for', async () => {
+  it('allow the extra words asked for only on the day they were asked for', async () => {
     const plain = await loadStudySettings(TestDataSource, reader.id);
     const settings = { ...plain, options: { ...plain.options, extraNew: { day: 20_800, decks: { 7: 5, 0: 1 } } } };
 
-    expect([20_800, 20_801].map((day) => extraLeftOf(settings, day, 7, 2))).toEqual([3, 0]);
-    expect(extraLeftOf(settings, 20_800, 7, 9)).toBe(0);
-    // The one of another deck, and the one of the cards that are in none.
-    expect([8, null].map((deck) => extraLeftOf(settings, 20_800, deck, 0))).toEqual([0, 1]);
+    expect([20_800, 20_801].map((day) => extraNewOn(settings, day))).toEqual([{ 7: 5, 0: 1 }, {}]);
+    expect([2, 9].map((begun) => extraLeftOf(settings, 5, begun))).toEqual([3, 0]);
   });
 
   it('allow only the words saved by hand on a day set to "None", up to the amount of a day', async () => {

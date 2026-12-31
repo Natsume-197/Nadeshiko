@@ -11,7 +11,7 @@ import { atRandom, inSourceOrder, mostSaid, optionsFor, wantedWords } from './so
 import { loadSources, type SourceRow, wordStandings } from './sources';
 import { TAKEN_IN_ANKI } from './theirAnki';
 import { whatTheyUnderstand } from './unlock';
-import { type Day, daysOf, newLeftIn, newToday, opensToday } from './waiting';
+import { type Day, daysOf, newLeftIn, newLeftToday, newToday, opensToday } from './waiting';
 
 /** Which words come next: the ones that the reader saved by hand, and the ones that the sources of their decks give. */
 
@@ -205,6 +205,8 @@ export interface Supply {
   take: (deckId: number | null, room: number, at?: number) => Promise<NewWord[]>;
   /** How many of the saved ones are left there. */
   savedLeft: (deckId: number | null, at: number) => number;
+  /** These were only looked at, and can be taken again. */
+  putBack: (words: readonly NewWord[]) => void;
 }
 
 /** The words saved by hand that wait for their first review, by deck: as many as each one can bring in these days, and
@@ -249,6 +251,9 @@ export async function loadSupply(
     (saved.get(deckId) ?? []).filter((row) => row.due_at.getTime() <= at && !taken.has(row.word_id));
   return {
     savedLeft: (deckId, at) => waits(deckId, at).length,
+    putBack(words) {
+      for (const { wordId } of words) taken.delete(wordId);
+    },
     async take(deckId, room, at = Date.now()) {
       const words: NewWord[] = [];
       for (const row of waits(deckId, at)) {
@@ -269,8 +274,13 @@ export async function loadSupply(
 /** The decks in the order they give their words. The cards of none go last. */
 export const inOrder = (decks: readonly DeckRow[]): Array<number | null> => [...decks.map(({ id }) => id), null];
 
-/** The new words left for today, deck by deck: as many as each of them brings by itself, and the ones that the reader asked
- * for in it. `held` are the ones of each deck that a page has already. With `only`, the ones of that deck. */
+/** What is left of the new words of today, once a page has the `held` ones. */
+const leftBeside = (day: Day, held: ReadonlyMap<number | null, number>): number =>
+  newLeftToday(day) - [...held.values()].reduce((sum, count) => sum + count, 0);
+
+/** The new words left for today. The first deck brings as many as it can, and the next ones what the day still has room
+ * for. `held` are the ones of each deck that a page has already. With `only`, the ones of that deck: it has the whole
+ * room of the day, wherever it stands. */
 export async function newWordsToday(
   supply: Supply,
   day: Day,
@@ -280,26 +290,44 @@ export async function newWordsToday(
   const order = inOrder(day.decks);
   // The ones after it take no word that it has.
   const decks = only === null ? order : order.slice(0, order.indexOf(only) + 1);
+  const all = leftBeside(day, held);
   const words: NewWord[] = [];
   for (const deckId of decks) {
-    const room = newToday(day, deckId) - (held.get(deckId) ?? 0);
+    const room = Math.min(newToday(day, deckId) - (held.get(deckId) ?? 0), only === null ? all - words.length : all);
     if (room > 0) words.push(...(await supply.take(deckId, room)));
   }
   return only === null ? words : words.filter(({ deckId }) => deckId === only);
 }
 
-/** The new words that come later today, in the decks that bring none until their reviews are done. The `supply` has given
- * the ones of now already. */
+/** How many new words each deck would bring now if the reader opened that one: the same as a session of it. Together they
+ * can be more than the day has. The `supply` keeps them all. */
+export async function newWordsOfEach(supply: Supply, day: Day): Promise<ReadonlyMap<number | null, number>> {
+  const each = new Map<number | null, number>();
+  const seen: NewWord[] = [];
+  for (const deckId of inOrder(day.decks)) {
+    const room = newToday(day, deckId);
+    const words = room > 0 ? await supply.take(deckId, room) : [];
+    each.set(deckId, words.length);
+    seen.push(...words);
+  }
+  supply.putBack(seen);
+  return each;
+}
+
+/** The new words that come later today, in the decks that bring none until their reviews are done, once the ones of `now`
+ * have taken theirs. The `supply` has given those already. */
 export async function newWordsLater(
   supply: Supply,
   day: Day,
   held: ReadonlyMap<number | null, number>,
   only: number | null,
+  now: number,
 ): Promise<NewWord[]> {
+  const all = leftBeside(day, held) - now;
   const words: NewWord[] = [];
   for (const deckId of only === null ? inOrder(day.decks) : [only]) {
     if (!opensToday(day, deckId)) continue;
-    const room = newLeftIn(day, deckId) - (held.get(deckId) ?? 0);
+    const room = Math.min(newLeftIn(day, deckId) - (held.get(deckId) ?? 0), all - words.length);
     if (room > 0) words.push(...(await supply.take(deckId, room)));
   }
   return words;
@@ -337,12 +365,17 @@ export async function newWordsOn(
   day: number,
   willStop: (deckId: number | null) => boolean,
 ): Promise<NewWord[]> {
+  const order = inOrder(decks);
+  const usual = by.settingsOf(null);
+  const at = Date.parse(startOfDay(usual, day));
+  const saved = order.reduce<number>((sum, deckId) => sum + supply.savedLeft(deckId, at), 0);
+  const all = newLeftOf(usual, day, 0, saved);
   const words: NewWord[] = [];
-  for (const deckId of inOrder(decks)) {
+  for (const deckId of order) {
     if (willStop(deckId)) continue;
-    const settings = by.settingsOf(deckId);
-    const at = Date.parse(startOfDay(settings, day));
-    words.push(...(await supply.take(deckId, newLeftOf(settings, day, 0, supply.savedLeft(deckId, at)), at)));
+    const own = newLeftOf(by.settingsOf(deckId), day, 0, supply.savedLeft(deckId, at));
+    const room = Math.min(own, all - words.length);
+    if (room > 0) words.push(...(await supply.take(deckId, room, at)));
   }
   return words;
 }

@@ -4645,6 +4645,8 @@
     "settings": {
       "title": "Settings",
       "newPerDay": "New words a day",
+      "newPerDayAll": "Across all your decks",
+      "newPerDayDeck": "Out of your {count} a day",
       "front": "What you see first",
       "frontWord": "Word",
       "frontSentence": "Sentence",
@@ -5486,6 +5488,7 @@
       "name": "Deck name",
       "firstName": "My deck",
       "done": "{name} is done for today",
+      "newDone": "You've had your new word for today | You've had your {count} new words for today",
       "sourcesOf": "Sources of {name}",
       "orSave": "Or save words to it from any sentence",
       "fromAnki": "For now, its words come from Anki",

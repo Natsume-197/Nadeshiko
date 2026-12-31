@@ -4645,6 +4645,8 @@
     "settings": {
       "title": "設定",
       "newPerDay": "每天的新單字",
+      "newPerDayAll": "所有牌組合計",
+      "newPerDayDeck": "占每天 {count} 個中的數量",
       "front": "先看到什麼",
       "frontWord": "單字",
       "frontSentence": "句子",
@@ -5486,6 +5488,7 @@
       "name": "牌組名稱",
       "firstName": "我的牌組",
       "done": "{name} 今天已完成",
+      "newDone": "今天的 {count} 個新單字已學完",
       "sourcesOf": "{name} 的來源",
       "orSave": "也可以從任何句子儲存單字到這裡",
       "fromAnki": "目前，單字來自 Anki",

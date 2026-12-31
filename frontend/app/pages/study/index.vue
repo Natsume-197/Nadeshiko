@@ -99,11 +99,11 @@ const first = useFirstCards(() => {
   return isAny ? JSON.stringify([settings.value, summary.value, anki.decks.value]) : null;
 });
 
-async function studyMore(count: number) {
+async function studyMore(count: number, deck?: number) {
   starting.value = true;
-  const saved = await study.askForMore(count);
+  const saved = await study.askForMore(count, deck);
   starting.value = false;
-  if (saved) await router.push(localePath('/study/review'));
+  if (saved) await router.push(localePath(deck === undefined ? '/study/review' : `/study/review?deck=${deck}`));
 }
 
 const { last, undo } = useSessionUndo();
@@ -213,6 +213,7 @@ useComingBack(() => {
         :coming="isComing"
         class="study__decks"
         @near="first.prepare"
+        @more="(deck, count) => studyMore(count, deck.id)"
         @create="newDeck = {}"
         @toggle="open.toggle($event.id)"
         @settings="windows?.settings($event)"

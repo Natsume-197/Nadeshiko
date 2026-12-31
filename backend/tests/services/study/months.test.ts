@@ -623,7 +623,7 @@ async function dayOfDecks(life: Life) {
   return { from, rows };
 }
 
-/** The day so far: no deck went over what it can have, wherever its cards went after, and the start page counts what there
+/** The day so far: neither a deck nor all of them together went over what they can have, wherever its cards went after, and the start page counts what there
  * is. A deck can have had more before they came, with other settings or on a device that was away, but gets none on top. */
 async function checkDay(life: Life, before: Awaited<ReturnType<typeof dayOfDecks>>) {
   const settings = await life.settings();
@@ -636,11 +636,18 @@ async function checkDay(life: Life, before: Awaited<ReturnType<typeof dayOfDecks
       life.wrong('too many reviews', { row, had, options });
     }
   }
+  const freshIn = (rows: typeof done) => rows.reduce((sum, { fresh }) => sum + fresh, 0);
+  const hadAll = before.from === from ? freshIn(before.rows) : 0;
+  if (life.now >= life.mixedUntil && freshIn(done) > Math.max(settings.newPerDay, hadAll)) {
+    life.wrong('too many new words in all', { done, hadAll, newPerDay: settings.newPerDay });
+  }
   const { today, counts, decks } = await studySummary(TestDataSource, life.user, settings);
   const answers = done.reduce((sum, row) => sum + row.answers, 0);
   if (today.answers !== answers) life.wrong('the answers of today', { told: today.answers, answers });
   const inDecks = (what: 'fresh' | 'learning' | 'due') => decks.reduce((sum, deck) => sum + deck.today[what], 0);
-  if (inDecks('fresh') !== counts.newLeft || inDecks('due') + inDecks('learning') !== counts.due + counts.later) {
+  // Each deck says what it would bring by itself, and the day has room for no more than its own amount.
+  const isShared = inDecks('fresh') >= counts.newLeft && decks.every((deck) => deck.today.fresh <= counts.newLeft);
+  if (!isShared || inDecks('due') + inDecks('learning') !== counts.due + counts.later) {
     life.wrong('the decks do not add up', { counts, decks: decks.map((deck) => deck.today) });
   }
 }

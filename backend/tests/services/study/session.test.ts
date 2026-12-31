@@ -451,7 +451,7 @@ describe('the cards that a page has beforehand', () => {
 
   it('come from the decks that have words today, as many of each', async () => {
     await all();
-    const { deck: other } = await seedDeck(reader.id);
+    const { deck: other } = await seedDeck(reader.id, [], { settings: { newPerDay: 1 } });
     const save = [YABAI, NOMU].map(({ id, kana }) => ({
       wordId: id,
       reading: kana[0] ?? '',
@@ -459,7 +459,7 @@ describe('the cards that a page has beforehand', () => {
       deckId: other,
     }));
     await addCards(TestDataSource, reader.id, save);
-    await updateStudySettings(TestDataSource, reader.id, { newPerDay: 1 });
+    await updateStudySettings(TestDataSource, reader.id, { newPerDay: 2 });
 
     const { cards, reserve } = await ask({ reserve: 2 });
     expect(cards.map((card) => [card.key, card.deck])).toEqual([

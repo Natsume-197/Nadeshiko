@@ -125,6 +125,7 @@ export function studyDeck(overrides: Partial<StudyDeck> = {}): StudyDeck {
     known: 100,
     anki: null,
     looks: false,
+    more: false,
     settings: {},
     sources: [studySource()],
     ...overrides,

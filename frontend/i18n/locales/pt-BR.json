@@ -4645,6 +4645,8 @@
     "settings": {
       "title": "Ajustes",
       "newPerDay": "Palavras novas por dia",
+      "newPerDayAll": "Somando todos os seus baralhos",
+      "newPerDayDeck": "Das suas {count} por dia",
       "front": "O que você vê primeiro",
       "frontWord": "Palavra",
       "frontSentence": "Frase",
@@ -5486,6 +5488,7 @@
       "name": "Nome do baralho",
       "firstName": "Meu baralho",
       "done": "{name}: pronto por hoje",
+      "newDone": "Você já viu sua palavra nova de hoje | Você já viu suas {count} palavras novas de hoje",
       "sourcesOf": "Fontes de {name}",
       "orSave": "Ou salve nele palavras de qualquer frase",
       "fromAnki": "Por enquanto, as palavras vêm do Anki",

@@ -11,7 +11,7 @@ import { pickScenes } from './scenes';
 import { sceneReader, type StudyReader, vocabularyOf } from './session';
 import { todayOf, type StudySettings, dayOf, startOfDay } from './settings';
 import { byDeck, loadDecks } from './decks';
-import { loadSupply, newWordsOn, newWordsToday, type NewWord } from './newWords';
+import { loadSupply, newWordsOfEach, newWordsOn, newWordsToday } from './newWords';
 import { describeSources } from './sources';
 import { comesUp } from './cards';
 import { decksWithLooks } from './own/looks';
@@ -223,6 +223,7 @@ async function whatWaits(db: DataSource, reader: StudyReader, settings: StudySet
       [reader.id],
     ) as Promise<Array<{ cards: number; next: Date | null }>>,
   ]);
+  const each = await newWordsOfEach(supply, day);
   const words = await newWordsToday(supply, day);
   const today = reviewsToday(day);
   const tomorrow = reviewsTomorrow(day, today);
@@ -239,7 +240,7 @@ async function whatWaits(db: DataSource, reader: StudyReader, settings: StudySet
     nextDueAt: counts.due > 0 ? null : (all?.next?.getTime() ?? null),
     cards: all?.cards ?? 0,
     /** What it all comes from, for whoever says more of it. */
-    from: { vocabulary, day, pace, words, next, supply },
+    from: { vocabulary, day, pace, words, each, next, supply },
   };
 }
 
@@ -251,12 +252,12 @@ export const studyWaiting = whatWaits;
 function numbersOf(
   day: Day,
   pace: StudyPace,
-  words: readonly NewWord[],
+  each: ReadonlyMap<number | null, number>,
   reviews: ReturnType<typeof reviewsToday>,
   deckId: number,
 ): DeckNumbers {
   const { learning: now, later } = day.waiting.of(deckId);
-  const fresh = words.filter((word) => word.deckId === deckId).length;
+  const fresh = each.get(deckId) ?? 0;
   const [learning, due] = [now + later, reviews.of(deckId)];
   return { fresh, learning, due, minutes: estimateMinutes(pace, learning + due, fresh) };
 }
@@ -267,7 +268,7 @@ export async function studySummary(
   settings: StudySettings,
 ): Promise<StudySummary> {
   const { from, ...waits } = await whatWaits(db, reader, settings);
-  const { vocabulary, day, pace, words, next, supply } = from;
+  const { vocabulary, day, pace, each, next, supply } = from;
   const [plus, sources, cards, withLooks, inAnki, [today], [first]] = await Promise.all([
     hasPlus(reader),
     describeSources(db, reader, vocabulary),
@@ -292,32 +293,29 @@ export async function studySummary(
     ) as Promise<Array<{ at: Date }>>,
   ]);
   const reviews = reviewsToday(day);
+  // What tomorrow has already taken could be asked for today too.
+  const hasMore = new Set<number>();
+  for (const { id } of day.decks) {
+    if (next.some(({ deckId }) => deckId === id) || (await supply.take(id, 1)).length > 0) hasMore.add(id);
+  }
   const decks = day.decks.map(
     ({ id, name, own, ankiDeckId }): StudyDeck => ({
       id,
       name,
-      today: numbersOf(day, pace, words, reviews, id),
+      today: numbersOf(day, pace, each, reviews, id),
       ...(cards.get(id) ?? { cards: 0, known: 0 }),
       anki: ankiDeckId,
       looks: withLooks.has(id),
+      more: hasMore.has(id) && !isStoppedNow(day, id),
       settings: own,
       sources: sources.filter((source) => source.deck === id).map(({ deck: _deck, ...source }) => source),
     }),
   );
-  // What tomorrow has already taken could be asked for today too.
-  const hasMore = async (id: number) =>
-    next.some(({ deckId }) => deckId === id) || (await supply.take(id, 1)).length > 0;
-  const more = async () => {
-    for (const { id } of day.decks) {
-      if (!isStoppedNow(day, id) && (await hasMore(id))) return true;
-    }
-    return false;
-  };
-  const newWait = async () => {
+  const newWait = () => {
     const usual = { ...day, by: withoutCatchUp(day) };
     let waits: StudySummary['newWait'] = null;
     for (const { id } of day.decks) {
-      if (!isStoppedNow(day, id) || newLeftIn(usual, id) === 0 || !(await hasMore(id))) continue;
+      if (!isStoppedNow(day, id) || newLeftIn(usual, id) === 0 || !hasMore.has(id)) continue;
       const { catchUp, pauseNewAbove } = day.by.settingsOf(id).options;
       // A catch-up is over too on the day that everything fits.
       if (catchUp === null && pauseNewAbove !== 'day') return 'fewer';
@@ -332,8 +330,8 @@ export async function studySummary(
     pace,
     decks,
     saved: day.waiting.all.saved,
-    more: await more(),
-    newWait: await newWait(),
+    more: decks.some(({ more }) => more),
+    newWait: newWait(),
     today: {
       answers: (today?.answers ?? 0) + (inAnki.today?.answers ?? 0),
       words: (today?.words ?? 0) + (inAnki.today?.words ?? 0),

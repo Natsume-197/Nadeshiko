@@ -453,7 +453,7 @@ export async function nextStudyCards(
     dueSlots(db, reader.id, day, asked, left.rooms, limit),
     newWordsToday(supply, day, held, deck),
   ]);
-  const later = await newWordsLater(supply, day, held, deck);
+  const later = await newWordsLater(supply, day, held, deck, words.length);
   const dueLeft = left.learning + left.reviews;
   const newLeft = words.length;
   const { newPlace } = settings.options;

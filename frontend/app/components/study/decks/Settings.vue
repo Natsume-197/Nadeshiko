@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { mdiChevronRight } from '@mdi/js';
-import { MAX_NEW_PER_DAY, MAX_RETENTION, MIN_RETENTION } from '@brigadasos/nadeshiko-shared/study';
+import { MAX_RETENTION, MIN_RETENTION } from '@brigadasos/nadeshiko-shared/study';
 import { OPTION_LIMITS, profileOf } from '@brigadasos/nadeshiko-shared/studyApi';
 import type { DeckSettings, DeckSettingsPatch, StudySettings } from '~/utils/study';
 import { type Deck, isAsInAnki, isOnlyAnki } from '~/utils/studyDecks';
@@ -28,6 +28,8 @@ const own = <K extends Key>(key: K) =>
   computed({ get: () => nowOf(key), set: (value: Of<K>) => set(key, value) });
 
 const newPerDay = own('newPerDay');
+/** More than the whole day has would change nothing. One that was chosen before stays until they lower it. */
+const mostNew = computed(() => Math.max(general.value.newPerDay, newPerDay.value));
 const maxReviews = own('maxReviews');
 const pauseNewAbove = own('pauseNewAbove');
 const slipPause = own('slipPause');
@@ -89,9 +91,9 @@ const isOwn = (key: Key) => isOwnWay(props.deck.settings, general.value, key);
   <div class="deck-settings">
     <template v-if="!isOnlyAnki(deck)">
       <StudyGroup :title="t('study.settings.limits')">
-        <StudyLine :name="t('study.settings.newPerDay')">
+        <StudyLine :name="t('study.settings.newPerDay')" :about="t('study.settings.newPerDayDeck', { count: usual.newPerDay })">
           <template v-if="isOwn('newPerDay')" #note><StudyDefault :value="usual.newPerDay" @back="set('newPerDay', null)" /></template>
-          <StudyStepper v-model="newPerDay" :label="t('study.settings.newPerDay')" :min="0" :max="MAX_NEW_PER_DAY" :step="5" data-testid="study-deck-new" />
+          <StudyStepper v-model="newPerDay" :label="t('study.settings.newPerDay')" :min="0" :max="mostNew" :step="5" data-testid="study-deck-new" />
         </StudyLine>
         <StudyLine :name="t('study.settings.maxReviews')">
           <template v-if="isOwn('maxReviews')" #note><StudyDefault :value="usual.maxReviews" @back="set('maxReviews', null)" /></template>

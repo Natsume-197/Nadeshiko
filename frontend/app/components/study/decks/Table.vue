@@ -16,6 +16,8 @@ const props = defineProps<{
 const emit = defineEmits<{
   /** They are about to study it. */
   near: [deck: Deck];
+  /** So many more of its new words, today. */
+  more: [deck: Deck, count: number];
   create: [];
   toggle: [deck: Deck];
   settings: [deck: Deck];
@@ -77,6 +79,7 @@ const notesFor = (deck: Deck) => [
         :busy="busy"
         :coming="coming"
         @near="emit('near', deck)"
+        @more="emit('more', deck, $event)"
         @toggle="emit('toggle', deck)"
         @settings="emit('settings', deck)"
         @add="emit('add', deck)"

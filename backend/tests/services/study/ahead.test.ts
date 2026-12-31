@@ -157,22 +157,21 @@ describe('what each day has room for', () => {
     const { deck: other } = await seedDeck(reader.id, [], { name: 'Other', settings: { maxReviews: 3, newPerDay: 2 } });
     await have([null, null, null, 0]);
     await have([null, null, null, 0], 4, other);
-    await set({}, { newPerDay: 1 });
+    await set({}, { newPerDay: 3 });
 
     const { days, decks } = await ahead();
 
     expect(days.map(({ rooms }) => rooms)).toEqual([{ [other]: 3 }, { [other]: 3 }, { [other]: 3 }]);
-    // A deck whose words are over brings no more.
-    expect(days.map(({ fresh }) => fresh)).toEqual([
-      { [deck]: 1, [other]: 2 },
-      { [deck]: 1, [other]: 1 },
-      { [deck]: 1 },
-    ]);
+    // The first one brings its own amount, and the next one what the day still has room for.
+    expect(days.map(({ fresh }) => fresh)).toEqual([{ [other]: 2, [deck]: 1 }, { [other]: 1, [deck]: 2 }, {}]);
     expect(decks).toEqual([{ id: other, settings: { maxReviews: 3, newPerDay: 2 } }]);
   });
 
   it('is no new words for a deck where too many reviews wait, and on a day off only the ones the reader saved', async () => {
-    const { deck: other } = await seedDeck(reader.id, [], { name: 'Other', settings: { pauseNewAbove: 0 } });
+    const { deck: other } = await seedDeck(reader.id, [], {
+      name: 'Other',
+      settings: { pauseNewAbove: 0, newPerDay: 1 },
+    });
     const words = manyWords(15).slice(12);
     await storeWords(words);
     await TestDataSource.query(
@@ -180,17 +179,20 @@ describe('what each day has room for', () => {
        ON CONFLICT (slug) DO UPDATE SET word_ids = $1, word_count = 3`,
       [words.map(({ id }) => id)],
     );
-    const { deck: list } = await seedDeck(reader.id, [{ kind: 'word_set', list: 'jlpt-n5' }], { name: 'List' });
+    const { deck: list } = await seedDeck(reader.id, [{ kind: 'word_set', list: 'jlpt-n5' }], {
+      name: 'List',
+      settings: { newPerDay: 1 },
+    });
     await have([null, null, null, 1, 1, 1]);
     await have([null, null, null, 1, 1, 1], 6, other);
     const weekdayLoad = [1, 1, 1, 1, 1, 1, 1];
     weekdayLoad[studyWeekday(today + 2)] = 0;
-    await set({ weekdayLoad, pauseNewAbove: 2 }, { newPerDay: 1 });
+    await set({ weekdayLoad, pauseNewAbove: 2 }, { newPerDay: 3 });
 
     expect((await ahead()).days.map(({ fresh }) => fresh)).toEqual([
       { [list]: 1, [deck]: 1, [other]: 1 },
       { [list]: 1, [other]: 1 },
-      { [deck]: 1, [other]: 1 },
+      { [deck]: 2, [other]: 1 },
     ]);
   });
 });

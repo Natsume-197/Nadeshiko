@@ -228,7 +228,7 @@ export async function askForMoreStudyWords(req: Request, res: Response): Promise
   const count = MORE_WORDS.find((one) => one === body.count);
   if (!count) throw new InvalidRequestError(`count must be one of ${MORE_WORDS.join(', ')}`);
   const settings = await settingsFor(user.id, body.timeZone);
-  res.json({ settings: await askForMoreWords(AppDataSource, user, settings, count) });
+  res.json({ settings: await askForMoreWords(AppDataSource, user, settings, count, readId(body.deck)) });
 }
 
 /** A dictionary word as the site names it, under the id its card has. */

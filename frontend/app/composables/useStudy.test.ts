@@ -136,6 +136,13 @@ describe('askForMore', () => {
     expect(study.settings.value?.options.extraNew).toEqual({ day: 20_522, decks: { 3: 10 } });
   });
 
+  test('can be of one deck', async () => {
+    const study = useStudy();
+    await study.load();
+    await study.askForMore(10, 3);
+    expect(calls).toEqual([['POST /more', expect.objectContaining({ count: 10, deck: 3 })]]);
+  });
+
   test('says so when there was no way to add them', async () => {
     const study = useStudy();
     await study.load();
