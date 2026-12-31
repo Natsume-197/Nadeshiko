@@ -3,6 +3,7 @@ import { beforeEach, expect, test, vi } from 'vitest';
 import { studyI18n } from '../../test/study-i18n';
 import { scene, studyCard } from '../../test/study-fixtures';
 import type { RestingCards } from '~/utils/study';
+import { hasChangedSince } from '~/utils/studyChanges';
 import { useCardActions } from './useCardActions';
 
 vi.mock('~/utils/apiError', () => ({ handleApiError: vi.fn() }));
@@ -68,6 +69,14 @@ test('many cards go 500 at a time, and one Undo takes back all of them', async (
   expect(line).toEqual({ message: 'Undone' });
   expect(cards.changes.value).toBe(2);
   expect(sent.every(({ body }) => body.reader === 7 && body.existing)).toBe(true);
+});
+
+test('what was read before is old, even of a page that is not there any more', async () => {
+  const before = Date.now() - 1;
+  localStorage.clear();
+  const cards = useCardActions(vi.fn());
+  await cards.act('suspend', keys(1));
+  expect(hasChangedSince(before)).toBe(true);
 });
 
 test('cards started over are taken back by the answers that did it', async () => {

@@ -16,8 +16,12 @@ const props = defineProps<{
   /** Where it stands among the decks. */
   place: { at: number; of: number };
   busy: boolean;
+  /** How many cards it has for today is on its way. */
+  coming: boolean;
 }>();
 const emit = defineEmits<{
+  /** They are about to study it. */
+  near: [];
   toggle: [];
   settings: [];
   add: [];
@@ -39,8 +43,9 @@ const { formatNumber } = useFormat();
 const localePath = useLocalePath();
 const say = useActionToast();
 const panel = useId();
+const near = useHoverIntent(() => emit('near'));
 
-const can = computed(() => canStudy(props.deck, props.summary, Date.now(), earlyFor(props.settings)));
+const can = computed(() => props.coming || canStudy(props.deck, props.summary, Date.now(), earlyFor(props.settings)));
 /** There is nothing in it to be done with, nor to say that is done. */
 const isBare = computed(() => props.deck.cards === 0 && props.deck.sources.length === 0 && !props.deck.view);
 function press() {
@@ -69,10 +74,11 @@ useDragOrder(list, { isOn: () => isInOrder.value && !props.busy, move });
         <UiBaseIcon :path="mdiChevronRight" w="w-5" h="h-5" :size="20" />
       </button>
       <!-- In Anki a deck is studied by its name. Here the whole row does it. -->
-      <NuxtLink v-if="can" :to="localePath(`/study/review?deck=${deck.id}`)" class="deck__name" draggable="false" data-testid="study-deck-start"><span>{{ deck.name }}</span></NuxtLink>
+      <NuxtLink v-if="can" :to="localePath(`/study/review?deck=${deck.id}`)" class="deck__name" draggable="false" data-testid="study-deck-start" v-on="near"><span>{{ deck.name }}</span></NuxtLink>
       <button v-else type="button" class="deck__name" data-testid="study-deck-start" @click="press"><span>{{ deck.name }}</span></button>
       <p v-for="{ kind, name } in COUNTS" :key="kind" class="deck__count" :class="deck.today[kind] > 0 ? `is-${kind}` : 'is-zero'">
-        <span class="sr-only">{{ t(name) }}: </span>{{ formatNumber(deck.today[kind]) }}
+        <span v-if="coming" class="nd-study-bone deck__coming" />
+        <template v-else><span class="sr-only">{{ t(name) }}: </span>{{ formatNumber(deck.today[kind]) }}</template>
       </p>
       <!-- While it is being kept only here, nothing else can be done with it. -->
       <StudyDecksDeckMenu :deck="deck" :place="place" :busy="busy || Boolean(deck.view?.leaving)" class="deck__menu" @settings="emit('settings')" @add="emit('add')" @rename="emit('rename')" @move="emit('move', $event)" @remove="emit('remove')" />
@@ -183,6 +189,11 @@ useDragOrder(list, { isOn: () => isInOrder.value && !props.busy, move });
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   text-align: center;
+}
+
+.deck__coming {
+  width: 20px;
+  margin-inline: auto;
 }
 
 .is-fresh {

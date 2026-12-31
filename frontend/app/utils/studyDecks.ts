@@ -3,7 +3,15 @@ import type { AnkiKeptDeck } from '@brigadasos/nadeshiko-shared/ankiKept';
 import { DEFAULT_LEARN_AHEAD_MINUTES, LEARN_AHEAD_MS } from '@brigadasos/nadeshiko-shared/study';
 import type { SourceEpisodes, SourceOptions, SourceWordsView } from '@brigadasos/nadeshiko-shared/studyApi';
 import { isAudiobook, isYoutube } from '~/utils/media';
-import type { DeckNumbers, SourceName, StudyDeck, StudySettings, StudySource, StudySummary } from '~/utils/study';
+import type {
+  DeckNumbers,
+  SourceName,
+  StudyDeck,
+  StudyGlance,
+  StudySettings,
+  StudySource,
+  StudySummary,
+} from '~/utils/study';
 
 /** The decks of the start page. Each one has the sources that give it new words, and can have a deck of the reader's Anki
  * in it, whose cards are its own. */
@@ -97,6 +105,13 @@ export function ankiToday({ status, counts, minutes }: AnkiDeckView): DeckNumber
 /** What there is today, with the decks of their Anki. */
 export const allToday = (summary: StudySummary, anki: readonly AnkiDeckView[]): DeckNumbers =>
   anki.map(ankiToday).reduce(plus, wordsToday(summary));
+
+/** The same as the header of the site says it. Null for who does not study. */
+export function glanceOf(summary: StudySummary, anki: readonly AnkiDeckView[]): Omit<StudyGlance, 'picture'> | null {
+  if (summary.decks.length === 0 && summary.cards === 0) return null;
+  const { fresh, learning, due, minutes } = allToday(summary, anki);
+  return { fresh, due: learning + due, minutes: summary.behind ? null : minutes };
+}
 
 /** The cards that decks of their Anki have waiting. Only those that are ready give any. */
 export const leftInAnki = (decks: readonly AnkiDeckView[]): number =>

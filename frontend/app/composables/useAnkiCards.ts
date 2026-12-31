@@ -1,6 +1,7 @@
 import type { AnkiDeckState } from '@brigadasos/nadeshiko-shared/ankiDeck';
 import { givenInterval } from '@brigadasos/nadeshiko-shared/study';
 import { studyDayOf } from '@brigadasos/nadeshiko-shared/studyDay';
+import type { FirstCards } from '~/composables/useFirstCards';
 import type { ReviewSource } from '~/composables/useReviewSession';
 import { ankiDeckApi, type DeckAnswer, type DeckCard, deckCards, deckOutbox, isDeckCard } from '~/utils/ankiDeck';
 import type { StudySettings } from '~/utils/study';
@@ -17,6 +18,7 @@ export function useAnkiCards({
   reader,
   isWanted,
   only,
+  first,
   session,
   onSettings,
 }: {
@@ -25,6 +27,8 @@ export function useAnkiCards({
   isWanted: boolean;
   /** The only deck to study, by its number among all of theirs. */
   only?: number;
+  /** The first ones, when they were asked for before it. */
+  first?: FirstCards['anki'];
   /** The one they are in. */
   session: () => {
     current: { readonly value: { key: string } | null };
@@ -72,7 +76,7 @@ export function useAnkiCards({
     isOn: () => isThere.value !== false && isWanted,
     refillAt: REFILL_AT,
     async ask({ all }) {
-      const { settings, ...dealt } = await ankiDeckApi.session(all, only, reader);
+      const { settings, ...dealt } = (await first?.(all)) ?? (await ankiDeckApi.session(all, only, reader));
       onSettings(settings);
       isThere.value = dealt.ready;
       load = new Map(Object.entries(dealt.load ?? {}).map(([deck, days]) => [Number(deck), new Map(days)]));
@@ -101,11 +105,7 @@ export function useAnkiCards({
     /** The session has its cards, as far as is known. */
     isIn: () => isThere.value === true && isWanted,
     tooLate,
-    /** How the decks of their Anki are when a session ends. */
-    async finish(): Promise<AnkiDeckState | null> {
-      void sayDone();
-      return cardOrigin ? ankiDeckApi.state().catch(() => null) : null;
-    },
+    sayDone,
     /** The cards that they still have for it. `deck` is the only one of them that counts, or null when none does. */
     leftIn(state: AnkiDeckState | null, deck?: number | null): number {
       const here = (state?.decks ?? []).filter(

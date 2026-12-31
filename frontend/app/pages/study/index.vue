@@ -1,11 +1,14 @@
 <script setup lang="ts">
 import { mdiPlay } from '@mdi/js';
 import { DECK_WAYS } from '~/composables/useNewDeck';
-import { cardsOf } from '~/utils/studyDecks';
+import { canStudyToday, cardsOf, glanceOf } from '~/utils/studyDecks';
 import { patienceFor } from '~/utils/studyDevice';
 import { keptFor } from '~/utils/studyOffline';
 
 definePageMeta({ robots: false, middleware: ['locale-preference'] });
+
+/** The numbers are as good as new for so long, if nothing is done here. */
+const FRESH_MS = 10_000;
 
 const { t } = useI18n();
 const route = useRoute();
@@ -14,7 +17,8 @@ const localePath = useLocalePath();
 const account = userStore();
 const { openLoginModal } = useLoginModal();
 const study = useStudy();
-const { settings, summary, loading, failed } = study;
+const { settings, summary, calendar, loading, failed } = study;
+const lastTime = useLastHome(study);
 const offline = useOfflineStudy();
 
 useSeoMeta({ title: () => t('study.title'), description: () => t('study.intro.text') });
@@ -64,6 +68,37 @@ const answered = computed(() => JSON.stringify([summary.value?.today, summary.va
 
 const { paces, busy: changingPace, isSettling, choose: setPace } = useCatchUpPaces(study);
 
+/** They have decks of their Anki, and nobody knows yet what is in them. */
+const isAnkiComing = computed(() => anki.asking.value && decks.value.some((deck) => deck.anki !== null));
+/** How many cards there are today is on its way, and the rest is here already. */
+const isComing = computed(() => isSettling.value || isAnkiComing.value || lastTime.isOld.value);
+watch(
+  () =>
+    isComing.value || lastTime.isShown.value
+      ? null
+      : [settings.value, summary.value, calendar.value, anki.known.value],
+  (all) => all && lastTime.keep(),
+);
+
+/** The header counts the same as the page. */
+const { tell } = useStudyWaiting();
+watch(
+  () => (summary.value && !isComing.value ? glanceOf(summary.value, anki.decks.value) : undefined),
+  (now) => now !== undefined && tell(now),
+  { immediate: true },
+);
+
+/** Nothing is on its way that could change what there is to study. */
+const isStill = computed(() => {
+  const isBusy = starting.value || loading.value || study.isChanging.value || changingPace.value || anki.busy.value;
+  return !isBusy && !failed.value && !isComing.value && !lastTime.isShown.value;
+});
+const first = useFirstCards(() => {
+  if (!isStill.value || !settings.value?.started || !summary.value) return null;
+  const isAny = canStudyToday(summary.value, settings.value, anki.decks.value, Date.now());
+  return isAny ? JSON.stringify([settings.value, summary.value, anki.decks.value]) : null;
+});
+
 async function studyMore(count: number) {
   starting.value = true;
   const saved = await study.askForMore(count);
@@ -93,6 +128,7 @@ const isOutOfReach = computed(() => (loading.value ? Boolean(kept.value) : faile
 /** For the signed-in reader, whoever that is by now. */
 async function load() {
   if (!account.isLoggedIn) return;
+  lastTime.show();
   const look = async () => {
     kept.value = await keptFor(Number(account.userId));
   };
@@ -100,8 +136,10 @@ async function load() {
   const patience = setTimeout(look, patienceFor(5_000));
   await study.load();
   clearTimeout(patience);
-  if (failed.value) await look();
-  else void offline.refresh(JSON.stringify([settings.value, summary.value]));
+  lastTime.isBehind.value = false;
+  if (failed.value) return look();
+  lastTime.isShown.value = false;
+  void offline.refresh(JSON.stringify([settings.value, summary.value]));
 }
 const loadAll = () => Promise.all([load(), anki.load()]);
 const onOnline = () => (failed.value || unsent.value > 0) && loadAll();
@@ -111,13 +149,18 @@ onMounted(() => {
 });
 onBeforeUnmount(() => window.removeEventListener('online', onOnline));
 watch(() => account.userId, load);
+// They may have studied somewhere else.
+useComingBack(() => {
+  const isFresh = study.isCurrent() && Date.now() - study.readAt.value < FRESH_MS;
+  if (!loading.value && !isFresh) void load();
+});
 </script>
 
 <template>
   <StudyArea :alone="!account.isLoggedIn" :titled="!account.isLoggedIn">
     <StudyHomeWelcome v-if="!account.isLoggedIn" @start="openLoginModal('study')" />
 
-    <div v-else-if="(!settings || !summary || isSettling) && isOutOfReach" class="study__wait">
+    <div v-else-if="(!settings || !summary || isSettling || lastTime.isShown.value || lastTime.isOld.value) && isOutOfReach" class="study__wait">
         <p v-if="kept">{{ kept === 'cards' ? t('study.offline.home') : t('study.offline.done') }}</p>
         <p v-else>{{ t('study.review.loadFailed') }}</p>
         <NuxtLink v-if="kept === 'cards'" :to="localePath('/study/review')" class="nd-btn-accent study__start" data-testid="study-start-offline">
@@ -126,7 +169,7 @@ watch(() => account.userId, load);
         </NuxtLink>
         <button type="button" class="nd-btn" @click="load">{{ t('study.review.retry') }}</button>
     </div>
-    <StudyHomeSkeleton v-else-if="!settings || !summary || isSettling" />
+    <StudyHomeSkeleton v-else-if="!settings || !summary" />
 
     <StudyHomeFirstVisit v-else-if="isFirstVisit" />
 
@@ -135,15 +178,17 @@ watch(() => account.userId, load);
         {{ t('study.review.unsent', { count: unsent }, unsent) }}
         <button type="button" class="nd-btn nd-btn-sm" :disabled="loading" @click="loadAll">{{ t('study.review.retry') }}</button>
       </p>
+      <StudyHomeDaySkeleton v-if="isComing" />
       <StudyHomeToday
-        v-if="today"
+        v-else-if="today"
         :today="today"
         :decks="decks"
         :summary="summary"
         :settings="settings"
         :paces="paces"
         :last="last"
-        :busy="starting || loading || changingPace"
+        :busy="starting || changingPace"
+        @near="first.prepare()"
         @more="studyMore"
         @pace="setPace"
         @undo="takeBack"
@@ -151,10 +196,12 @@ watch(() => account.userId, load);
       <!-- There is nothing to draw until they answer their first card. -->
       <StudyHomeCharts
         v-if="summary.since !== null && today"
+        v-model="calendar"
         :revision="answered"
         :today="cardsOf(today)"
         :days="settings.options.calendar"
         :due="settings.options.forecast"
+        :coming="isComing"
         class="study__charts"
       />
       <StudyDecksTable
@@ -163,7 +210,9 @@ watch(() => account.userId, load);
         :settings="settings"
         :is-open="open.isOpen"
         :busy="starting || anki.busy.value"
+        :coming="isComing"
         class="study__decks"
+        @near="first.prepare"
         @create="newDeck = {}"
         @toggle="open.toggle($event.id)"
         @settings="windows?.settings($event)"

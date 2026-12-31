@@ -5,6 +5,7 @@ import { reactive, ref } from 'vue';
 import { studyI18n } from '../../../test/study-i18n';
 import { useStudyWaiting } from '~/composables/useStudyWaiting';
 import type { StudyGlance } from '~/utils/study';
+import { sendChange } from '~/utils/studyChanges';
 
 const user = reactive({ userId: '7' as string | null, isLoggedIn: true });
 const route = reactive({ path: '/en/search' });
@@ -25,8 +26,12 @@ import HomeStrip from './HomeStrip.vue';
 
 const glance: StudyGlance = { minutes: 24, due: 1148, fresh: 1, picture: '/p.webp' };
 let served: StudyGlance | null;
+/** What the server is saving, until it is called. */
+let save: (() => void) | undefined;
 const fetch = vi.fn(async (_path: string) => ({ waiting: served }));
-vi.stubGlobal('$fetch', fetch);
+vi.stubGlobal('$fetch', (path: string) =>
+  path === '/reviews' ? new Promise<void>((resolve) => (save = resolve)) : fetch(path),
+);
 
 enableAutoUnmount(afterEach);
 afterEach(() => vi.useRealTimers());
@@ -42,6 +47,7 @@ async function show(more: Partial<StudyGlance> | null = {}) {
 const start = (strip: Awaited<ReturnType<typeof show>>['strip']) => strip.findComponent(RouterLinkStub).props('to');
 
 beforeEach(() => {
+  localStorage.clear();
   states.clear();
   fetch.mockClear();
   user.userId = '7';
@@ -78,21 +84,51 @@ describe('what waits today, outside the study area', () => {
     expect(start(strip)).toBe('/en/study');
   });
 
-  test('is asked again after studying, not on every page', async () => {
-    vi.useFakeTimers({ toFake: ['Date'] });
-    const { header } = await show();
-    route.path = '/en/media';
-    await flushPromises();
-    expect(fetch).toHaveBeenCalledTimes(1);
+  describe('goes on as the reader goes from page to page', () => {
+    const goTo = async (path: string) => {
+      vi.advanceTimersByTime(60_000);
+      route.path = path;
+      await flushPromises();
+    };
+    beforeEach(() => void vi.useFakeTimers({ toFake: ['Date'] }));
 
-    route.path = '/en/study/review';
-    await flushPromises();
-    served = { ...glance, minutes: 3 };
-    vi.advanceTimersByTime(60_000);
-    route.path = '/en/media';
-    await flushPromises();
-    expect(fetch).toHaveBeenCalledTimes(2);
-    expect(header.attributes('title')).toContain('3 min');
+    test('and is asked again only once something was done, or after a while', async () => {
+      const { header } = await show();
+      await goTo('/en/media');
+      await goTo('/en/study');
+      expect(fetch).toHaveBeenCalledTimes(1);
+
+      const answer = sendChange('/reviews', {});
+      save?.();
+      await answer;
+      served = { ...glance, minutes: 3 };
+      await goTo('/en/media');
+      expect(fetch).toHaveBeenCalledTimes(2);
+      expect(header.attributes('title')).toContain('3 min');
+
+      vi.advanceTimersByTime(10 * 60_000);
+      await goTo('/en/search');
+      expect(fetch).toHaveBeenCalledTimes(3);
+    });
+
+    test('and says what the study area shows at once, not what the server said before it had all of it', async () => {
+      const { header, strip } = await show({ due: 12, fresh: 0 });
+      expect(header.text()).toBe('Review12');
+      useStudyWaiting().tell({ due: 7, fresh: 2, minutes: 1 });
+      await flushPromises();
+      expect(header.text()).toBe('Review9');
+      expect(strip.text()).toContain('2 new words · 7 to review');
+      expect(strip.find('img').attributes('src')).toBe('/p.webp');
+
+      // The last answer is on its way as they go.
+      void sendChange('/reviews', {});
+      await goTo('/en/media');
+      expect(header.text()).toBe('Review9');
+      served = { ...glance, due: 7, fresh: 2 };
+      save?.();
+      await goTo('/en/search');
+      expect(header.text()).toBe('Review9');
+    });
   });
 
   test('is of the reader who is signed in', async () => {

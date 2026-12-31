@@ -12,6 +12,7 @@ import { studyI18n } from '../../test/study-i18n';
 import { useAnkiAddon } from '~/composables/useAnkiAddon';
 import { useAnkiDeck, useAnkiDoor } from '~/composables/useAnkiDeck';
 import { useAnkiOffers } from '~/composables/useAnkiOffers';
+import { useComingBack } from '~/composables/useComingBack';
 import { deckOutbox } from '~/utils/ankiDeck';
 import { handleApiError } from '~/utils/apiError';
 
@@ -35,6 +36,7 @@ vi.stubGlobal('useRuntimeConfig', () => ({ public: config }));
 vi.stubGlobal('useNadeshikoSdk', () => ({}));
 vi.stubGlobal('useI18n', () => studyI18n);
 vi.stubGlobal('useAnkiAddon', useAnkiAddon);
+vi.stubGlobal('useComingBack', useComingBack);
 
 enableAutoUnmount(afterEach);
 const settle = (ms = 0) => vi.advanceTimersByTimeAsync(ms);
@@ -205,6 +207,8 @@ describe('the ones that can come', () => {
     addon.fails = () => undefined;
     server.fails = () => undefined;
     await askAgain();
+    // Once it is known that they have an Anki, its decks are asked for again.
+    await settle();
     expect(step.value).toBe('choose');
   });
 });

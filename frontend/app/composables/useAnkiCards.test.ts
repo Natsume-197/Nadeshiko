@@ -6,7 +6,7 @@ import { fetchFrom } from '../../test/fetch-from';
 import { DAY, NOON, RULES, reviewSchedule, settings, studyCard, studyDeck } from '../../test/study-fixtures';
 import { StudyServer } from '../../test/study-server';
 import { deckOutbox } from '~/utils/ankiDeck';
-import type { StudyOptions } from '~/utils/study';
+import { type StudyOptions, studyApi } from '~/utils/study';
 import { StudyOutbox } from '~/utils/studyQueue';
 import { useStudySession } from './useStudySession';
 
@@ -30,6 +30,7 @@ beforeEach(() => {
   localStorage.clear();
   server = ankiDeckServer(deckView(), reviews(3));
   words = new StudyServer();
+  words.ankiDecks = () => server.state();
   words.theirs = [5, 6].map((anki) => studyDeck({ id: deckWith(anki), anki, sources: [] }));
   vi.stubGlobal('$fetch', (path: string, options?: object) =>
     path.startsWith('/v1/user/study') ? words.fetch(path, options) : fetchFrom(server)(path, options),
@@ -43,7 +44,7 @@ afterEach(() => {
 
 const settle = (ms = 0) => vi.advanceTimersByTimeAsync(ms);
 async function open(part: { deck?: number; hasAnki?: boolean } = { deck: deckWith(5) }) {
-  const session = useStudySession({ reader: 7, locale: () => 'en', ...part });
+  const session = useStudySession({ reader: 7, locale: () => 'en', home: studyApi.home, ...part });
   pages.push(session);
   void session.start();
   await settle();
@@ -148,18 +149,19 @@ describe('the answers', () => {
   });
 
   test('wait on the device apart from those of the study area, and go out the next time', async () => {
+    const waiting = () => Object.keys(localStorage).filter((key) => key.includes('outbox'));
     server.fails = (_method, path) => (path === '/reviews' ? 0 : undefined);
     const { answer, stop, unsent, offline } = await open();
     await answer(3, 2 * SECOND);
     expect([unsent.value, offline.value]).toEqual([1, true]);
     stop();
-    expect(Object.keys(localStorage)).toEqual([expect.stringMatching(/^nd-anki-deck-outbox:7:/)]);
+    expect(waiting()).toEqual([expect.stringMatching(/^nd-anki-deck-outbox:7:/)]);
 
     server.fails = () => undefined;
     const { key } = await open();
     expect(server.answers).toHaveLength(1);
     expect(key()).toBe('2');
-    expect(localStorage).toHaveLength(0);
+    expect(waiting()).toEqual([]);
   });
 
   test('can go to Anki as soon as the reader stops, at the end or in the middle', async () => {

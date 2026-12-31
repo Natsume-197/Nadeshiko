@@ -13,6 +13,7 @@ import { cardTemplatePath } from '#shared/utils/cardTemplates';
 import { apiErrorStatus } from '~/utils/apiError';
 import { type CardSide, type DrawnCard, replayButton } from '~/utils/cardFrame';
 import { deviceTimeZone, type StudyCard, type StudySettings } from '~/utils/study';
+import { sendChange, sendDeed } from '~/utils/studyChanges';
 import { Outbox } from '~/utils/studyQueue';
 
 /** The Anki decks that the reader reviews on the site too: what the server is asked, the answers that wait here, and their
@@ -29,10 +30,10 @@ export type DeckAnswer = Omit<AnkiDeckAnswer, 'card'> & { key: string };
 export const ankiDeckApi = {
   state: () => $fetch<AnkiDeckState>(API, { timeout: TIMEOUT_MS }),
   choose: (name: string, reader: number) =>
-    $fetch<AnkiDeckState>(API, { method: 'PUT', body: { name, reader }, ...REPEATED }),
+    sendChange<AnkiDeckState>(API, { method: 'PUT', body: { name, reader }, ...REPEATED }),
   /** Goes on with one that stopped because its Anki had not come for months. */
   resume: (deck: number, reader: number) =>
-    $fetch<AnkiDeckState>(API, { method: 'PATCH', body: { deck, reader }, ...REPEATED }),
+    sendChange<AnkiDeckState>(API, { method: 'PATCH', body: { deck, reader }, ...REPEATED }),
   /** It stays here without its Anki, which is done as an import. */
   keep: (deck: number, reader: number) =>
     $fetch<{ import: StudyImport }>(`${API}/keep`, {
@@ -43,7 +44,7 @@ export const ankiDeckApi = {
     }),
   /** What the cards of one that left Anki had of their own there, and has not come, stays there. */
   leaveKept: (id: number, reader: number) =>
-    $fetch<AnkiDeckState>(`${API}/kept/${id}`, { method: 'DELETE', body: { reader }, ...REPEATED }),
+    sendChange<AnkiDeckState>(`${API}/kept/${id}`, { method: 'DELETE', body: { reader }, ...REPEATED }),
   /** `deck` is the only one to study, by its number among all the decks of the reader. */
   session: (have: readonly string[], deck: number | undefined, reader: number) =>
     $fetch<AnkiDeckSession & { settings: StudySettings }>(`${API}/session`, {
@@ -53,16 +54,14 @@ export const ankiDeckApi = {
     }),
   /** `done`: the reader stops here, so Anki can take these at once. */
   reviews: (answers: DeckAnswer[], done: boolean, reader: number) =>
-    $fetch<{ results: SavedDeckAnswer[] }>(`${API}/reviews`, {
-      method: 'POST',
-      body: { reviews: answers.map(({ key, ...answer }) => ({ ...answer, card: Number(key) })), done, reader },
+    sendDeed<{ results: SavedDeckAnswer[] }>(
+      `${API}/reviews`,
+      { reviews: answers.map(({ key, ...answer }) => ({ ...answer, card: Number(key) })), done, reader },
       // It outlives the page, which they may have just closed. So does `done`.
-      keepalive: true,
-      retry: 0,
-      timeout: TIMEOUT_MS,
-    }),
+      { keepalive: true, retry: 0, timeout: TIMEOUT_MS },
+    ),
   undo: (clientId: string, reader: number) =>
-    $fetch(`${API}/undo`, { method: 'POST', body: { clientId, reader }, retry: 0, timeout: TIMEOUT_MS }),
+    sendDeed(`${API}/undo`, { clientId, reader }, { retry: 0, timeout: TIMEOUT_MS }),
   /** The same, when all of them are there already. */
   done: (reader: number) => $fetch(`${API}/done`, { method: 'POST', body: { reader }, keepalive: true, ...REPEATED }),
 };
@@ -171,6 +170,8 @@ export function deckSound({ sounds, folder }: DrawnCard, side: 'q' | 'a', index:
 /** The sounds of one side, in order. */
 export const deckSounds = (card: DrawnCard, side: 'q' | 'a'): string[] =>
   card.sounds[side === 'q' ? 'front' : 'back'].flatMap((_, index) => deckSound(card, side, index) ?? []);
+/** All it has to say. */
+export const allSounds = (card: DrawnCard): string[] => [...deckSounds(card, 'q'), ...deckSounds(card, 'a')];
 
 /** The pictures of a card, to have them before it shows. */
 export const deckPictures = ({ front, back }: DrawnCard): string[] =>

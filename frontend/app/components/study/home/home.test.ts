@@ -15,6 +15,7 @@ vi.mock('~/utils/apiError', () => ({ handleApiError: vi.fn() }));
 importedByNuxt(newDeck, pickedMark, statsRequest);
 vi.stubGlobal('useI18n', () => studyI18n);
 vi.stubGlobal('useFormat', () => ({ formatNumber: String }));
+vi.stubGlobal('userStore', () => ({ userId: '7' }));
 const isPhone = ref(false);
 vi.stubGlobal('useRouter', () => ({ push: vi.fn() }));
 vi.stubGlobal('useLocalePath', () => (to: unknown) => to);
@@ -25,7 +26,7 @@ let calendar: StudyCalendar;
 let asked: number;
 vi.stubGlobal('$fetch', async () => {
   asked++;
-  return calendar;
+  return { ...calendar };
 });
 
 const global = { plugins: [studyI18nPlugin], components: studyComponents, stubs: studyStubs };
@@ -49,7 +50,19 @@ beforeEach(() => {
 
 describe('the charts of the start page', () => {
   async function charts(props: Partial<{ days: boolean; due: boolean; revision: string }> = {}) {
-    const page = mount(Charts, { props: { revision: '1', today: 79, days: true, due: true, ...props }, global });
+    const page = mount(Charts, {
+      props: {
+        revision: '1',
+        today: 79,
+        days: true,
+        due: true,
+        coming: false,
+        modelValue: null,
+        'onUpdate:modelValue': (modelValue: StudyCalendar | null) => page.setProps({ modelValue }),
+        ...props,
+      },
+      global,
+    });
     await flushPromises();
     const chart = (id: string) => page.get(`[data-testid="study-${id}"]`);
     return {
@@ -123,7 +136,16 @@ describe('the charts of the start page', () => {
     const { page } = await charts();
     expect(asked).toBe(1);
     await page.setProps({ revision: '2' });
+    await flushPromises();
     expect(asked).toBe(2);
+  });
+
+  test('are read again when those are not the ones of now, with their room kept meanwhile', async () => {
+    const { page } = await charts();
+    await page.setProps({ modelValue: null });
+    expect(page.findAll('[data-testid="study-chart-skeleton"]')).toHaveLength(2);
+    await flushPromises();
+    expect([asked, page.find('[data-testid="study-days"]').exists()]).toEqual([2, true]);
   });
 
   test('keep their room until they are read, only those that the reader wants, and leave it if they cannot be', async () => {
@@ -144,7 +166,7 @@ describe('the charts of the start page', () => {
     expect(lost.find('.charts').exists()).toBe(false);
     vi.stubGlobal('$fetch', async () => {
       asked++;
-      return calendar;
+      return { ...calendar };
     });
   });
 

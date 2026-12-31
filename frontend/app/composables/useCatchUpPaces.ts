@@ -8,7 +8,10 @@ export function useCatchUpPaces(
   { settings, summary, saveSettings, load }: ReturnType<typeof useStudy>,
   { onlyLooks = false } = {},
 ) {
-  const paces = shallowRef<CatchUpChoice[]>([]);
+  const account = userStore();
+  /** They stay for who comes back to the page. */
+  const shared = useState<{ reader: string | null; choices: CatchUpChoice[] } | null>('nd-study-paces', () => null);
+  const paces = computed(() => (shared.value?.reader === account.userId ? shared.value.choices : []));
   const busy = ref(false);
   /** The first one is on its way, with its numbers. */
   const isFirst = ref(false);
@@ -40,13 +43,16 @@ export function useCatchUpPaces(
       onCleanup(() => {
         isOver = true;
       });
-      paces.value = [];
       isAsItIs.value = false;
-      if (!has) return;
+      if (!has) {
+        shared.value = null;
+        return;
+      }
       try {
+        const reader = account.userId;
         const { choices } = await workloadApi.catchUp();
         if (isOver) return;
-        paces.value = choices;
+        shared.value = { reader, choices };
       } catch (error) {
         handleApiError('study:catch-up-failed', error, { toastKey: false });
       }

@@ -11,6 +11,7 @@ import { useAnkiAddon } from '~/composables/useAnkiAddon';
 import { useAnkiDeck, useKnownAnkiDeck } from '~/composables/useAnkiDeck';
 import { useAnkiDeckNews } from '~/composables/useAnkiDeckNews';
 import { useAnkiOffers } from '~/composables/useAnkiOffers';
+import { useComingBack } from '~/composables/useComingBack';
 import { useKeptShares } from '~/composables/useKeepDeck';
 
 vi.mock('~/utils/posthogClient', () => ({ posthog: { capture: vi.fn() } }));
@@ -27,6 +28,7 @@ vi.stubGlobal('useState', (key: string, init: () => unknown) => {
   return states.get(key);
 });
 vi.stubGlobal('useAnkiAddon', useAnkiAddon);
+vi.stubGlobal('useComingBack', useComingBack);
 vi.stubGlobal('useAnkiDeck', useAnkiDeck);
 vi.stubGlobal('useKnownAnkiDeck', useKnownAnkiDeck);
 vi.stubGlobal('useAnkiDeckNews', useAnkiDeckNews);

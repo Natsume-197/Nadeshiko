@@ -10,8 +10,12 @@ const props = defineProps<{
   settings: StudySettings;
   isOpen: (id: number) => boolean;
   busy: boolean;
+  /** How many cards they have for today is on its way. */
+  coming: boolean;
 }>();
 const emit = defineEmits<{
+  /** They are about to study it. */
+  near: [deck: Deck];
   create: [];
   toggle: [deck: Deck];
   settings: [deck: Deck];
@@ -71,6 +75,8 @@ const notesFor = (deck: Deck) => [
         :open="isOpen(deck.id)"
         :place="{ at: i, of: decks.length }"
         :busy="busy"
+        :coming="coming"
+        @near="emit('near', deck)"
         @toggle="emit('toggle', deck)"
         @settings="emit('settings', deck)"
         @add="emit('add', deck)"

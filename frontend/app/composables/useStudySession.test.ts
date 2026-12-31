@@ -14,13 +14,14 @@ import {
   studyCard,
   summary,
 } from '../../test/study-fixtures';
-import type { StudyCard } from '~/utils/study';
+import { type StudyCard, studyApi } from '~/utils/study';
 import { keepOfflineFor } from '~/utils/studyDevice';
 import { savePlan } from '~/utils/studyOffline';
 import { StudyOutbox } from '~/utils/studyQueue';
 import { stubCaches } from '../../test/browser-caches';
 import { StudyServer } from '../../test/study-server';
 import { useDayShare } from './useDayShare';
+import type { FirstCards } from './useFirstCards';
 import { useStudySession } from './useStudySession';
 
 vi.mock('~/utils/reportError', () => ({ reportError: vi.fn() }));
@@ -34,8 +35,8 @@ vi.mock('~/utils/studyOffline', async (importOriginal) => ({
 
 let server: StudyServer;
 const sessions: Array<ReturnType<typeof useStudySession>> = [];
-function open({ reader = 7, ahead }: { reader?: number; ahead?: number } = {}) {
-  const session = useStudySession({ reader, locale: () => 'en', ahead });
+function open({ reader = 7, ahead, first }: { reader?: number; ahead?: number; first?: FirstCards } = {}) {
+  const session = useStudySession({ reader, locale: () => 'en', ahead, first, home: studyApi.home });
   sessions.push(session);
   return session;
 }
@@ -116,56 +117,6 @@ describe('answering', () => {
     expect(share.value).toBeLessThan(1);
     over.value = true;
     expect(share.value).toBe(1);
-  });
-
-  test('four known words keep their places until their replacements arrive', async () => {
-    server.queue = Array.from({ length: 10 }, (_, n) => studyCard(key(n)));
-    const session = open();
-    await session.start();
-    const share = useDayShare({
-      isLoading: () => session.status.value === 'loading',
-      isOver: () => session.status.value === 'done',
-      progress: () => session.progress.value,
-    });
-    for (let n = 0; n < 4; n++) {
-      await session.act('known');
-      expect(session.progress.value).toEqual({ done: 0, total: 10 });
-      server.queue.push(studyCard(key(10 + n)));
-    }
-    for (let n = 1; n <= 10; n++) {
-      answer(session, 4);
-      await settle(100);
-      expect(session.progress.value).toEqual({ done: n, total: 10 });
-      expect(share.value).toBeCloseTo(n / 10);
-    }
-    expect(session.status.value).toBe('done');
-  });
-
-  test('undo also returns a replacement that was still on its way', async () => {
-    server.queue = [studyCard(key(0)), studyCard(key(1))];
-    const session = open();
-    await session.start();
-    server.queue.push(studyCard(key(2)));
-    server.replies['POST /session'] = 200;
-    await session.act('known');
-    const undo = session.undo();
-    await settle(250);
-    await undo;
-    expect(session.current.value?.key).toBe(key(0));
-    expect(session.progress.value.total).toBe(2);
-    answer(session, 4);
-    expect(session.current.value?.key).toBe(key(1));
-  });
-
-  test('undo restores the full hand when no replacement was available', async () => {
-    server.queue = [studyCard(key(0)), studyCard(key(1)), studyCard(key(2))];
-    const session = open();
-    await session.start();
-    await session.act('known');
-    await settle();
-    expect(session.progress.value.total).toBe(2);
-    await session.undo();
-    expect(session.progress.value.total).toBe(3);
   });
 
   test('the next card shows at once, and the answer is sent a moment later', async () => {
@@ -306,14 +257,14 @@ describe('answering', () => {
     });
 
     test('what other devices did takes places too, and what is on its way takes one only', async () => {
-      server.queue = due(20);
-      server.rooms = { 1: 20 };
+      server.queue = due(30);
+      server.rooms = { 1: 15 };
       const session = open();
       await session.start();
       for (let n = 0; n < 7; n++) answer(session, 3);
       // More cards are on their way, from a server that has not heard of these answers.
       await settle();
-      expect(session.left.value.reviews).toBe(13);
+      expect(session.left.value.reviews).toBe(8);
       await settle(2000);
       server.rooms = { 1: 12 };
       answer(session, 3);
@@ -535,6 +486,33 @@ describe('answering', () => {
   });
 });
 
+describe('begun with the cards that the start page has', () => {
+  test('the first one is on the table without asking for anything', async () => {
+    server.queue = due(4);
+    const reply = await studyApi.session({ have: [], decks: [], apart: [], limit: 12, reserve: 8, soon: 12 }, 'en', 7);
+    server.calls = [];
+    const session = open({ first: { words: async (here) => (here.length === 0 ? reply : null) } });
+    await session.start();
+    expect([session.current.value?.key, session.progress.value.total, server.calls]).toEqual([key(0), 4, []]);
+    expect(await answerAll(session)).toHaveLength(4);
+  });
+
+  test('those answered here before, and still to be sent, are told', async () => {
+    server.queue = due(2);
+    const before = open();
+    await before.start();
+    server.faults['POST /reviews'] = 503;
+    answer(before, 3);
+    before.stop();
+    await settle();
+    const words = vi.fn(async () => null);
+    const session = open({ first: { words } });
+    await session.start();
+    expect(words).toHaveBeenCalledWith([key(0)]);
+    expect(session.current.value?.key).toBe(key(1));
+  });
+});
+
 describe('the end', () => {
   test('waits for the answers on their way, so what was done is all there', async () => {
     server.queue = due(4);
@@ -551,7 +529,7 @@ describe('the end', () => {
 
   test('a server that takes its time does not hold it back, and the numbers come when they can', async () => {
     server.queue = due(1);
-    server.delays['POST /finish'] = 9_000;
+    server.delays['GET '] = 9_000;
     const session = open();
     await session.start();
     answer(session, 3);
@@ -580,7 +558,7 @@ describe('the end', () => {
   test('numbers asked for before the last answers arrived are asked for again', async () => {
     server.queue = due(1);
     server.delays['POST /reviews'] = 6_000;
-    server.replies['POST /finish'] = 2_000;
+    server.replies['GET '] = 2_000;
     const session = open();
     await session.start();
     answer(session, 3);
@@ -619,6 +597,25 @@ describe('the end', () => {
     expect(server.saved).toHaveLength(21);
   });
 
+  test('and they come at once, though the server is far', async () => {
+    server.queue = due(14);
+    server.held = { above: 1, cards: Array.from({ length: 30 }, (_, n) => studyCard(`7${n}:たべる:reading`)) };
+    const session = open();
+    await session.start();
+    server.replies = { 'POST /session': 600, 'POST /reviews': 600, 'GET ': 600 };
+    const statuses = new Set<string>();
+    for (let n = 0; n < 40; n++) {
+      statuses.add(session.status.value);
+      answer(session, 3);
+      await settle(500);
+    }
+    expect([...statuses]).toEqual(['card']);
+    expect(session.progress.value).toEqual({ done: 40, total: 44 });
+    await answerAll(session, 500);
+    await settle(5_000);
+    expect([session.status.value, server.saved.length]).toEqual(['done', 44]);
+  });
+
   test('comes all the same when the server counts words it does not give', async () => {
     server.queue = due(1);
     const session = open();
@@ -633,6 +630,40 @@ describe('the end', () => {
     await settle(100);
     expect(session.status.value).toBe('done');
     expect(server.calls.filter((call) => call === 'POST /session')).toHaveLength(2);
+  });
+
+  test('leaves the last card in sight until the page changes, and nothing else can be done with it', async () => {
+    server.queue = due(2);
+    server.delays['POST /reviews'] = 400;
+    const session = open();
+    await session.start();
+    for (const wait of [100, 0]) {
+      answer(session, 3);
+      await settle(wait);
+    }
+    expect([session.status.value, session.current.value?.key]).toEqual(['waiting', key(1)]);
+    answer(session, 1);
+    session.act('suspend');
+    await settle(1_000);
+    expect([session.status.value, session.current.value?.key, server.saved.length]).toEqual(['done', key(1), 2]);
+    answer(session, 1);
+    await settle(3_000);
+    expect(kept()).toEqual([
+      [key(0), 3],
+      [key(1), 3],
+    ]);
+    await session.undo();
+    expect([session.status.value, session.current.value?.key, session.revealed.value]).toEqual(['card', key(1), false]);
+  });
+
+  test('does not leave it there when there is something to say', async () => {
+    server.queue = due(1);
+    const session = open();
+    await session.start();
+    server.fault = 'offline';
+    answer(session, 3);
+    await settle(2_000);
+    expect([session.status.value, session.current.value, session.unsent.value]).toEqual(['done', null, 1]);
   });
 });
 
@@ -1081,50 +1112,49 @@ describe('undo', () => {
     expect(session.current.value?.schedule.state).toBe('relearning');
   });
 
-  test('a card put away comes back', async () => {
+  test.each([
+    ['suspend', 'resume'],
+    ['later', 'today'],
+    ['known', 'unmark'],
+  ] as const)('a card put away with "%s" comes back', async (action, opposite) => {
     server.queue = due(2);
     const session = open();
     await session.start();
-    await session.act('suspend');
+    // Also before the answer shows.
+    session.act(action);
     expect(session.current.value?.key).toBe(key(1));
-    expect(session.lastAction.value).toEqual({ action: 'suspend', word: '食べる' });
+    expect(session.lastAction.value).toEqual({ action, word: '食べる' });
+    await settle(1500);
     await session.undo();
     expect(session.current.value?.key).toBe(key(0));
-    expect(server.bodies['POST /cards/actions']).toEqual([
-      { action: 'suspend', keys: [key(0)], reader: 7, deck: 1 },
-      { action: 'resume', keys: [key(0)], reader: 7 },
+    await settle(1500);
+    expect(server.bodies['POST /cards/actions']).toMatchObject([
+      { action, keys: [key(0)], reader: 7, deck: 1 },
+      { action: opposite, keys: [key(0)], reader: 7 },
     ]);
   });
 
-  test('asked for while a card is still being put away, takes back that one', async () => {
-    server.queue = due(3);
-    server.delays['POST /cards/actions'] = 800;
+  test('of a card that is still to be put away leaves nothing to send', async () => {
+    server.queue = due(2);
     const session = open();
     await session.start();
-    answer(session, 3);
-    void session.act('later');
-    void session.undo();
-    await settle(2_000);
-    expect(session.current.value?.key).toBe(key(1));
-    expect(session.revealed.value).toBe(false);
-    expect(server.bodies['POST /cards/actions']).toHaveLength(2);
-
-    // One that could not be put away leaves nothing to take back, least of all the answer before it.
-    server.faults['POST /cards/actions'] = 500;
-    session.act('later').catch(() => {});
-    void session.undo();
-    await settle(2_000);
-    expect(session.current.value?.key).toBe(key(1));
-    expect(session.progress.value.done).toBe(1);
+    session.act('suspend');
+    await session.undo();
+    expect(await answerAll(session)).toEqual([key(0), key(1)]);
+    expect(server.bodies['POST /cards/actions']).toBeUndefined();
   });
 
   test('a card started over is undone by the mark it left in its history', async () => {
     server.queue = due(2);
     const session = open();
     await session.start();
-    await session.act('restart');
+    session.act('restart');
+    await settle(1500);
     await session.undo();
-    expect(server.bodies['POST /undo']).toEqual([{ clientId: 'restart-1', reader: 7 }]);
+    await settle(1500);
+    const [restarted] = server.bodies['POST /cards/actions'] as Array<{ undoneBy: string; at: number }>;
+    expect(restarted?.at).toBe(NOON);
+    expect(server.bodies['POST /undo']).toEqual([{ clientId: restarted?.undoneBy, reader: 7 }]);
   });
 
   test('a card started over by mistake comes back once, not again as a new word', async () => {
@@ -1134,7 +1164,8 @@ describe('undo', () => {
     for (let n = 0; n < 7; n++) answer(session, 3);
     await settle(1500);
     const [restarted] = server.queue;
-    await session.act('restart');
+    session.act('restart');
+    await settle(1500);
     // The server has it as a new word now, and deals it with the next ones.
     server.queue = [...server.queue.filter((card) => card !== restarted), studyCard(restarted?.key)];
     answer(session, 3);
@@ -1147,52 +1178,176 @@ describe('undo', () => {
   });
 });
 
-describe('a card being put away', () => {
-  test('takes no answers meanwhile, so it does not come back', async () => {
-    server.queue = due(3);
-    server.delays['POST /cards/actions'] = 500;
-    const session = open();
-    await session.start();
-    session.reveal();
-    const paused = session.act('suspend');
-    session.answer(1);
-    await settle(600);
-    await paused;
-    expect(await answerAll(session)).toEqual([key(1), key(2)]);
-    expect(kept()).toEqual([
-      [key(1), 3],
-      [key(2), 3],
-    ]);
-  });
-});
+describe('a card put away', () => {
+  /** New words, `from:…` first. */
+  const fresh = (from: number, count: number) => Array.from({ length: count }, (_, n) => studyCard(key(from + n)));
+  /** Puts away one after another, and says which ones it saw and whether any was waited for. */
+  async function putAway(session: Session, count: number, every: number) {
+    const seen: string[] = [];
+    let waits = 0;
+    for (let n = 0; n < count; n++) {
+      if (session.status.value !== 'card') waits += 1;
+      seen.push(session.current.value?.key ?? '');
+      session.act('known');
+      await settle(every);
+    }
+    return { seen, waits };
+  }
+  const saidOf = () =>
+    (server.bodies['POST /cards/actions'] ?? []).flatMap((body) => (body as { keys: string[] }).keys);
 
-describe('"Not today"', () => {
-  test('leaves the card out, and Undo brings it back', async () => {
+  test('goes to the server behind, in its order among the answers', async () => {
     server.queue = due(3);
-    const session = open();
-    await session.start();
-    // Also before the answer shows.
-    await session.act('later');
-    expect(session.current.value?.key).toBe(key(1));
-    expect(session.lastAction.value).toEqual({ action: 'later', word: '食べる' });
-    await session.undo();
-    expect(session.current.value?.key).toBe(key(0));
-    expect(server.bodies['POST /cards/actions']).toEqual([
-      { action: 'later', keys: [key(0)], reader: 7, deck: 1 },
-      { action: 'today', keys: [key(0)], reader: 7 },
-    ]);
-  });
-
-  test('comes after the answer just given to the same card, which would bring it back', async () => {
-    server.queue = due(1);
     const session = open();
     await session.start();
     answer(session, 1);
+    await settle(10);
+    session.act('suspend');
+    await settle(10);
+    answer(session, 3);
+    await settle(10);
+    // The one that was failed, whose answer would bring it back if it came after this.
     expect(session.current.value?.key).toBe(key(0));
-    await session.act('later');
-    expect(server.calls).toEqual(['POST /session', 'POST /reviews', 'POST /cards/actions']);
-    await settle();
+    session.act('later');
+    await settle(100);
     expect(session.status.value).toBe('done');
+    expect(server.calls.slice(1, 5)).toEqual([
+      'POST /reviews',
+      'POST /cards/actions',
+      'POST /reviews',
+      'POST /cards/actions',
+    ]);
+    expect(server.bodies['POST /cards/actions']).toMatchObject([
+      { action: 'suspend', keys: [key(1)] },
+      { action: 'later', keys: [key(0)], at: NOON + 30 },
+    ]);
+  });
+
+  test('a new one leaves its place to another at once, though the server is far', async () => {
+    server.queue = fresh(0, 1);
+    server.spares = fresh(1, 40);
+    const session = open();
+    await session.start();
+    server.delays = { 'POST /session': 300, 'POST /cards/actions': 300 };
+    server.replies = server.delays;
+    // One new word left for the day, and the reader knows twenty of them.
+    const { seen, waits } = await putAway(session, 20, 250);
+    expect([waits, new Set(seen).size]).toEqual([0, 20]);
+    expect(session.progress.value).toEqual({ done: 0, total: 1 });
+    answer(session, 3);
+    await settle(10_000);
+    expect(session.status.value).toBe('done');
+    expect(saidOf()).toEqual(seen);
+    expect(server.saved).toHaveLength(1);
+  });
+
+  test('the ones that take a place come after the others, and the day has as many', async () => {
+    server.queue = fresh(0, 10);
+    server.spares = fresh(10, 20);
+    const session = open();
+    await session.start();
+    const share = useDayShare({
+      isLoading: () => session.status.value === 'loading',
+      isOver: () => session.status.value === 'done',
+      progress: () => session.progress.value,
+    });
+    for (let n = 0; n < 4; n++) {
+      session.act('known');
+      expect(session.progress.value).toEqual({ done: 0, total: 10 });
+    }
+    for (let n = 1; n <= 10; n++) {
+      expect(session.current.value?.key).toBe(key(3 + n));
+      answer(session, 4);
+      await settle(100);
+      expect(session.progress.value).toEqual({ done: n, total: 10 });
+      expect(share.value).toBeCloseTo(n / 10);
+    }
+    expect(session.status.value).toBe('done');
+  });
+
+  test('without one here for its place it waits for the server, with the card in sight', async () => {
+    server.queue = fresh(0, 1);
+    server.spares = fresh(1, 20);
+    const session = open();
+    await session.start();
+    server.delays['POST /session'] = 1_000;
+    const { waits } = await putAway(session, 9, 10);
+    expect(waits).toBe(0);
+    expect([session.status.value, session.current.value?.key]).toEqual(['waiting', key(8)]);
+    // It is done: nothing more can be said of it.
+    session.reveal();
+    answer(session, 3);
+    session.act('known');
+    await settle(1_000);
+    expect([session.status.value, session.current.value?.key]).toEqual(['card', key(9)]);
+    expect(session.progress.value).toEqual({ done: 0, total: 1 });
+    await settle(5_000);
+    expect(saidOf()).toHaveLength(9);
+  });
+
+  test('with no more words the day has one less, and nobody waits to know it', async () => {
+    server.queue = fresh(0, 3);
+    const session = open();
+    await session.start();
+    session.act('known');
+    expect(session.progress.value.total).toBe(2);
+    await session.undo();
+    expect(session.progress.value.total).toBe(3);
+    session.act('known');
+    session.act('known');
+    session.act('known');
+    await settle(100);
+    expect(session.status.value).toBe('done');
+    expect(server.calls.filter((call) => call === 'POST /session')).toHaveLength(1);
+  });
+
+  test('back on the table, it takes its place again', async () => {
+    server.queue = fresh(0, 2);
+    server.spares = fresh(2, 3);
+    const session = open();
+    await session.start();
+    session.act('known');
+    session.act('known');
+    await session.undo();
+    await session.undo();
+    expect(session.progress.value.total).toBe(2);
+    session.act('known');
+    // The first of the ones in reserve is the first again.
+    expect(await answerAll(session)).toEqual([key(1), key(2)]);
+  });
+
+  test('so it does when the other one was still on its way', async () => {
+    server.queue = fresh(0, 2);
+    server.spares = fresh(2, 20);
+    const session = open();
+    await session.start();
+    await putAway(session, 4, 10);
+    await settle(3_000);
+    server.replies['POST /session'] = 1_000;
+    await putAway(session, 9, 10);
+    const undo = session.undo();
+    await settle(2_000);
+    await undo;
+    expect(session.current.value?.key).toBe(key(12));
+    expect(session.progress.value).toEqual({ done: 0, total: 2 });
+    expect(await answerAll(session)).toHaveLength(2);
+    expect(session.status.value).toBe('done');
+  });
+
+  test('is kept while there is no connection, like the answers', async () => {
+    server.queue = fresh(0, 3);
+    const session = open();
+    await session.start();
+    server.fault = 'offline';
+    answer(session, 3);
+    session.act('ignore');
+    await settle(3_000);
+    expect([session.offline.value, session.unsent.value, session.current.value?.key]).toEqual([true, 2, key(2)]);
+    server.fault = null;
+    window.dispatchEvent(new Event('online'));
+    await settle(100);
+    expect([session.offline.value, session.unsent.value]).toEqual([false, 0]);
+    expect(saidOf()).toEqual([key(1)]);
   });
 });
 
@@ -1685,6 +1840,17 @@ describe('with the cards of the next days on this device', () => {
     await settle(100);
     expect(session.card.value?.kept).toBeUndefined();
     expect(await answerAll(session)).toHaveLength(6);
+  });
+
+  test('one whose first cards were asked for and do not come uses them too', async () => {
+    server.queue = due(2);
+    await keep(server.queue);
+    const session = open({ first: { words: () => new Promise(() => {}) } });
+    void session.start();
+    await settle(4_900);
+    expect(session.status.value).toBe('loading');
+    await settle(100);
+    expect(session.current.value).toMatchObject({ key: key(0), kept: true });
   });
 
   test('a design of the community gets the pictures from where it can reach them', async () => {

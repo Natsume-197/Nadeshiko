@@ -4,6 +4,7 @@ import { keep, kept, nextQuestion, roughly, type Answer, type WordApp } from '~/
 import { authReturnToStorage, consumeAuthReturnTo } from '~/utils/authAnalytics';
 import { handleApiError } from '~/utils/apiError';
 import { sourceOfShow, studyApi } from '~/utils/study';
+import { sendChange } from '~/utils/studyChanges';
 import type { SourceName } from '@brigadasos/nadeshiko-shared/studyApi';
 import { deckOrder, deckTitle, deckParts, type Goal, isGoal, partKey, sourceOf } from '~/utils/welcomeGoals';
 
@@ -323,7 +324,7 @@ export function useWelcome() {
       const query = { locale: locale.value };
       const told = brought.value
         ? await $fetch<WelcomeResult>(`${API}/brought`, { query })
-        : await $fetch<WelcomeResult>(`${API}/test`, {
+        : await sendChange<WelcomeResult>(`${API}/test`, {
             method: 'POST',
             body: {
               ...query,
@@ -349,7 +350,7 @@ export function useWelcome() {
     if (busy.value) return;
     busy.value = true;
     try {
-      await $fetch(`${API}/zero`, { method: 'POST', body: { reader, undo: changed.value } });
+      await sendChange(`${API}/zero`, { method: 'POST', body: { reader, undo: changed.value } });
       if (changed.value) analytics?.capture('welcome_undone');
       changed.value = undefined;
       void loadOverview(true);
@@ -364,7 +365,7 @@ export function useWelcome() {
     if (!undo || busy.value) return;
     busy.value = true;
     try {
-      const left = await $fetch<WelcomeKnown>(`${API}/undo`, { method: 'POST', body: { reader, undo } });
+      const left = await sendChange<WelcomeKnown>(`${API}/undo`, { method: 'POST', body: { reader, undo } });
       changed.value = undefined;
       if (result.value) undone.value = left;
       void loadOverview(true);

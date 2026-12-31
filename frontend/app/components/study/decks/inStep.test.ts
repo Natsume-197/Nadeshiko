@@ -11,6 +11,7 @@ import { NOON, studyDeck } from '../../../../test/study-fixtures';
 import { studyI18n, studyI18nPlugin } from '../../../../test/study-i18n';
 import * as ankiDecks from '~/composables/useAnkiDeck';
 import * as news from '~/composables/useAnkiDeckNews';
+import * as comingBack from '~/composables/useComingBack';
 import * as keeping from '~/composables/useKeepDeck';
 import { handleApiError } from '~/utils/apiError';
 import { decksOf } from '~/utils/studyDecks';
@@ -43,7 +44,7 @@ vi.stubGlobal('useFormat', () => ({
   formatNumber: (value: number) => value.toLocaleString('en'),
   formatPercent: (part: number) => `${Math.round(part * 100)}%`,
 }));
-importedByNuxt(ankiDecks, news, keeping);
+importedByNuxt(ankiDecks, news, keeping, comingBack);
 /** The decks of here, which are read again when one of their Anki stays or goes back. */
 const decks = ref([studyDeck()]);
 const load = vi.fn(async () => {

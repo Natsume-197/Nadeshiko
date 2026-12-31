@@ -5,6 +5,7 @@ import { DEFAULT_SOURCE_OPTIONS } from '@brigadasos/nadeshiko-shared/studyApi';
 import { NOON, settings, studyDeck, studySource, summary } from '../../test/study-fixtures';
 import { posthog } from '~/utils/posthogClient';
 import type { StudyAnswer, StudySettings } from '~/utils/study';
+import { hasChangedSince } from '~/utils/studyChanges';
 import { StudyOutbox } from '~/utils/studyQueue';
 import { useStudy } from './useStudy';
 
@@ -91,6 +92,41 @@ test('a page that cannot load says so in its place, without a notice on top', as
   expect(toasted).toEqual([]);
 });
 
+test('what was read before a change is old, and what is read after it is not', async () => {
+  vi.useFakeTimers({ now: NOON, toFake: ['Date'] });
+  const study = useStudy();
+  for (const change of [
+    () => study.addSources(3, [{ kind: 'media', media: 'bocchi' }]),
+    () => study.setDeckSettings(3, { newPerDay: 5 }),
+    () => study.saveSettings({ newPerDay: 5 }),
+    () => study.askForMore(10),
+  ]) {
+    await study.load();
+    expect(study.isCurrent()).toBe(true);
+    vi.setSystemTime(Date.now() + 1_000);
+    const { value: before } = study.readAt;
+    await change();
+    expect(hasChangedSince(before as number)).toBe(true);
+  }
+  vi.useRealTimers();
+});
+
+test('a page that opens while a setting is on its way asks once the server has it', async () => {
+  const [settingsPage, startPage] = [useStudy(), useStudy()];
+  held = [];
+  const saving = settingsPage.saveSettings({ newPerDay: 25 });
+  const loading = startPage.load();
+  await new Promise((resolve) => setTimeout(resolve));
+  expect(held).toHaveLength(1);
+  held?.[0]?.();
+  await saving;
+  await vi.waitFor(() => expect(held).toHaveLength(2));
+  held?.[1]?.();
+  await loading;
+  expect(startPage.settings.value?.newPerDay).toBe(25);
+  expect(startPage.isCurrent()).toBe(true);
+});
+
 describe('askForMore', () => {
   test('sends how many, and shows what the server kept of them', async () => {
     const study = useStudy();
@@ -117,9 +153,11 @@ describe('saveSettings', () => {
     held = [];
     const saving = study.saveSettings({ options: { front: 'sentence' } });
     expect(study.settings.value?.options).toMatchObject({ front: 'sentence', buttons: 2 });
+    expect(study.isChanging.value).toBe(true);
     await vi.waitFor(() => expect(held).toHaveLength(1));
     held?.[0]?.();
     expect(await saving).toBe(true);
+    expect(study.isChanging.value).toBe(false);
   });
 
   test('the answer to an older change does not undo a newer one', async () => {

@@ -1,7 +1,17 @@
 import { LEARN_AHEAD_MS, REVIEW_BATCH_SIZE } from '@brigadasos/nadeshiko-shared/study';
 import { apiErrorStatus } from '~/utils/apiError';
 import { reportError } from '~/utils/reportError';
-import { studyApi, type SavedAnswer, type StudyAnswer, type StudyCard } from '~/utils/study';
+import {
+  isAct,
+  OPPOSITE_ACTION,
+  putsAway,
+  studyApi,
+  type SavedAnswer,
+  type StudyAct,
+  type StudyAnswer,
+  type StudyCard,
+} from '~/utils/study';
+import { changesDone, studyChanged } from '~/utils/studyChanges';
 import { answersOf, offlineReader, SAVED } from '~/utils/studyDevice';
 
 /** The order cards are shown in and the answers still to be sent: everything of a session that needs no page. */
@@ -68,7 +78,7 @@ export class Outbox<Answer extends OutboxAnswer> {
 
   constructor(
     readonly reader: number,
-    private readonly prefix: string,
+    readonly prefix: string,
     readonly api: AnswerApi<Answer>,
     private readonly storage: Storage | null = deviceStorage(),
     private readonly keepsCards = () => false,
@@ -91,7 +101,7 @@ export class Outbox<Answer extends OutboxAnswer> {
   }
 
   /** Everything that waits, oldest answer first, and the `saved` ones. An entry that cannot be read counts as none. */
-  private read(): { answers: KeptAnswer<Answer>[]; saved: Answer[]; undone: Set<string> } {
+  protected read(): { answers: KeptAnswer<Answer>[]; saved: Answer[]; undone: Set<string> } {
     const entries = new Map<string, string>();
     for (let i = 0; i < (this.storage?.length ?? 0); i++) {
       const key = this.storage?.key(i);
@@ -116,8 +126,14 @@ export class Outbox<Answer extends OutboxAnswer> {
     return { answers, saved, undone };
   }
 
+  /** Whether the server takes these two in one request. */
+  protected goTogether(_one: Answer, _next: Answer): boolean {
+    return true;
+  }
+
   add(review: Answer): void {
     this.put(review.clientId, { review });
+    studyChanged();
   }
 
   /** Takes an answer back. One that never left is forgotten here; the undo of any other is sent after it. */
@@ -125,6 +141,7 @@ export class Outbox<Answer extends OutboxAnswer> {
     const kept = this.read().answers.find(({ review }) => review.clientId === clientId);
     if (kept && !kept.tried) this.drop(clientId);
     else this.put(UNDO + clientId, true);
+    studyChanged();
   }
 
   /**
@@ -136,8 +153,11 @@ export class Outbox<Answer extends OutboxAnswer> {
     const here = new Set(answers.map(({ review }) => review.clientId));
     const undo = [...undone].find((clientId) => !here.has(clientId));
     if (undo) return undo;
-    const last = answers.findIndex(({ review }) => undone.has(review.clientId));
-    const batch = answers.slice(0, last < 0 ? limit : Math.min(limit, last + 1));
+    const last = answers.findIndex(({ review }, at) => {
+      const next = answers[at + 1];
+      return at + 1 === limit || undone.has(review.clientId) || !next || !this.goTogether(review, next.review);
+    });
+    const batch = answers.slice(0, last + 1);
     for (const { review, tried } of batch) if (!tried) this.put(review.clientId, { review, tried: true });
     return batch.length > 0 ? batch.map(({ review }) => review) : null;
   }
@@ -177,12 +197,78 @@ export class Outbox<Answer extends OutboxAnswer> {
   keys(): string[] {
     return this.read().answers.map(({ review }) => review.key);
   }
+
+  /** The same for the ones that were put away, which take no place of the day. */
+  away(): string[] {
+    return [];
+  }
 }
 
-/** The answers to the words of the study area. */
-export class StudyOutbox extends Outbox<StudyAnswer> {
+/** The ones that say when they were done, each with its own time and id. */
+const isDated = ({ action }: StudyAct) => action === 'later' || action === 'restart';
+
+const wordsApi: AnswerApi<StudyAnswer | StudyAct> = {
+  undo: (clientId, reader) => studyApi.undo(clientId, reader),
+  async reviews(batch, reader) {
+    const [first] = batch;
+    if (!first || !isAct(first)) return studyApi.reviews(batch as StudyAnswer[], reader);
+    const { action, clientId, reviewedAt, deck, source } = first;
+    const dated = isDated(first) ? { at: reviewedAt, undoneBy: clientId } : {};
+    await studyApi.act(
+      action,
+      batch.map(({ key }) => key),
+      reader,
+      { deck, source, ...dated },
+    );
+    return { results: [] };
+  },
+};
+
+/** The answers to the words of the study area and, among them, what the reader did to a card in place of answering it. */
+export class StudyOutbox extends Outbox<StudyAnswer | StudyAct> {
+  /** What was done here, which is undone by doing the opposite. */
+  private readonly acts = new Map<string, StudyAct>();
+
   constructor(reader: number, storage = deviceStorage(), keepsCards = () => offlineReader() === reader) {
-    super(reader, answersOf(reader), studyApi, storage, keepsCards);
+    super(reader, answersOf(reader), wordsApi, storage, keepsCards);
+  }
+
+  /** The same done to several cards is one request. */
+  protected override goTogether(one: StudyAnswer | StudyAct, next: StudyAnswer | StudyAct): boolean {
+    if (!isAct(one) || !isAct(next)) return !isAct(one) && !isAct(next);
+    return !isDated(one) && one.action === next.action && one.deck === next.deck && one.source === next.source;
+  }
+
+  override add(review: StudyAnswer | StudyAct): void {
+    if (!isAct(review)) return void super.add(review);
+    // It is about the card as everything that waits leaves it, whatever the clock says.
+    const last = this.read().answers.at(-1)?.review.reviewedAt ?? 0;
+    const act = { ...review, reviewedAt: Math.max(review.reviewedAt, last + 1) };
+    this.acts.set(act.clientId, act);
+    super.add(act);
+  }
+
+  override undo(clientId: string): void {
+    const act = this.acts.get(clientId);
+    const action = act && OPPOSITE_ACTION[act.action];
+    const neverLeft = this.read().answers.some(({ review, tried }) => review.clientId === clientId && !tried);
+    if (!action || neverLeft) return void super.undo(clientId);
+    const { key, reviewedAt } = act;
+    this.add({ clientId: crypto.randomUUID(), key, reviewedAt, action });
+  }
+
+  override keys(): string[] {
+    return this.waiting().flatMap((one) => (isAct(one) ? [] : one.key));
+  }
+
+  /** By the last thing done to each. */
+  override away(): string[] {
+    const last = new Map(this.waiting().flatMap((one) => (isAct(one) ? [[one.key, one.action] as const] : [])));
+    return [...last].flatMap(([key, action]) => (putsAway(action) ? key : []));
+  }
+
+  private waiting(): Array<StudyAnswer | StudyAct> {
+    return this.read().answers.map(({ review }) => review);
   }
 }
 
@@ -215,4 +301,46 @@ export async function deliver<Answer extends OutboxAnswer>(
     onSent?.(results);
   }
   for (let next = outbox.next(REVIEW_BATCH_SIZE); next; next = outbox.next(REVIEW_BATCH_SIZE)) await send(next);
+}
+
+/** What this page is sending, by the place where it waits. */
+const turns = new Map<string, Promise<unknown>>();
+
+/**
+ * `deliver` for the parts of a page, one after another. Two at once would send the same answers, and what is read when the
+ * first of them is done would be older than the last ones to arrive.
+ */
+export async function deliverInTurn<Answer extends OutboxAnswer>(
+  outbox: Outbox<Answer>,
+  onSent?: (results: SavedAnswer[]) => void,
+): Promise<void> {
+  const { prefix } = outbox;
+  while (turns.has(prefix)) await turns.get(prefix);
+  const turn = deliver(outbox, onSent).finally(() => turns.delete(prefix));
+  turns.set(
+    prefix,
+    turn.catch(() => {}),
+  );
+  await turn;
+}
+
+const going = new Map<number, Promise<StudyOutbox>>();
+
+/**
+ * What is asked for after this has everything that was done here: what this page was sending, and the answers that a
+ * session that was just left, or a closed tab, still had to send. Gives the ones that could not go. The parts of a page
+ * ask at once, and they go only once.
+ */
+export function sendWhatWaits(reader: number): Promise<StudyOutbox> {
+  async function send() {
+    const outbox = new StudyOutbox(reader);
+    await changesDone();
+    // A session sends the answers to the cards of their Anki too.
+    await Promise.allSettled([deliverInTurn(outbox), ...turns.values()]);
+    going.delete(reader);
+    return outbox;
+  }
+  const sending = going.get(reader) ?? send();
+  going.set(reader, sending);
+  return sending;
 }

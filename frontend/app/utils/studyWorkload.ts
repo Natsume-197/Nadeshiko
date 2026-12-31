@@ -1,4 +1,5 @@
 import { deviceTimeZone, STUDY_API, type StudySettings } from '~/utils/study';
+import { sendChange } from '~/utils/studyChanges';
 import type { CatchUpPlan, MovedDates } from '@brigadasos/nadeshiko-shared/studyApi';
 
 export type { CatchUpChoice, CatchUpPlan, MovedDates } from '@brigadasos/nadeshiko-shared/studyApi';
@@ -17,9 +18,9 @@ export const workloadApi = {
     }),
   /** `batch` is what takes it back; null when there was nothing to move. */
   moveDates: (reader: number) =>
-    $fetch<MovedDates & { batch: string | null }>(`${STUDY_API}/dates`, { method: 'POST', body: { reader } }),
+    sendChange<MovedDates & { batch: string | null }>(`${STUDY_API}/dates`, { method: 'POST', body: { reader } }),
   undoDates: (batch: string, reader: number) =>
-    $fetch<{ cards: number }>(`${STUDY_API}/dates/${batch}/undo`, { method: 'POST', body: { reader } }),
+    sendChange<{ cards: number }>(`${STUDY_API}/dates/${batch}/undo`, { method: 'POST', body: { reader } }),
 };
 
 /** The days of the week that have fewer reviews than the rest, or none, from Monday on: "Sat, Sun". */

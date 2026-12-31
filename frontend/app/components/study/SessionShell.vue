@@ -28,7 +28,7 @@ const props = defineProps<{
   said?: { id: number; rating: StudyRating } | null;
   /** The rounds of the day, if the session is part of them. */
   round?: RoundsView | null;
-  /** It is over, and another page is on its way. */
+  /** Another page is on its way. */
   leaving?: boolean;
 }>();
 const emit = defineEmits<{ reveal: []; answer: [rating: StudyRating]; undo: [] }>();
@@ -40,6 +40,7 @@ const localePath = useLocalePath();
 const account = userStore();
 const {
   status,
+  current,
   restReason,
   progress,
   left,
@@ -97,6 +98,13 @@ const marks = computed(() => {
   return [...new Set(places)].filter((place) => place > 0 && place < 1);
 });
 
+/** More cards are on their way, or another page: the last one stays in sight, though nothing can be done with it. */
+const isBetween = computed(() => current.value !== null && (status.value === 'waiting' || props.leaving));
+const hasCard = computed(() => status.value === 'card' || isBetween.value);
+const isWaiting = computed(
+  () => status.value === 'loading' || (!isBetween.value && (status.value === 'waiting' || (status.value === 'done' && props.leaving))),
+);
+
 /** Seconds with a card in front of them. */
 const seconds = ref(0);
 const lasted = computed(() => formatClock(seconds.value * 1000));
@@ -115,7 +123,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="review" :class="[`width-${width}`, { 'is-wide': wide, 'is-framed': framed && status === 'card', 'is-compact': compact, 'is-card': status === 'card' && !leaving }]" data-testid="study-review">
+  <div class="review" :class="[`width-${width}`, { 'is-wide': wide, 'is-framed': framed && hasCard, 'is-compact': compact, 'is-card': hasCard, 'is-between': isBetween }]" data-testid="study-review">
     <h1 class="sr-only">{{ title }}</h1>
     <header class="review__bar">
       <NuxtLink :to="localePath('/study')" class="review__icon" :aria-label="t('study.review.exit')" :title="t('study.review.exit')" data-testid="study-exit">
@@ -160,7 +168,7 @@ onBeforeUnmount(() => {
       {{ unsent > 0 ? t('study.review.unsent', { count: unsent }, unsent) : t('study.offline.using') }}
     </p>
 
-    <div v-if="status === 'loading' || status === 'waiting' || leaving" class="review__wait" role="status" :aria-label="t('study.loading')">
+    <div v-if="isWaiting" class="review__wait" role="status" :aria-label="t('study.loading')">
       <span class="review__spinner" aria-hidden="true" />
     </div>
 
@@ -169,7 +177,7 @@ onBeforeUnmount(() => {
       <button type="button" class="review__tool" @click="session.start()">{{ t('study.review.retry') }}</button>
     </div>
 
-    <slot v-else-if="status === 'done'" name="end" />
+    <slot v-else-if="status === 'done' && !isBetween" name="end" />
 
     <StudyRestScreen
       v-else-if="status === 'rest'"
@@ -181,8 +189,11 @@ onBeforeUnmount(() => {
     />
 
     <template v-else>
-      <div class="review__body"><slot /></div>
-      <footer class="review__grades">
+      <div class="review__body" :inert="isBetween || undefined"><slot /></div>
+      <div v-if="isBetween" class="review__between" role="status" :aria-label="t('study.loading')" data-testid="study-between">
+        <span class="review__spinner" aria-hidden="true" />
+      </div>
+      <footer class="review__grades" :inert="isBetween || undefined">
         <!-- Under a tall card nobody would see it. -->
         <slot name="notice" />
         <StudyGradeBar
@@ -433,18 +444,42 @@ onBeforeUnmount(() => {
   text-align: center;
 }
 
+/* Only when it takes a while: nobody has to see a short wait. */
 .review__spinner {
   width: 32px;
   height: 32px;
   border: 3px solid var(--line);
   border-top-color: var(--accent);
   border-radius: 50%;
-  animation: review-spin 0.8s linear infinite;
+  animation:
+    review-spin 0.8s linear infinite,
+    review-appear 0.2s ease-out 0.4s backwards;
+}
+
+/* Over the card that is done. */
+.review__between {
+  position: fixed;
+  inset: 0;
+  z-index: 11;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+}
+
+.review.is-between :is(.review__body, .review__grades) {
+  opacity: 0.35;
+  transition: opacity 0.2s ease-out 0.4s;
 }
 
 @keyframes review-spin {
   to {
     transform: rotate(360deg);
+  }
+}
+
+@keyframes review-appear {
+  from {
+    opacity: 0;
   }
 }
 
@@ -454,7 +489,7 @@ onBeforeUnmount(() => {
   }
 
   .review__spinner {
-    animation-duration: 3s;
+    animation-duration: 3s, 0.2s;
   }
 }
 </style>

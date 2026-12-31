@@ -12,14 +12,22 @@ import {
 } from '~/utils/study';
 import { apiErrorStatus, handleApiError } from '~/utils/apiError';
 import { posthog } from '~/utils/posthogClient';
+import { hasChangedSince, readingsOfPage } from '~/utils/studyChanges';
 import { episodeAt } from '~/utils/studyDecks';
-import { deliver, StudyOutbox } from '~/utils/studyQueue';
+import { sendWhatWaits } from '~/utils/studyQueue';
+import type { StudyCalendar } from '~/utils/studyStats';
 
 /** What the reader studies and how: the state behind the start page and its settings. */
 export function useStudy() {
   const account = userStore();
   const settings = useState<StudySettings | null>('nd-study-settings', () => null);
   const summary = useState<StudySummary | null>('nd-study-summary', () => null);
+  /** When the server said it. */
+  const readAt = useState<number>('nd-study-read-at', () => 0);
+  /** Nothing was changed here since then. */
+  const isCurrent = () => !hasChangedSince(readAt.value);
+  /** The days that went by and the ones to come, which the start page asks for when it shows them. */
+  const calendar = useState<StudyCalendar | null>('nd-study-calendar', () => null);
   /** Whose they are: they do not outlive a sign-out, so the next account never sees them. */
   const owner = useState<string | null>('nd-study-owner', () => account.userId);
   const loading = ref(false);
@@ -34,6 +42,7 @@ export function useStudy() {
       owner.value = reader;
       settings.value = null;
       summary.value = null;
+      calendar.value = null;
       unsent.value = 0;
     },
     { immediate: true },
@@ -41,33 +50,35 @@ export function useStudy() {
 
   /** How many changes have begun, and how many are not over yet. */
   let changes = 0;
-  let pending = 0;
+  const pending = ref(0);
   /** The same of the settings. They go one after another: each has the list of profiles as the one before left it. */
   let saves = 0;
-  let saving = 0;
+  const saving = ref(0);
   let lastSave: Promise<unknown> = Promise.resolve();
+  const reading = readingsOfPage();
   async function load(): Promise<void> {
     const reader = account.userId;
     const at = changes;
     loading.value = true;
     failed.value = false;
     try {
-      // A session just closed may still be sending its last answers, and a closed tab leaves them here.
-      const outbox = new StudyOutbox(Number(reader));
-      await deliver(outbox).catch(() => {});
+      const outbox = await sendWhatWaits(Number(reader));
       if (account.userId === reader) unsent.value = outbox.size;
       // It may not know of a setting that is on its way there, nor of one that changes meanwhile.
-      const turn = saving > 0 ? null : saves;
+      const turn = saving.value > 0 ? null : saves;
+      const asked = Date.now();
+      const isLate = reading();
       const overview = await studyApi.overview();
       // One that came after this was asked reads it all again when it is over.
-      if (account.userId !== reader || at !== changes) return;
+      if (account.userId !== reader || at !== changes || isLate()) return;
       if (turn === saves) settings.value = overview.settings;
       summary.value = overview.summary;
+      readAt.value = asked;
     } catch (error) {
       failed.value = account.userId === reader;
       handleApiError('study:overview-failed', error, { toastKey: false });
     } finally {
-      loading.value = pending > 0;
+      loading.value = pending.value > 0;
     }
   }
 
@@ -80,13 +91,13 @@ export function useStudy() {
       settings.value = { ...before, ...patch, options: { ...before.options, ...patch.options } } as StudySettings;
     }
     const send = () => studyApi.settings(patch, Number(reader));
-    const sent = saving > 0 ? lastSave.then(send) : send();
+    const sent = saving.value > 0 ? lastSave.then(send) : send();
     lastSave = sent.catch(() => {});
-    saving += 1;
+    saving.value += 1;
     try {
       const saved = (
         await sent.finally(() => {
-          saving -= 1;
+          saving.value -= 1;
         })
       ).settings;
       const template = patch.options?.template;
@@ -120,7 +131,7 @@ export function useStudy() {
    * they were made. */
   async function change(source: string, action: () => Promise<unknown>): Promise<boolean> {
     changes++;
-    pending++;
+    pending.value++;
     const done = queue.then(action);
     queue = done.catch(() => {});
     try {
@@ -129,8 +140,8 @@ export function useStudy() {
       handleApiError(source, error);
       return false;
     } finally {
-      pending--;
-      if (pending === 0) await load();
+      pending.value--;
+      if (pending.value === 0) await load();
     }
     return true;
   }
@@ -278,9 +289,14 @@ export function useStudy() {
   return {
     settings,
     summary,
+    readAt,
+    isCurrent,
+    calendar,
     loading,
     failed,
     unsent,
+    /** Something that the reader changed is on its way to the server. */
+    isChanging: computed(() => pending.value + saving.value > 0),
     load,
     saveSettings,
     askForMore,

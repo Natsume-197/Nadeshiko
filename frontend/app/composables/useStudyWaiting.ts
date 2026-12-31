@@ -1,8 +1,7 @@
 import { studyApi, type StudyGlance } from '~/utils/study';
+import { hasChangedSince, readBetweenChanges } from '~/utils/studyChanges';
 
 const FRESH_FOR_MS = 10 * 60_000;
-/** The header has the link twice, one for phones, and both ask at the same time. */
-const JUST_ASKED_MS = 1_000;
 
 /**
  * What waits for the reader today, for the pages that are not of the study area. Null while it is not known and for who
@@ -13,17 +12,24 @@ export function useStudyWaiting() {
   const waiting = useState<StudyGlance | null>('nd-study-waiting', () => null);
   const readFor = useState<{ reader: string | null; at: number } | null>('nd-study-waiting-for', () => null);
 
-  /** `again` when the reader may have studied since. */
-  async function load(again = false): Promise<void> {
+  /** Only when it may be another by now: the header has the link on every page. */
+  async function load(): Promise<void> {
     const reader = account.isLoggedIn ? account.userId : null;
     const known = readFor.value;
-    if (known?.reader === reader && Date.now() - known.at < (again ? JUST_ASKED_MS : FRESH_FOR_MS)) return;
+    const isFresh = known && Date.now() - known.at < FRESH_FOR_MS && !hasChangedSince(known.at);
+    if (isFresh && known.reader === reader) return;
     if (known?.reader !== reader) waiting.value = null;
     readFor.value = { reader, at: Date.now() };
     if (!reader) return;
-    const answer = await studyApi.waiting().catch(() => null);
+    // Without the answers that are on their way it would go back to what it was before them.
+    const answer = await readBetweenChanges(() => studyApi.waiting()).catch(() => null);
     if (answer && account.userId === reader) waiting.value = answer.waiting;
   }
 
-  return { waiting, load };
+  /** What the study area shows, for the header to say the same at once. */
+  function tell(now: Omit<StudyGlance, 'picture'> | null): void {
+    waiting.value = now && { picture: null, ...waiting.value, ...now };
+  }
+
+  return { waiting, load, tell };
 }

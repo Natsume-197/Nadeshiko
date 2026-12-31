@@ -169,7 +169,7 @@ describe('answers that wait on the device', () => {
   test('go to the deck with the number of their card, and are kept apart from any other answer', async () => {
     const outbox = deckOutbox(7);
     outbox.add(answer('a'));
-    expect(Object.keys(localStorage)).toEqual(['nd-anki-deck-outbox:7:a']);
+    expect(Object.keys(localStorage).filter((key) => key.includes('outbox'))).toEqual(['nd-anki-deck-outbox:7:a']);
     await deliver(outbox);
     expect(server.answers).toEqual([
       { clientId: 'a', deck: 1, card: 1, rating: 3, reviewedAt: NOON, durationMs: 1000, interval: 4 },

@@ -32,7 +32,7 @@ export {
 
 /** What a reader's answers add up to (`/v1/user/study/stats`): its calls, and how its charts are cut and named. */
 
-const ask = <T>(path: string, query: Record<string, unknown>, signal: AbortSignal) =>
+const ask = <T>(path: string, query: Record<string, unknown>, signal?: AbortSignal) =>
   $fetch<T>(`${STUDY_API}/stats${path}`, { query, signal });
 
 /** Of a deck, or of all of them when it is `null`. */
@@ -45,7 +45,7 @@ export const studyStatsApi = {
   history: (deck: number | null, signal: AbortSignal) => ask<StudyHistory>('/history', of(deck), signal),
   known: (days: StatsRange, deck: number | null, signal: AbortSignal) =>
     ask<WordsKnown>('/known', { days, ...of(deck) }, signal),
-  calendar: (signal: AbortSignal) => ask<StudyCalendar>('/calendar', of(null), signal),
+  calendar: (signal?: AbortSignal) => ask<StudyCalendar>('/calendar', of(null), signal),
 };
 
 /** The colour and the name of what a card can be, and of what was answered to it. */

@@ -1,4 +1,4 @@
-import { KNOWN_INTERVAL_DAYS, type StudySchedule } from '@brigadasos/nadeshiko-shared/study';
+import { KNOWN_INTERVAL_DAYS, newSchedule, type StudySchedule } from '@brigadasos/nadeshiko-shared/study';
 import type { LocationQuery, LocationQueryRaw } from 'vue-router';
 import { romajiToKana } from '#shared/utils/learnSearch';
 import {
@@ -10,6 +10,7 @@ import {
   STUDY_API,
   type StudyCard,
 } from '~/utils/study';
+import { sendChange } from '~/utils/studyChanges';
 import {
   type AnkiCardDetail,
   CARD_FILTERS,
@@ -87,6 +88,27 @@ export interface CardDetail extends Pick<ListedCard, 'standing' | 'slipping' | '
   /** Oldest first. */
   reviews: ExportedReview[];
 }
+
+/** What any list with cards says of each one. */
+export interface CardInList
+  extends Pick<ListedCard, 'key' | 'headword' | 'reading' | 'furigana' | 'meaning' | 'standing'>,
+    Partial<Pick<ListedCard, 'deck'>> {}
+
+/** The card of a line of a list, as far as the line knows. */
+export const cardInBrief = ({ key, headword, reading, furigana, meaning, deck }: CardInList): StudyCard => ({
+  key,
+  deck: deck ?? null,
+  source: null,
+  schedule: newSchedule(),
+  word: { id: '', headword, reading, furigana: furigana ?? undefined },
+  scene: null,
+  ambiguous: false,
+  slipping: false,
+  failed: 0,
+  pinned: false,
+  meaning,
+  note: null,
+});
 
 /** Whether what a list shows is one of the ways a card can be going, which have a colour. */
 export const isStanding = (filter: CardFilter): filter is Exclude<CardFilter, 'all' | 'due' | 'next' | 'removed'> =>
@@ -265,10 +287,10 @@ export const studyCardsApi = {
   inAnki: (key: string, locale: 'en' | 'es') =>
     $fetch<AnkiCardDetail>(`${STUDY_API}/cards/detail`, { query: { key, locale } }),
   undoRestarts: (clientIds: string[], reader: number) =>
-    $fetch(`${STUDY_API}/undo`, { method: 'POST', body: { clientIds, reader } }),
+    sendChange(`${STUDY_API}/undo`, { method: 'POST', body: { clientIds, reader } }),
   /** Puts a card with its history under another word, and says its new key. */
   move: (key: string, { wordId, reading }: Pick<FoundWord, 'wordId' | 'reading'>, reader: number) =>
-    $fetch<{ key: string }>(`${STUDY_API}/cards`, {
+    sendChange<{ key: string }>(`${STUDY_API}/cards`, {
       method: 'PATCH',
       body: { key, word: { wordId, reading }, reader },
     }),

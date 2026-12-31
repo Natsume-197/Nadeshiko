@@ -11,7 +11,16 @@ import {
 } from '@brigadasos/nadeshiko-shared/study';
 import { rulesIn, settingsIn } from '@brigadasos/nadeshiko-shared/studyApi';
 import { studyDayOf } from '@brigadasos/nadeshiko-shared/studyDay';
-import { shownScene, type StudyAhead, type StudyAnswer, type StudyCard, type StudySession } from '~/utils/study';
+import {
+  isAct,
+  putsAway,
+  shownScene,
+  type StudyAct,
+  type StudyAhead,
+  type StudyAnswer,
+  type StudyCard,
+  type StudySession,
+} from '~/utils/study';
 import { earlyFor } from '~/utils/studyDecks';
 import { offlineReader, STUDY_CACHES } from '~/utils/studyDevice';
 import { StudyOutbox } from '~/utils/studyQueue';
@@ -166,7 +175,7 @@ export async function withKeptMedia(reader: number, card: StudyCard, urls: strin
  */
 export function dealPlan(
   plan: OfflinePlan,
-  answers: readonly StudyAnswer[],
+  answers: ReadonlyArray<StudyAnswer | StudyAct>,
   now: number,
   have: readonly string[] = [],
   limit = SESSION_BATCH_SIZE,
@@ -187,15 +196,22 @@ export function dealPlan(
     const last = failures.get(key);
     return last?.day === day ? last.times : 0;
   };
-  /** The cards that an answer paused. */
+  /** The cards that an answer paused, and the ones that were put away without one. */
   const paused = new Set<string>();
   /** The answers of today, with what their cards were before each one. */
   const done: Array<{ key: string; deck: number | null; state: StudySchedule['state'] }> = [];
-  for (const { key, rating, reviewedAt } of [...answers].sort((a, b) => a.reviewedAt - b.reviewedAt)) {
+  for (const one of [...answers].sort((a, b) => a.reviewedAt - b.reviewedAt)) {
+    const { key, reviewedAt } = one;
+    const day = dayOf(reviewedAt);
+    if (isAct(one)) {
+      if (!putsAway(one.action)) paused.delete(key);
+      else if (one.action !== 'later' || day === today) paused.add(key);
+      continue;
+    }
+    const { rating } = one;
     const before = schedules.get(key);
     // One that the kept card has behind it already.
     if (!before || reviewedAt <= (before.lastReviewAt ?? 0)) continue;
-    const day = dayOf(reviewedAt);
     const deck = deckOf.get(key) ?? null;
     if (day === today) done.push({ key, deck, state: before.state });
     const failed = failedOn(key, day);

@@ -4,7 +4,18 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { reactive, type Ref, ref } from 'vue';
 import type { AnkiDeckView } from '@brigadasos/nadeshiko-shared/ankiDeck';
 import type { AnkiKeptDeck } from '@brigadasos/nadeshiko-shared/ankiKept';
-import { NOON, reviewSchedule, RULES, scene, settings, studyCard, studyDeck, summary } from '../../test/study-fixtures';
+import { estimateMinutes, USUAL_PACE } from '@brigadasos/nadeshiko-shared/studyPace';
+import {
+  DAY,
+  NOON,
+  reviewSchedule,
+  RULES,
+  scene,
+  settings,
+  studyCard,
+  studyDeck,
+  summary,
+} from '../../test/study-fixtures';
 import { studyComponents, studyStubs } from '../../test/study-components';
 import { studyI18n } from '../../test/study-i18n';
 import { deckView, deckWith } from '../../test/anki-deck-server';
@@ -16,17 +27,25 @@ import SlippingHelp from '~/components/study/SlippingHelp.vue';
 import { shareNotes, useAnkiDeckNews, useAnkiNotes } from '~/composables/useAnkiDeckNews';
 import { useAnswerTimer } from '~/composables/useAnswerTimer';
 import { useCatchUpPaces } from '~/composables/useCatchUpPaces';
+import { useComingBack } from '~/composables/useComingBack';
 import { useDragOrder } from '~/composables/useDragOrder';
+import { useFirstCards } from '~/composables/useFirstCards';
+import { useHomeBehind } from '~/composables/useHomeBehind';
+import { useHoverIntent } from '~/composables/useHoverIntent';
 import { useKeptShares } from '~/composables/useKeepDeck';
+import { useLastHome } from '~/composables/useLastHome';
 import { useOpenDecks } from '~/composables/useOpenDecks';
 import { usePaceItems } from '~/composables/usePaceItems';
 import { useReviewKeys } from '~/composables/useReviewKeys';
 import { useSessionUndo } from '~/composables/useSessionUndo';
 import { useStudy } from '~/composables/useStudy';
+import { useStudyWaiting } from '~/composables/useStudyWaiting';
 import { useStudyDecks } from '~/composables/useStudyDecks';
-import { useStudyRounds } from '~/composables/useStudyRounds';
+import { useKnownRounds, useStudyRounds } from '~/composables/useStudyRounds';
 import { useStudySession } from '~/composables/useStudySession';
 import type { StudyCard, StudySettings, StudySummary } from '~/utils/study';
+import { studyChanged } from '~/utils/studyChanges';
+import { answersOf, HOME_KEY } from '~/utils/studyDevice';
 import { keptFor } from '~/utils/studyOffline';
 
 /** The study pages with their real state, buttons and texts; only the server and the card are doubles. */
@@ -61,7 +80,8 @@ const WORD = 'https://cdn.test/pitch/taberu-2.opus';
 vi.stubGlobal('definePageMeta', () => {});
 vi.stubGlobal('useSeoMeta', () => {});
 vi.stubGlobal('userStore', () => account);
-vi.stubGlobal('useRuntimeConfig', () => ({ public: { cardOrigin: '' } }));
+const site = { app: { buildId: 'one' }, public: { cardOrigin: '' } };
+vi.stubGlobal('useRuntimeConfig', () => site);
 vi.stubGlobal('useLeaveOnSignOut', useLeaveOnSignOut);
 vi.stubGlobal('useI18n', () => studyI18n);
 vi.stubGlobal('useLocalePath', () => (path: string) => path);
@@ -126,9 +146,20 @@ vi.stubGlobal('useStudyDecks', useStudyDecks);
 vi.stubGlobal('useStudySession', useStudySession);
 vi.stubGlobal('useSessionUndo', useSessionUndo);
 vi.stubGlobal('useStudyRounds', useStudyRounds);
+vi.stubGlobal('useKnownRounds', useKnownRounds);
 vi.stubGlobal('useCatchUpPaces', useCatchUpPaces);
 vi.stubGlobal('usePaceItems', usePaceItems);
 vi.stubGlobal('useStudy', useStudy);
+vi.stubGlobal('useLastHome', useLastHome);
+vi.stubGlobal('useHomeBehind', useHomeBehind);
+vi.stubGlobal('useStudyWaiting', useStudyWaiting);
+vi.stubGlobal('useComingBack', useComingBack);
+vi.stubGlobal('useFirstCards', useFirstCards);
+vi.stubGlobal('useHoverIntent', useHoverIntent);
+/** What a page does as the reader leaves it, which the next one waits for. */
+type Leave = (to: { path: string; fullPath: string }) => unknown;
+let leaves: Leave[] = [];
+vi.stubGlobal('onBeforeRouteLeave', (leave: Leave) => void leaves.push(leave));
 const offline = { refresh: vi.fn(async (_seen?: string) => {}) };
 vi.stubGlobal('useOfflineStudy', () => offline);
 vi.stubGlobal('useReviewKeys', useReviewKeys);
@@ -139,6 +170,8 @@ import StudyPage from './study/index.vue';
 import { useLeaveOnSignOut } from '~/composables/useLeaveOnSignOut';
 
 let cards: StudyCard[];
+/** The ones that come after them. */
+let more: number;
 let saved: StudySettings;
 let numbers: StudySummary | ((settings: StudySettings) => StudySummary);
 /** What a call answers with instead: a status, or after how long. */
@@ -152,16 +185,24 @@ let sent: Record<string, unknown>;
 
 vi.stubGlobal('$fetch', async (url: string, { method = 'GET', body }: { method?: string; body?: unknown } = {}) => {
   const call = `${method} ${url.replace('/v1/user/study', '')}`;
+  const { home: withHome, ...asked } = (body ?? {}) as { home?: true };
   calls.push(call);
-  sent[call] = body;
+  sent[call] = body && asked;
+  // What it knows when it is asked, however long it takes to say it.
+  const known = numbers;
   if (delays[call]) await new Promise((resolve) => setTimeout(resolve, delays[call]));
   if (faults[call]) throw Object.assign(new Error('refused'), { status: faults[call] });
+  const summary = typeof known === 'function' ? known(saved) : known;
+  const home = { settings: saved, summary, calendar: null, anki: null };
+  return { ...reply(call, body), ...(call === 'GET ' ? home : withHome && { home }) };
+});
+function reply(call: string, body: unknown): object {
   if (call === 'POST /session') {
-    const reply = {
+    const dealt = {
       cards,
       done: going.times.length,
-      more: 0,
-      moreByKind: { fresh: 0, learning: 0, reviews: 0 },
+      more,
+      moreByKind: { fresh: 0, learning: 0, reviews: more },
       rooms: {},
       decks: [],
       load: [],
@@ -171,7 +212,7 @@ vi.stubGlobal('$fetch', async (url: string, { method = 'GET', body }: { method?:
       now: Date.now(),
     };
     cards = [];
-    return reply;
+    return dealt;
   }
   if (call.includes('/rounds')) {
     const { minutes = 0, ...asked } = (body ?? {}) as { minutes?: number };
@@ -194,8 +235,8 @@ vi.stubGlobal('$fetch', async (url: string, { method = 'GET', body }: { method?:
     saved = { ...saved, ...rest, options: { ...saved.options, ...options } };
     return { settings: saved };
   }
-  return { settings: saved, summary: typeof numbers === 'function' ? numbers(saved) : numbers };
-});
+  return {};
+}
 
 /** 20 words a day, 30 or 50: done on 7 April, 24 March and 16 March. */
 const PACES = [
@@ -284,6 +325,7 @@ beforeEach(() => {
   newDeck.value = null;
   noDeck.decks.value = [];
   cards = [];
+  more = 0;
   saved = settings();
   numbers = summary({ cards: 9 });
   faults = {};
@@ -291,6 +333,7 @@ beforeEach(() => {
   going = { times: [], left: 0 };
   calls = [];
   sent = {};
+  leaves = [];
   captured.length = 0;
   said.length = 0;
   isAnyModalOpen.value = false;
@@ -299,9 +342,32 @@ beforeEach(() => {
 });
 const closePages = () => {
   for (const page of pages.splice(0)) page.unmount();
+  leaves = [];
 };
-afterEach(() => {
+/** From the page that is open to another one of the site: it hears of it first, as the router does it. Says how long (ms)
+ * it held the next one back. */
+async function go(fullPath: string): Promise<number> {
+  const [path = ''] = fullPath.split('?');
+  const from = Date.now();
+  let isFree = false;
+  void Promise.all(leaves.map((leave) => leave({ path, fullPath }))).then(() => {
+    isFree = true;
+  });
+  await settle();
+  while (!isFree) await settle(50);
   closePages();
+  return Date.now() - from;
+}
+async function goHome(): Promise<Page> {
+  await go('/study');
+  const page = open(StudyPage);
+  await settle();
+  return page;
+}
+afterEach(async () => {
+  closePages();
+  // What was on its way arrives, and has nothing to do with the next one.
+  await settle(20_000);
   vi.useRealTimers();
 });
 
@@ -331,6 +397,25 @@ describe('a review', () => {
     expect(at(page, 'study-answer-1').exists()).toBe(true);
     await press('1');
     expect(page.find('article').text()).toBe(card(1).key);
+  });
+
+  test('while more cards are on their way, the one just done stays in sight and out of reach', async () => {
+    more = 1;
+    const page = await review(1);
+    [cards, more] = [[card(1)], 0];
+    delays = { 'POST /session': 1_000 };
+    await press(' ');
+    await press('2');
+    const now = () => [
+      page.find('article').text(),
+      at(page, 'study-between').exists(),
+      page.findAll('[inert]').map((one) => one.classes()[0]),
+    ];
+    expect(now()).toEqual([card(0).key, true, ['review__body', 'review__grades']]);
+    await press('k');
+    await settle(1_000);
+    expect(now()).toEqual([card(1).key, false, []]);
+    expect(calls).not.toContain('POST /cards/actions');
   });
 
   test('the wait on the buttons is counted from when the answer shows, after "Undo" too', async () => {
@@ -575,7 +660,7 @@ describe('a review', () => {
       expect(router.replace.mock.calls).toEqual([['/study']]);
       expect(at(page, 'study-end').exists()).toBe(false);
       delays['GET '] = 5_000;
-      expect(says(open(StudyPage))).toBe('Nothing to study yet');
+      expect(says(await goHome())).toBe('Nothing to study yet');
       expect(states.get('nd-study-summary')?.value).toMatchObject({ cards: 12 });
     });
 
@@ -655,16 +740,19 @@ describe('a review', () => {
   test('"-" leaves the word for tomorrow, on either side of the card, and "Undo" brings it back', async () => {
     const page = await review(3);
     await press('-');
-    expect(sent['POST /cards/actions']).toEqual({ action: 'later', keys: [card(0).key], deck: 1, reader: 7 });
     expect(page.find('article').text()).toContain(card(1).key);
     expect(at(page, 'study-did').text()).toBe('食べる: back tomorrow');
+    await settle(1_500);
+    expect(sent['POST /cards/actions']).toMatchObject({ action: 'later', keys: [card(0).key], at: NOON, reader: 7 });
 
     await press(' ');
     await press('-');
-    expect(sent['POST /cards/actions']).toEqual({ action: 'later', keys: [card(1).key], deck: 1, reader: 7 });
+    await settle(1_500);
+    expect(sent['POST /cards/actions']).toMatchObject({ action: 'later', keys: [card(1).key] });
     await press('u');
-    expect(sent['POST /cards/actions']).toEqual({ action: 'today', keys: [card(1).key], reader: 7 });
     expect(page.find('article').text()).toContain(card(1).key);
+    await settle(1_500);
+    expect(sent['POST /cards/actions']).toMatchObject({ action: 'today', keys: [card(1).key] });
   });
 
   test('a new word they know already is put away without looking at the answer', async () => {
@@ -672,8 +760,6 @@ describe('a review', () => {
     const page = open(ReviewPage);
     await settle();
     await at(page, 'study-known').trigger('click');
-    await settle();
-    expect(sent['POST /cards/actions']).toEqual({ action: 'known', keys: [card(0).key], deck: 1, reader: 7 });
     expect(page.find('article').text()).toContain(card(1).key);
 
     // What asks for the answer first comes with it, in the same menu.
@@ -683,21 +769,24 @@ describe('a review', () => {
     expect(withAnswer()).toEqual([true, true, true]);
     expect(page.find('.review__tools').exists()).toBe(false);
     await press('k');
-    expect(sent['POST /cards/actions']).toEqual({ action: 'known', keys: [card(1).key], deck: 1, reader: 7 });
     expect(page.find('article').text()).toContain(card(2).key);
+    await settle(1_500);
+    const known = [card(0).key, card(1).key];
+    expect(sent['POST /cards/actions']).toEqual({ action: 'known', keys: known, deck: 1, reader: 7 });
   });
 
   test('a word they do not want is ignored from the menu, and "Undo" brings it back', async () => {
     const page = await review(3);
     await at(page, 'study-ignore').trigger('click');
-    await settle();
-    expect(sent['POST /cards/actions']).toEqual({ action: 'ignore', keys: [card(0).key], deck: 1, reader: 7 });
     expect(page.find('article').text()).toContain(card(1).key);
     expect(at(page, 'study-did').text()).toBe('食べる: ignored');
+    await settle(1_500);
+    expect(sent['POST /cards/actions']).toEqual({ action: 'ignore', keys: [card(0).key], deck: 1, reader: 7 });
 
     await press('u');
-    expect(sent['POST /cards/actions']).toEqual({ action: 'unmark', keys: [card(0).key], reader: 7 });
     expect(page.find('article').text()).toContain(card(0).key);
+    await settle(1_500);
+    expect(sent['POST /cards/actions']).toEqual({ action: 'unmark', keys: [card(0).key], reader: 7 });
   });
 
   test('opened for tomorrow’s words asks for them', async () => {
@@ -802,12 +891,12 @@ describe('a review', () => {
     expect(page.find('article').text()).toBe('1:たべる:reading');
   });
 
-  test('at its end the cards of this device are brought again', async () => {
+  test('after it the cards of this device are brought again, only once', async () => {
     await review(1);
-    await press(' ');
-    expect(offline.refresh).not.toHaveBeenCalled();
-    await press('2');
+    for (const key of [' ', '2']) await press(key);
     await settle(3_000);
+    expect(offline.refresh).not.toHaveBeenCalled();
+    await goHome();
     expect(offline.refresh).toHaveBeenCalledTimes(1);
   });
 
@@ -822,7 +911,7 @@ describe('a review', () => {
     expect(router.replace).not.toHaveBeenCalled();
     await settle(2_000);
     expect(router.replace).toHaveBeenCalledWith('/study');
-    expect(localStorage.length).toBe(1);
+    expect(Object.keys(localStorage).filter((key) => key.startsWith(answersOf(7)))).toHaveLength(1);
   });
 });
 
@@ -868,6 +957,44 @@ describe('the start page', () => {
     expect(says(page)).toBe('Your first 10 wordsAbout 5 min');
     expect(at(page, 'study-day-studied').exists()).toBe(false);
     expect(page.findComponent({ name: 'StudyHomeCharts' }).exists()).toBe(false);
+  });
+
+  describe('has the first cards of a review here before it begins', () => {
+    const asked = () => calls.filter((call) => call === 'POST /session').length;
+    beforeEach(() => {
+      cards = [studyCard('1:たべる:reading', { schedule: reviewSchedule() })];
+    });
+
+    test('so the first one shows at once', async () => {
+      await start({ counts: { ...counts, due: 1 } });
+      expect(asked()).toBe(1);
+      await go('/study/review');
+      delays['POST /session'] = 1_000;
+      const review = open(ReviewPage);
+      await settle();
+      expect([review.find('article').text(), asked()]).toEqual(['1:たべる:reading', 1]);
+    });
+
+    test('but not with nothing to study, nor for who has never begun', async () => {
+      await start();
+      saved = settings({ started: false });
+      await start({ counts: { ...counts, newLeft: 5 } });
+      expect(asked()).toBe(0);
+    });
+
+    test('and those of a deck as soon as the pointer stays on it', async () => {
+      const page = await start({
+        counts: { ...counts, due: 1 },
+        decks: [studyDeck({ today: { fresh: 0, learning: 0, due: 1, minutes: 1 } })],
+      });
+      await at(page, 'study-deck-start').trigger('pointerenter');
+      expect(sent['POST /session']).not.toHaveProperty('deck', 1);
+      await settle(65);
+      expect(sent['POST /session']).toHaveProperty('deck', 1);
+      await at(page, 'study-start').trigger('focus');
+      await settle(65);
+      expect(asked()).toBe(2);
+    });
   });
 
   test('with nothing left says what tomorrow brings, and lets them go on', async () => {
@@ -968,6 +1095,165 @@ describe('the start page', () => {
   });
 });
 
+describe('the start page opened again', () => {
+  const numbersOn = (day: number, due: number) =>
+    summary({ day, cards: 9, since: 20_400, decks: [studyDeck()], counts: { ...summary().counts, due } });
+  /** The site as it is after being closed: only what the device keeps is left. */
+  async function reopen(answer: StudySummary) {
+    closePages();
+    states.clear();
+    numbers = answer;
+    delays['GET '] = 500;
+    const page = open(StudyPage);
+    await settle();
+    return page;
+  }
+  const deck = (page: Page) => at(page, 'study-deck-1');
+  beforeEach(async () => {
+    site.app.buildId = 'one';
+    numbers = numbersOn(20_522, 45);
+    open(StudyPage);
+    await settle();
+  });
+
+  test('has at once what it showed the last time, and then what the server says', async () => {
+    const page = await reopen(numbersOn(20_522, 12));
+    expect([numbersOf(page), at(page, 'study-skeleton').exists()]).toEqual([[0, 0, 45], false]);
+    await settle(500);
+    expect(numbersOf(page)).toEqual([0, 0, 12]);
+    expect(numbersOf(await reopen(numbersOn(20_522, 3)))).toEqual([0, 0, 12]);
+  });
+
+  test('on another day has the decks, and a place for how many cards that day has', async () => {
+    vi.setSystemTime(NOON + DAY);
+    const page = await reopen(numbersOn(20_523, 12));
+    expect(deck(page).text()).toContain('JLPT N5');
+    // Pressed already, it is studied: that it is done would be of the day before.
+    expect(deck(page).get('[data-testid="study-deck-start"]').attributes('href')).toBe('/study/review?deck=1');
+    expect([at(page, 'study-day').exists(), at(page, 'study-day-skeleton').exists()]).toEqual([false, true]);
+    expect(
+      deck(page)
+        .findAll('.deck__count')
+        .map((one) => one.text()),
+    ).toEqual(['', '', '']);
+    await settle(500);
+    expect([numbersOf(page), at(page, 'study-day-skeleton').exists()]).toEqual([[0, 0, 12], false]);
+  });
+
+  /** The reader answers a card in a tab that they close. */
+  async function answerOne() {
+    closePages();
+    cards = [studyCard('1:たべる:reading'), studyCard('2:のむ:reading')];
+    open(ReviewPage);
+    await settle(1_000);
+    for (const key of [' ', '2']) await press(key);
+    closePages();
+  }
+  /** The numbers of the day, or that they are on their way. */
+  const day = (page: Page) => (at(page, 'study-day-skeleton').exists() ? 'coming' : numbersOf(page));
+
+  test('after a review in another tab has the decks, and the numbers once they have it', async () => {
+    await answerOne();
+    numbers = numbersOn(20_522, 44);
+    delays['GET '] = 500;
+    const page = open(StudyPage);
+    await settle();
+    expect([day(page), deck(page).text()]).toEqual(['coming', expect.stringContaining('JLPT N5')]);
+    await settle(500);
+    expect(day(page)).toEqual([0, 0, 44]);
+    closePages();
+    const again = open(StudyPage);
+    await settle();
+    expect(day(again)).toEqual([0, 0, 44]);
+  });
+
+  test('has the ones of before only when nobody can say how many there are now', async () => {
+    await answerOne();
+    faults['GET '] = 503;
+    const page = open(StudyPage);
+    await settle();
+    expect(day(page)).toEqual([0, 0, 45]);
+  });
+
+  test('has nothing from before something that was changed on this device', async () => {
+    await answerOne();
+    const page = await reopen(numbersOn(20_522, 44));
+    expect(at(page, 'study-skeleton').exists()).toBe(true);
+    await settle(500);
+    expect(numbersOf(page)).toEqual([0, 0, 44]);
+    expect(numbersOf(await reopen(numbersOn(20_522, 3)))).toEqual([0, 0, 44]);
+  });
+
+  test('has nothing of somebody else, nor of another version of the site', async () => {
+    account.userId = '8';
+    expect(at(await reopen(numbersOn(20_522, 12)), 'study-skeleton').exists()).toBe(true);
+    account.userId = '7';
+    site.app.buildId = 'two';
+    expect(at(await reopen(numbersOn(20_522, 12)), 'study-skeleton').exists()).toBe(true);
+  });
+
+  /** They were in another tab, and come back to this one. */
+  async function comeBack() {
+    const seen = vi.spyOn(document, 'visibilityState', 'get');
+    for (const state of ['hidden', 'visible'] as const) {
+      seen.mockReturnValue(state);
+      document.dispatchEvent(new Event('visibilitychange'));
+      await settle();
+    }
+    seen.mockRestore();
+  }
+  const asked = () => calls.filter((call) => call === 'GET ').length;
+
+  test('back to its tab, what they did on another device comes in its place', async () => {
+    const [page] = pages as Page[];
+    if (!page) throw new Error('No page');
+    calls = [];
+    await settle(9_000);
+    await comeBack();
+    // They were read just now.
+    expect(asked()).toBe(0);
+    numbers = numbersOn(20_522, 12);
+    delays['GET '] = 500;
+    await settle(2_000);
+    await comeBack();
+    expect([asked(), day(page)]).toEqual([1, [0, 0, 45]]);
+    await settle(500);
+    expect(day(page)).toEqual([0, 0, 12]);
+  });
+
+  test('back to its tab after a review in another one, it has what that one left, or waits for it', async () => {
+    const [page] = pages as Page[];
+    if (!page) throw new Error('No page');
+    numbers = numbersOn(20_522, 44);
+    delays['GET '] = 500;
+    await settle(1_000);
+    studyChanged();
+    await comeBack();
+    expect(day(page)).toBe('coming');
+    await settle(500);
+    expect(day(page)).toEqual([0, 0, 44]);
+
+    await settle(1_000);
+    studyChanged();
+    const left = { ...JSON.parse(localStorage.getItem(HOME_KEY) ?? ''), summary: numbersOn(20_522, 43) };
+    localStorage.setItem(HOME_KEY, JSON.stringify({ ...left, readAt: Date.now() }));
+    numbers = numbersOn(20_522, 43);
+    await comeBack();
+    expect(day(page)).toEqual([0, 0, 43]);
+  });
+
+  test('without a connection says so, in place of numbers that nobody can vouch for', async () => {
+    faults['GET '] = 503;
+    const page = await reopen(numbersOn(20_522, 12));
+    expect(numbersOf(page)).toEqual([0, 0, 45]);
+    await settle(500);
+    expect([page.text(), at(page, 'study-day').exists()]).toEqual([
+      expect.stringContaining(studyI18n.t('study.review.loadFailed')),
+      false,
+    ]);
+  });
+});
+
 describe('the start page on a device that keeps cards', () => {
   beforeEach(() => vi.mocked(keptFor).mockResolvedValue('cards'));
   afterEach(() => vi.mocked(keptFor).mockResolvedValue(null));
@@ -1055,6 +1341,9 @@ describe('coming back to hundreds of reviews', () => {
     expect(words(page)).not.toContain('480');
     // Nobody chose it.
     expect(captured).toEqual([]);
+    // And the first cards are the ones of that pace.
+    expect(calls.filter((call) => call === 'POST /session')).toHaveLength(1);
+    expect(calls.indexOf('POST /session')).toBeGreaterThan(calls.lastIndexOf('GET '));
   });
 
   test('nothing is seen while the numbers of that pace are on their way', async () => {
@@ -1225,6 +1514,192 @@ test('the address can ask for a new deck of some kind, and is then as it was', a
   route.hash = '#anki';
   await settle();
   expect(newDeck.value).toEqual({ way: 'list' });
+});
+
+describe('back from a review', () => {
+  const word = (n: number) => studyCard(`${n + 1}:たべる:reading`, { deck: 1, source: 1, schedule: reviewSchedule() });
+  /** A day with cards of its only deck, and what was done in it. */
+  function dayWith(cards: { fresh?: number; later?: number; due?: number }, answers = 0): StudySummary {
+    const { fresh = 0, later = 0, due = 0 } = cards;
+    const minutes = estimateMinutes(USUAL_PACE, later + due, fresh);
+    return summary({
+      cards: 9,
+      since: 20_400,
+      counts: { ...summary().counts, due, later, newLeft: fresh },
+      minutes,
+      nextDueAt: due > 0 || later === 0 ? null : Date.now() + 10 * 60_000,
+      decks: [studyDeck({ today: { fresh, learning: later, due, minutes } })],
+      today: { answers, words: answers, seconds: 0 },
+    });
+  }
+  /** From the start page to a review of these, with the server far away from then on. */
+  async function begin(count: number, day = dayWith({ due: count })): Promise<Page> {
+    numbers = day;
+    open(StudyPage);
+    await settle();
+    await go('/study/review');
+    cards = Array.from({ length: count }, (_, n) => word(n));
+    const page = open(ReviewPage);
+    await settle();
+    for (const call of ['GET ', 'GET /rounds', 'GET /catch-up', 'POST /reviews', 'POST /undo']) delays[call] = 500;
+    await settle(1_000);
+    return page;
+  }
+  const answer = async (...grades: string[]) => {
+    for (const grade of grades) for (const key of [' ', grade]) await press(key);
+  };
+  const inDeck = (page: Page) => page.findAll('.deck__count').map((one) => one.text());
+  /** The start page, which does not change any more once it is open. Says how long (ms) the review held it back. */
+  async function arrive(): Promise<{ page: Page; held: number }> {
+    const held = await go('/study');
+    const page = open(StudyPage);
+    await settle();
+    const atOnce = page.html();
+    for (let seconds = 0; seconds < 5; seconds++) {
+      await settle(1_000);
+      expect(page.html(), `after ${seconds + 1} s`).toBe(atOnce);
+    }
+    return { page, held };
+  }
+
+  test('left half way, it opens at once with the cards as they are now', async () => {
+    await begin(4, dayWith({ due: 4, fresh: 2 }));
+    // One that they knew, and another that they did not.
+    await answer('2', '1');
+    numbers = dayWith({ due: 2, later: 1, fresh: 2 }, 2);
+    await settle(2_000);
+    calls = [];
+    const { page, held } = await arrive();
+    expect(held).toBe(0);
+    expect(numbersOf(page)).toEqual([2, 1, 2]);
+    expect(inDeck(page)).toEqual(['New: 2', 'Learning: 1', 'Review: 2']);
+    expect(read(page, 'study-day-studied')).toContain('Studied 2 cards');
+    // The header of the site has the same.
+    expect(states.get('nd-study-waiting')?.value).toMatchObject({ fresh: 2, due: 3 });
+  });
+
+  test('right after an answer, it is that answer that they wait for, with its card in sight', async () => {
+    const review = await begin(4);
+    await answer('2');
+    numbers = dayWith({ due: 3 }, 1);
+    const [leave] = leaves;
+    void leave?.({ path: '/study', fullPath: '/study' });
+    await settle(100);
+    expect(review.find('article').text()).toBe(word(1).key);
+    expect(review.findAll('[inert]').map((one) => one.classes()[0])).toEqual(['review__body', 'review__grades']);
+    const { page, held } = await arrive();
+    expect(held).toBeLessThanOrEqual(400);
+    expect([inDeck(page), calls.filter((call) => call === 'POST /reviews')]).toEqual([
+      ['New: 0', 'Learning: 0', 'Review: 3'],
+      ['POST /reviews'],
+    ]);
+  });
+
+  test('nobody waits for ever, and what comes later takes its place there', async () => {
+    await begin(4);
+    delays['POST /reviews'] = 8_000;
+    await answer('2');
+    numbers = dayWith({ due: 3 }, 1);
+    expect(await go('/study')).toBe(5_000);
+    const page = open(StudyPage);
+    await settle();
+    // The ones from before that answer are not told.
+    expect(at(page, 'study-day-left').exists()).toBe(false);
+    await settle(5_000);
+    expect(inDeck(page)).toEqual(['New: 0', 'Learning: 0', 'Review: 3']);
+  });
+
+  test('another page is not held back', async () => {
+    await begin(4);
+    await answer('2');
+    expect(await go('/search/猫')).toBe(0);
+  });
+
+  test('what the start page was still asking when they left it comes too late to change anything', async () => {
+    numbers = dayWith({ due: 4 });
+    open(StudyPage);
+    await settle();
+    await go('/study/stats');
+    delays['GET '] = 5_000;
+    open(StudyPage);
+    await settle();
+    await go('/study/review');
+    cards = [word(0), word(1), word(2), word(3)];
+    open(ReviewPage);
+    await settle();
+    await answer('2');
+    numbers = dayWith({ due: 3 }, 1);
+    const { page } = await arrive();
+    expect(inDeck(page)).toEqual(['New: 0', 'Learning: 0', 'Review: 3']);
+  });
+
+  test('done, the last card stays until the server has it, and then the page is there with all of it', async () => {
+    const review = await begin(2);
+    calls = [];
+    numbers = dayWith({}, 2);
+    await answer('2', '2');
+    expect(router.replace).not.toHaveBeenCalled();
+    expect([review.find('article').text(), at(review, 'study-end').exists()]).toEqual([word(1).key, false]);
+    await settle(500);
+    expect(router.replace.mock.calls).toEqual([['/study']]);
+    expect([review.find('article').text(), at(review, 'study-end').exists()]).toEqual([word(1).key, false]);
+    // The answer brought it: nobody asks for anything else.
+    expect(calls).toEqual(['POST /reviews', 'POST /finish']);
+    const { page, held } = await arrive();
+    expect(held).toBe(0);
+    expect(says(page)).toContain('All done');
+    expect(at(page, 'study-undo').text()).toBe('Undo');
+  });
+
+  test('with the last answer taken back, whoever leaves that card as it is finds it there at once', async () => {
+    await begin(2);
+    numbers = dayWith({}, 2);
+    await answer('2', '2');
+    await settle(500);
+    const { page: done } = await arrive();
+    numbers = dayWith({ due: 1 }, 1);
+    await at(done, 'study-undo').trigger('click');
+    await settle(600);
+    expect(router.push).toHaveBeenCalledWith('/study/review');
+    cards = [word(1)];
+    await go('/study/review');
+    open(ReviewPage);
+    await settle();
+    const { page, held } = await arrive();
+    expect(held).toBe(0);
+    expect(inDeck(page)).toEqual(['New: 0', 'Learning: 0', 'Review: 1']);
+    expect(read(page, 'study-day-studied')).toContain('Studied 1 card');
+  });
+
+  test('what could not be saved is said there', async () => {
+    await begin(2);
+    faults['POST /reviews'] = 503;
+    await answer('2', '2');
+    const page = await goHome();
+    await settle(1_000);
+    expect(read(page, 'study-unsent')).toContain('2 answers not saved yet');
+  });
+
+  test('the round of now is there at once too', async () => {
+    const plan = { from: NOON, until: NOON + 4 * 3_600_000, every: 60, cards: null, late: 'spread', extra: null };
+    saved = settings({ options: { rounds: plan } as never });
+    going = { times: [], left: 8 };
+    await begin(8);
+    await answer('2');
+    numbers = dayWith({ due: 7 }, 1);
+    going = { times: [Date.now()], left: 7 };
+    const { page } = await arrive();
+    expect(left(page)).toBe('1to do');
+  });
+
+  test('so is the day that their pile ends', async () => {
+    saved = settings({ options: { catchUp: { perDay: 30, since: 20_510 } } as never });
+    await begin(8);
+    await answer('2');
+    numbers = dayWith({ due: 7 }, 1);
+    const { page } = await arrive();
+    expect(read(page, 'study-day-note')).toContain('Back to normal by March 24');
+  });
 });
 
 describe('the day in rounds', () => {

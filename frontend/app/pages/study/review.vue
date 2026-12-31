@@ -21,8 +21,10 @@ import { RATING_FAILED, type StudyRating } from '@brigadasos/nadeshiko-shared/st
 import type { SearchResult } from '~/types/search';
 import { useCardClock } from '~/composables/useCardClock';
 import { useCardProfiles } from '~/composables/useCardProfiles';
+import { takeFirstCards } from '~/composables/useFirstCards';
+import { patiently } from '~/composables/useReviewSession';
 import { usePlayerStore } from '~/stores/player';
-import { deckSounds, type FramedCard, framedOf, isDeckCard } from '~/utils/ankiDeck';
+import { allSounds, deckSounds, type FramedCard, framedOf, isDeckCard } from '~/utils/ankiDeck';
 import { handleApiError } from '~/utils/apiError';
 import { dragOf } from '~/utils/cardDrag';
 import { posthog } from '~/utils/posthogClient';
@@ -30,6 +32,7 @@ import { buildWordSearchPath } from '~/utils/routes';
 import {
   type CardAction,
   isOfNoWord,
+  neededFor,
   sceneResult,
   sceneSound,
   soundsOf,
@@ -71,6 +74,7 @@ const start = useStudy();
 const only = readId(deck) ?? undefined;
 const deckHere = start.summary.value?.decks.find(({ id }) => id === only);
 const rounds = useStudyRounds();
+const behind = useHomeBehind(start);
 const session = useStudySession({
   reader,
   locale: () => glossLanguageFor(locale.value),
@@ -78,12 +82,13 @@ const session = useStudySession({
   deck: only,
   hasAnki: deckHere?.anki !== null,
   rounds: rounds.session,
+  home: behind.ready,
+  first: takeFirstCards(account.userId, fullPath),
 });
 /** Tomorrow's cards are no part of them. */
 const round = computed(() => (ahead !== undefined ? null : rounds.view.value));
 const { status, current, card, ankiCard, settings, cardSettings, summary, ankiDeck, answers, progress, history, tooLate } = session;
-const { lastAction, unsent, offline, busy, isWrappingUp, canWrapUp } = session;
-const offlineStudy = useOfflineStudy();
+const { lastAction, unsent, busy, isWrappingUp, canWrapUp } = session;
 
 /** The card on the table when Anki says how it looks: one of a deck of theirs there, or one of here that came from it. */
 const framed = computed<FramedCard | null>((before) => {
@@ -106,7 +111,7 @@ const audio = useSceneAudio(() => look.value?.soundSpeed ?? 1);
 const wantsChange = ref(false);
 const part = ref<CardPart | null>(null);
 const folded = ref(false);
-const isChanging = computed(() => wantsChange.value && status.value === 'card' && changeable.value !== null);
+const isChanging = computed(() => wantsChange.value && changeable.value !== null);
 const isBeside = computed(() => isChanging.value && !folded.value);
 /** The page of the front is open for a card that has one to change. */
 const isAtFront = computed(() => isBeside.value && part.value === 'front' && !card.value?.kanji);
@@ -239,11 +244,11 @@ watch(current, () => {
   const own = [...(card.value ? [card.value] : []), ...nextCards.value].filter(isDrawn);
   if (template.value || !templateCard.value) templateCard.value = own[0] ?? null;
   framedCard.value = framed.value ?? framedCard.value ?? nextFramed.value[0] ?? null;
-  const { picture, frontSound, backSound } = look.value ?? {};
+  const { pictures, words } = neededFor(look.value ?? {});
   audio.preload(nextCards.value, {
-    pictures: chosen.value === null && picture !== 'never',
-    words: frontSound === 'new' || frontSound === 'word' || backSound === 'word' || backSound === 'both',
-    others: nextFramed.value.flatMap((one) => [...deckSounds(one, 'q'), ...deckSounds(one, 'a')]),
+    pictures: pictures && chosen.value === null,
+    words,
+    others: nextFramed.value.flatMap(allSounds),
   });
   // Refused before the first tap on a phone: the button is there for that.
   if (!revealed.value) audio.play(frontSounds.value);
@@ -270,7 +275,7 @@ async function run(action: () => Promise<unknown>) {
 
 const undo = () => {
   // On its way out: the start page has it.
-  if (isOver.value) return;
+  if (isLeaving.value) return;
   audio.stop();
   said.value = null;
   return run(session.undo);
@@ -295,11 +300,11 @@ const changeScene = () =>
 
 const act = (action: CardAction) => {
   if (!isWord.value && (action === 'known' || action === 'ignore')) return;
-  if (!card.value || card.value.kept) return;
+  if (status.value !== 'card' || !card.value || card.value.kept) return;
   audio.stop();
   said.value = null;
   posthog.capture('study_card_action', { action });
-  return run(() => session.act(action));
+  session.act(action);
 };
 
 function openContext() {
@@ -368,9 +373,9 @@ useReviewKeys(
     scene: () => void changeScene(),
     context: openContext,
     edit: () => openEdit(),
-    later: () => void act('later'),
-    suspend: () => void act('suspend'),
-    known: () => void act('known'),
+    later: () => act('later'),
+    suspend: () => act('suspend'),
+    known: () => act('known'),
     exit: () => void exit(),
     help: () => {
       helping.value = true;
@@ -380,7 +385,7 @@ useReviewKeys(
 
 const { isAnyModalOpen } = useModalState();
 const { openDropdownId, isTokenTooltipOpen } = useDropdownState();
-const isHelped = computed(() => revealed.value && card.value?.slipping === true);
+const isHelped = computed(() => status.value === 'card' && revealed.value && card.value?.slipping === true);
 const clock = useCardClock({
   card: () =>
     status.value === 'card' && current.value
@@ -412,10 +417,8 @@ const drag = computed(() => (options.value && !clock.late.value ? dragOf(options
 /** Answers already in an event: the end can be reached again after "Undo" or ten more words. */
 let counted = 0;
 watch(status, (value, before) => {
-  if (options.value?.rounds) {
-    if (before === 'loading') void rounds.load();
-    else if (before === 'rest' && unsent.value === 0) void rounds.refresh();
-  }
+  const isFresh = before === 'loading' || (before === 'rest' && unsent.value === 0);
+  if (options.value?.rounds && isFresh) void rounds.refresh();
   if (value === 'card' && before === 'loading') {
     posthog.capture('study_session_started', { cards: progress.value.total - progress.value.done, anki: session.hasAnki() });
   }
@@ -423,12 +426,8 @@ watch(status, (value, before) => {
   if (value !== 'done' || given <= 0) return;
   posthog.capture('study_session_finished', { answers: given });
   counted += given;
-  // Without the numbers of the end it cannot tell what changed.
-  const seen = summary.value && JSON.stringify([settings.value, summary.value]);
-  if (!offline.value) void offlineStudy.refresh(seen ?? undefined);
 });
 
-const { state: ankiNow } = useKnownAnkiDeck();
 const { keep } = useSessionUndo();
 keep(null, fullPath);
 /** With everything saved there is nothing more to see here: the start page says what comes next. When that page says that
@@ -439,12 +438,20 @@ const isOver = computed(() => {
 });
 watch(isOver, (over) => {
   if (!over) return;
-  // It opens with the numbers of now, and not with the ones from before the session.
-  start.settings.value = settings.value;
-  start.summary.value = summary.value;
-  if (ankiDeck.value) ankiNow.value = { ...ankiDeck.value, reader: account.userId };
   keep(session.lastDone(), fullPath);
   void router.replace(localePath('/study'));
+});
+
+// Two answers that went at once, to two places, do not have each other. At the end the session asks by itself.
+watch(unsent, (waiting) => waiting === 0 && status.value !== 'waiting' && void behind.ready().catch(() => {}));
+/** They have had enough, and the start page is still to have what they did last. */
+const isGoing = ref(false);
+const isLeaving = computed(() => isOver.value || isGoing.value);
+/** Nobody sees it before it does, unless the server takes too long. */
+onBeforeRouteLeave(async ({ path }) => {
+  if (path !== localePath('/study') || behind.isReady()) return;
+  isGoing.value = true;
+  await patiently(session.send().then(behind.ready).catch(() => {}), session.patience());
 });
 </script>
 
@@ -462,7 +469,7 @@ watch(isOver, (over) => {
       :late="clock.late.value"
       :round="round"
       :said="said"
-      :leaving="isOver"
+      :leaving="isLeaving"
       @reveal="reveal"
       @answer="answer"
       @undo="undo"

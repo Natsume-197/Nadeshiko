@@ -3,22 +3,29 @@ import type { ReviewCard, SessionRounds } from '~/composables/useReviewSession';
 import { handleApiError } from '~/utils/apiError';
 import { reportError } from '~/utils/reportError';
 import { forgetRounds, tellRounds } from '~/utils/roundNotices';
+import { readingsOfPage } from '~/utils/studyChanges';
+import { sendWhatWaits } from '~/utils/studyQueue';
 import { opensAt, type RoundsAsked, roundsApi, type StudyRoundsState, viewRounds } from '~/utils/studyRounds';
 
 /** How often the hour is looked at. */
 const TICK_MS = 5_000;
 
+/** The rounds as this page has them, the same for a review and the start page. With whose they are, and how far the server's
+ * clock is: a device set to another hour must not move them. */
+export const useKnownRounds = () =>
+  useState<(StudyRoundsState & { reader: number; clock: number }) | null>('nd-study-rounds', () => null);
+
 /** The rounds that the reader put their day in, if they did: how they go now, and what is done with them. */
 export function useStudyRounds() {
   const account = userStore();
   const readerId = () => Number(account.userId);
-  const state = shallowRef<StudyRoundsState | null>(null);
+  const shared = useKnownRounds();
+  const state = computed(() => (shared.value?.reader === readerId() ? shared.value : null));
   const busy = ref(false);
-  /** The server's clock: a device set to another hour must not move them. */
-  let clock = 0;
-  const now = ref(Date.now());
+  const at = ref(Date.now());
+  const now = computed(() => at.value + (state.value?.clock ?? 0));
   const tick = () => {
-    now.value = Date.now() + clock;
+    at.value = Date.now();
   };
   useIntervalFn(tick, TICK_MS);
 
@@ -29,8 +36,8 @@ export function useStudyRounds() {
   });
 
   function take(fresh: StudyRoundsState): void {
-    state.value = fresh;
-    clock = fresh.now - Date.now();
+    const clock = fresh.now - Date.now();
+    shared.value = { ...fresh, reader: readerId(), clock };
     tick();
     if (!fresh.rounds) return void forgetRounds();
     tellRounds(
@@ -40,12 +47,15 @@ export function useStudyRounds() {
   }
 
   let turn = 0;
+  const reading = readingsOfPage();
   /** Without an answer the day goes on as if it had no rounds, or with what was known of them. */
   async function load(isWanted = () => true): Promise<void> {
     const mine = ++turn;
     try {
+      await sendWhatWaits(readerId());
+      const isLate = reading();
       const fresh = await roundsApi.state();
-      if (mine === turn && isWanted()) take(fresh);
+      if (mine === turn && isWanted() && !isLate()) take(fresh);
     } catch (error) {
       reportError('study:rounds-failed', error);
     }
@@ -59,7 +69,7 @@ export function useStudyRounds() {
       const fresh = await action();
       if (fresh) take(fresh);
       else {
-        state.value = null;
+        shared.value = null;
         forgetRounds();
       }
       return true;
@@ -86,7 +96,7 @@ export function useStudyRounds() {
       else counted.delete(card.key);
       tick();
       const before = view.value?.status;
-      state.value = {
+      shared.value = {
         ...state.value,
         times: by > 0 ? [...times, at] : times.filter((_, i) => i !== taken),
         left: left - by,
@@ -99,7 +109,7 @@ export function useStudyRounds() {
     },
   };
 
-  /** What the server knows by now, for a session that goes on after a rest with all its answers saved. */
+  /** What the server knows by now, for a session that begins, or that goes on after a rest with all its answers saved. */
   async function refresh(): Promise<void> {
     counted.clear();
     // One that comes after another answer does not have it.

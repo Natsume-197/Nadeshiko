@@ -1,5 +1,6 @@
 import type { StudyRounds, StudyRoundsState } from '@brigadasos/nadeshiko-shared/studyApi';
 import { deviceTimeZone, STUDY_API } from '~/utils/study';
+import { sendChange } from '~/utils/studyChanges';
 
 /** The cards of a day in rounds: one every so often, so that they don't have to be done all at once. */
 
@@ -12,10 +13,10 @@ const ROUNDS = `${STUDY_API}/rounds`;
 export const roundsApi = {
   state: () => $fetch<StudyRoundsState>(ROUNDS, { query: { timeZone: deviceTimeZone() } }),
   start: (asked: RoundsAsked, reader: number) =>
-    $fetch<StudyRoundsState>(ROUNDS, { method: 'POST', body: { ...asked, reader } }),
+    sendChange<StudyRoundsState>(ROUNDS, { method: 'POST', body: { ...asked, reader } }),
   extend: (minutes: number, reader: number) =>
-    $fetch<StudyRoundsState>(`${ROUNDS}/more`, { method: 'POST', body: { minutes, reader } }),
-  end: (reader: number) => $fetch(ROUNDS, { method: 'DELETE', body: { reader } }),
+    sendChange<StudyRoundsState>(`${ROUNDS}/more`, { method: 'POST', body: { minutes, reader } }),
+  end: (reader: number) => sendChange(ROUNDS, { method: 'DELETE', body: { reader } }),
 };
 
 const MINUTE = 60_000;

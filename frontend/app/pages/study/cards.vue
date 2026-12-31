@@ -13,6 +13,7 @@ import {
   readListing,
   studyCardsApi,
 } from '~/utils/studyCards';
+import { sendWhatWaits } from '~/utils/studyQueue';
 import { vocabularyPath } from '~/utils/vocabularyDoor';
 import { glossLanguageFor } from '~/utils/wordCard';
 
@@ -75,6 +76,7 @@ async function load() {
   failed.value = false;
   try {
     const page = await studyCardsApi.list(listing.value, glossLanguageFor(locale.value), turn.signal);
+    await sendWhatWaits(Number(user.userId));
     if (turn.signal.aborted) return;
     // The last page can be left empty by what was just done to its cards.
     const last = pagesOf(page.total);

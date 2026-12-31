@@ -5,16 +5,23 @@ import { studyDayOf } from '@brigadasos/nadeshiko-shared/studyDay';
 import { isCardTemplate } from '#shared/utils/cardTemplates';
 import { useAnkiCards } from '~/composables/useAnkiCards';
 import { useAnkiLooks } from '~/composables/useAnkiLooks';
-import { type Held, type ReviewSource, type SessionRounds, useReviewSession } from '~/composables/useReviewSession';
+import type { FirstCards } from '~/composables/useFirstCards';
+import {
+  type Held,
+  type ReviewSource,
+  type SessionRounds,
+  useReviewSession,
+  type Wanted,
+} from '~/composables/useReviewSession';
 import type { LastDone } from '~/composables/useSessionUndo';
 import { type DeckCard, isDeckCard } from '~/utils/ankiDeck';
 import { apiErrorStatus } from '~/utils/apiError';
 import {
   leftIn,
-  OPPOSITE_ACTION,
   studyApi,
   type CardAction,
   type DeckSettings,
+  type StudyAct,
   type StudyAnswer,
   type StudyCard,
   type StudyScene,
@@ -25,7 +32,26 @@ import {
 import { earlyFor } from '~/utils/studyDecks';
 import { offlineReader, serverIsBack } from '~/utils/studyDevice';
 import { dealPlan, loadPlan, withKeptMedia } from '~/utils/studyOffline';
-import { deliver, StudyOutbox } from '~/utils/studyQueue';
+import { deliverInTurn, StudyOutbox } from '~/utils/studyQueue';
+
+/** What the work comes to, or a failure if it takes longer than this. */
+const inTime = <T>(work: Promise<T>, ms: number): Promise<T> =>
+  Promise.race([work, new Promise<never>((_, fail) => setTimeout(fail, ms, new Error('Too late')))]);
+
+/** All the cards that came: the next ones, and the ones to have beforehand. */
+const allIn = ({ cards, reserve = [], soon = [] }: StudySession) => [...cards, ...reserve, ...soon];
+
+/** The same with each of them as `change` leaves it. */
+async function withEach(dealt: StudySession, change: (card: StudyCard) => Promise<StudyCard>): Promise<StudySession> {
+  const all = await Promise.all(allIn(dealt).map(change));
+  const [cards, reserve] = [dealt.cards.length, dealt.reserve?.length ?? 0];
+  return {
+    ...dealt,
+    cards: all.slice(0, cards),
+    reserve: all.slice(cards, cards + reserve),
+    soon: all.slice(cards + reserve),
+  };
+}
 
 /**
  * A session of the study area: today's words with the cards of the reader's Anki decks among them, only those of one deck
@@ -39,6 +65,8 @@ export function useStudySession({
   deck,
   hasAnki = true,
   rounds,
+  home,
+  first,
 }: {
   reader: number;
   locale: () => 'en' | 'es';
@@ -50,6 +78,10 @@ export function useStudySession({
   hasAnki?: boolean;
   /** The rounds of the day. The words of an episode and those of tomorrow are no part of them. */
   rounds?: SessionRounds;
+  /** How the day is, with all that was done here. */
+  home: () => Promise<{ summary: StudySummary; anki: AnkiDeckState | null }>;
+  /** Its first cards, when they were asked for before it. */
+  first?: FirstCards | null;
 }) {
   const settings = shallowRef<StudySettings | null>(null);
   const scenesTried = shallowRef<string[]>([]);
@@ -78,6 +110,7 @@ export function useStudySession({
     reader,
     isWanted: deck === undefined || hasAnki,
     only: deck,
+    first: first?.anki,
     session: () => session,
     onSettings(read) {
       if (!isChanged) settings.value = read;
@@ -85,18 +118,18 @@ export function useStudySession({
   });
 
   /** The words that are studied here. */
-  const words: ReviewSource<StudyCard, StudyAnswer, CardAction> = {
+  const words: ReviewSource<StudyCard, StudyAnswer | StudyAct, CardAction> = {
     outbox,
     owns: (card) => !isDeckCard(card),
     isOn: () => true,
-    refillAt: 5,
-    async ask(held) {
-      const dealt = await askForCards(held);
+    refillAt: 8,
+    async ask(held, wanted) {
+      const dealt = await askForCards(held, wanted);
       if (!isChanged) {
         settings.value = dealt.settings;
         own.value = new Map(dealt.decks.map((one) => [one.id, one.settings]));
       }
-      for (const card of dealt.cards) deckOf.set(card.key, card.deck);
+      for (const card of allIn(dealt)) deckOf.set(card.key, card.deck);
       rules = dealt.rules;
       load = new Map(dealt.load);
       return dealt;
@@ -135,7 +168,10 @@ export function useStudySession({
     restEvery: () => settings.value?.options.restEvery ?? 0,
     rounds: rounds && { ...rounds, isRoundDone: () => rounds.isRoundDone() && !ahead },
     async finish() {
-      const [{ summary: counted }, state] = await Promise.all([studyApi.finish(reader), anki.finish()]);
+      // Their vocabulary and their Anki hear of it, and nobody waits for that.
+      void studyApi.finish(reader).catch(() => {});
+      void anki.sayDone();
+      const { summary: counted, anki: state } = await home();
       ankiDeck.value = state;
       const theirs = deck === undefined ? undefined : (counted.decks.find(({ id }) => id === deck)?.anki ?? null);
       return { summary: counted, left: [leftIn(counted, deck), anki.leftIn(state, theirs)] };
@@ -146,7 +182,7 @@ export function useStudySession({
       spareScenes = [];
     },
   });
-  const { current, busy, history, send, advance, remember, patience } = session;
+  const { current, history, patience } = session;
   /** The one on the table, by whose it is. */
   const card = computed(() => (current.value && !isDeckCard(current.value) ? current.value : null));
   /** The settings as the deck of the card on the table has them. */
@@ -156,8 +192,7 @@ export function useStudySession({
   const wordOf = (of: StudyCard | DeckCard) => (isDeckCard(of) ? undefined : of.word.headword);
   const lastAction = computed(() => {
     const last = history.value.at(-1);
-    const action = last && ('action' in last ? last.action : last.did);
-    return action ? { action, word: wordOf(last.card) } : null;
+    return last?.did ? { action: last.did, word: wordOf(last.card) } : null;
   });
 
   /** The cards whose pictures and sounds are taken from this device, as they came. */
@@ -176,24 +211,24 @@ export function useStudySession({
   }
 
   /** The next cards: the server's or, while it is out of reach, the ones this device keeps for that. */
-  async function askForCards({ here, all }: Held): Promise<StudySession> {
-    const held = { have: all, decks: all.map((key) => deckOf.get(key) ?? null) };
-    async function ask(timeout?: number): Promise<StudySession> {
-      const dealt = await studyApi.session(held, locale(), reader, { ahead, deck, timeout });
-      return { ...dealt, cards: await Promise.all(dealt.cards.map(withLook)) };
-    }
+  async function askForCards({ here, all, apart }: Held, wanted: Wanted): Promise<StudySession> {
+    const { cards: limit, reserve, soon } = wanted;
+    const asked = { have: all, decks: all.map((key) => deckOf.get(key) ?? null), apart, limit, reserve, soon };
+    const early = first?.words([...all, ...apart]);
+    const ask = async (timeout?: number) =>
+      withEach((await early) ?? (await studyApi.session(asked, locale(), reader, { ahead, deck, timeout })), withLook);
     if (offlineReader() !== reader) return ask();
     let trouble: unknown;
     try {
-      if (patience() === 0) throw new Error('No connection');
-      const dealt = await ask(patience());
+      const longest = patience();
+      if (longest === 0) throw new Error('No connection');
+      const dealt = await inTime(ask(longest), longest);
       serverIsBack();
       const decks = new Map(dealt.decks.map((one) => [one.id, one.settings]));
       const isElsewhere = (card: StudyCard) =>
         card.drawn !== undefined ||
         isCardTemplate(settingsIn(dealt.settings, decks.get(card.deck ?? 0) ?? {}).options.template);
-      const cards = dealt.cards.map(async (card) => (isElsewhere(card) ? card : withLocalMedia(card)));
-      return { ...dealt, cards: await Promise.all(cards) };
+      return await withEach(dealt, async (card) => (isElsewhere(card) ? card : withLocalMedia(card)));
     } catch (error) {
       if (apiErrorStatus(error) === 403) throw error;
       trouble = error;
@@ -211,8 +246,10 @@ export function useStudySession({
             done: { [deck]: kept.done?.[deck] ?? 0 },
           };
     session.lost(trouble);
-    const hand = dealPlan(plan, [...given, ...outbox.given()], Date.now() + plan.clock, here);
-    return { ...hand, cards: await Promise.all(hand.cards.map(withLocalMedia)) };
+    return withEach(
+      dealPlan(plan, [...given, ...outbox.given()], Date.now() + plan.clock, here, limit),
+      withLocalMedia,
+    );
   }
 
   /**
@@ -259,35 +296,11 @@ export function useStudySession({
   }
 
   /** Puts the card away: left for tomorrow, suspended, known, removed or started over. */
-  async function act(action: CardAction): Promise<void> {
-    const away = card.value;
-    if (!away || busy.value) return;
-    const { key, deck, source } = away;
-    // It takes no place among the new words of today: another comes instead.
-    const isReplaced = away.schedule.state === 'new' && action !== 'restart';
-    busy.value = true;
-    try {
-      // An answer of this card that arrived after the action would bring it back.
-      if (outbox.keys().includes(key)) await send();
-      const { undo: restarts } = await studyApi.act(action, [key], reader, { deck, source });
-      remember({
-        card: away,
-        action,
-        takeBack: () => takeBack(action, key, restarts),
-        freshBefore: isReplaced ? session.left.value.fresh : undefined,
-      });
-      if (isReplaced) session.askForAnother(away);
-    } finally {
-      busy.value = false;
-    }
-    if (current.value?.key === key) advance();
-    if (isReplaced) session.refillSoon();
-  }
-
-  async function takeBack(action: CardAction, key: string, restarts: string[]): Promise<void> {
-    const opposite = OPPOSITE_ACTION[action];
-    if (opposite) await studyApi.act(opposite, [key], reader);
-    else for (const id of restarts) await studyApi.undo(id, reader);
+  function act(action: CardAction): void {
+    if (!card.value) return;
+    const { key, deck, source } = card.value;
+    const act: StudyAct = { clientId: crypto.randomUUID(), key, reviewedAt: session.now(), action, deck, source };
+    session.putAway(act, action);
   }
 
   async function edit(change: { meaning?: string | null; note?: string | null; pinned?: boolean; own?: boolean }) {
@@ -310,6 +323,8 @@ export function useStudySession({
 
   /** The settings as the reader leaves them in the middle of it: they show at once. */
   function changeSettings(now: StudySettings): void {
+    // The same ones come with each answer that is saved.
+    if (JSON.stringify(now) === JSON.stringify(settings.value)) return;
     isChanged = true;
     settings.value = now;
   }
@@ -332,7 +347,7 @@ export function useStudySession({
   function undo(): Promise<void> {
     anki.tooLate.value = false;
     const last = history.value.at(-1);
-    if (last && 'clientId' in last && isDeckCard(last.card)) anki.takingBack(last.clientId, last.card.key);
+    if (last && isDeckCard(last.card)) anki.takingBack(last.clientId, last.card.key);
     return session.undo();
   }
 
@@ -340,22 +355,18 @@ export function useStudySession({
   function lastDone(): LastDone | null {
     const last = history.value.at(-1);
     if (!last) return null;
-    if ('takeBack' in last) {
-      const { takeBack } = last;
-      return { word: wordOf(last.card), takeBack: () => takeBack().then(() => true) };
-    }
     const { card, clientId } = last;
     return {
       word: wordOf(card),
       async takeBack() {
         if (!isDeckCard(card)) {
           outbox.undo(clientId);
-          await deliver(outbox);
+          await deliverInTurn(outbox);
           return true;
         }
         anki.tooLate.value = false;
         anki.source.outbox.undo(clientId);
-        await deliver(anki.source.outbox);
+        await deliverInTurn(anki.source.outbox);
         return !anki.tooLate.value;
       },
     };

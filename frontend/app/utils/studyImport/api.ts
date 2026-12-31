@@ -2,6 +2,7 @@ import type { ImportStart, MissingFile, OwnFilesHere, StudyImport } from '@briga
 import { apiErrorStatus, handleApiError, isMissing } from '~/utils/apiError';
 import { posthog } from '~/utils/posthogClient';
 import { STUDY_API } from '~/utils/study';
+import { sendChange, studyChanged } from '~/utils/studyChanges';
 
 /** Bringing cards from other apps, on the server (`/v1/user/study/imports`). */
 
@@ -27,7 +28,7 @@ export const importApi = {
   check: (id: string): OneImport => $fetch(`${IMPORTS}/${id}/check`, { method: 'POST', ...REPEATED }),
   apply: (id: string, wanted: { settings: boolean; media: boolean }): OneImport =>
     $fetch(`${IMPORTS}/${id}/apply`, { method: 'POST', body: wanted, ...REPEATED }),
-  undo: (id: string): OneImport => $fetch(`${IMPORTS}/${id}/undo`, { method: 'POST' }),
+  undo: (id: string): OneImport => sendChange(`${IMPORTS}/${id}/undo`, { method: 'POST' }),
   cancel: (id: string) => $fetch(`${IMPORTS}/${id}`, { method: 'DELETE' }),
 };
 
@@ -53,6 +54,7 @@ export async function* importSteps(id: string, signal?: AbortSignal): AsyncGener
       now = null;
     }
     if (signal?.aborted) return;
+    if (!isAtWork(now)) studyChanged();
     yield now;
   }
 }

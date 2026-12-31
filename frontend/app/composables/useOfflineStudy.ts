@@ -10,7 +10,7 @@ import {
   type OfflinePlan,
   savePlan,
 } from '~/utils/studyOffline';
-import { deliver, StudyOutbox } from '~/utils/studyQueue';
+import { deliverInTurn, StudyOutbox } from '~/utils/studyQueue';
 import { glossLanguageFor } from '~/utils/wordCard';
 
 interface Kept {
@@ -49,7 +49,7 @@ export function useOfflineStudy() {
     const plan = await loadPlan();
     if (plan) await describe(plan);
     // The cards that come have to know of every answer given here.
-    await deliver(outbox);
+    await deliverInTurn(outbox);
     const given = outbox.given().map((answer) => answer.clientId);
     const language = glossLanguageFor(locale.value);
     if (!seen || plan?.seen !== seen || plan.locale !== language || given.length > 0) {

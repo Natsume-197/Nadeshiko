@@ -8,6 +8,7 @@ import { authIntentStorage } from '~/utils/authAnalytics';
 import { guessWordValue } from '~/utils/ankiVocabField';
 import { markSmartSearchUsed } from '~/utils/featureNudges';
 import { isPageLeaving, isUnansweredRequest } from '~/utils/pageLeave';
+import { sendChange, studyChanged } from '~/utils/studyChanges';
 import { markLevel } from '~/utils/studyStart';
 
 export type ComprehensionLevel = 0 | 1 | 2 | 3;
@@ -306,6 +307,8 @@ export function useVocabulary() {
     loading.value = true;
     try {
       const data = await (requestFetch ?? $fetch)<VocabularyOverview>('/v1/user/vocabulary');
+      // What they know decides which words are left to study.
+      if (overview.value && overview.value.revision !== data.revision) studyChanged();
       overview.value = data;
       if (import.meta.client && !autoRefreshAttempted.value && data.enabled && data.ankiConfig) {
         autoRefreshAttempted.value = true;
@@ -369,7 +372,7 @@ export function useVocabulary() {
   async function setBootstrapRank(rank: number | null): Promise<boolean> {
     working.value = true;
     try {
-      await $fetch('/v1/user/vocabulary/bootstrap', { method: 'PATCH', body: { rank } });
+      await sendChange('/v1/user/vocabulary/bootstrap', { method: 'PATCH', body: { rank } });
       captureVocabEvent('vocabulary_bootstrap_changed', { rank });
       await loadOverview(true);
       return true;
@@ -405,7 +408,7 @@ export function useVocabulary() {
     overview.value = overview.value ? { ...overview.value, derivationGroups: next } : overview.value;
     working.value = true;
     try {
-      await $fetch('/v1/user/vocabulary/derivations', {
+      await sendChange('/v1/user/vocabulary/derivations', {
         method: 'PATCH',
         body: { groups: next.filter((group) => group.enabled).map((group) => group.key) },
       });
@@ -528,7 +531,7 @@ export function useVocabulary() {
     try {
       let res: { applied?: boolean };
       try {
-        res = await $fetch(`/v1/user/vocabulary/marks/${wordId}`, {
+        res = await sendChange(`/v1/user/vocabulary/marks/${wordId}`, {
           method: 'PUT',
           body: conditional ? { state, onlyIfUnknown: true } : { state },
         });
@@ -575,7 +578,7 @@ export function useVocabulary() {
     working.value = true;
     try {
       try {
-        await $fetch('/v1/user/vocabulary/marks/bulk', { method: 'PUT', body: { wordIds: [...wordIds], state } });
+        await sendChange('/v1/user/vocabulary/marks/bulk', { method: 'PUT', body: { wordIds: [...wordIds], state } });
       } catch (error) {
         revertOverrides(wordIds, state, previous);
         throw error;
@@ -644,7 +647,7 @@ export function useVocabulary() {
     working.value = true;
     try {
       const slug = wordSets.value.find((item) => item.id === setId)?.slug ?? null;
-      await $fetch(`/v1/user/vocabulary/word-sets/${setId}`, { method: 'PUT', body: { state } });
+      await sendChange(`/v1/user/vocabulary/word-sets/${setId}`, { method: 'PUT', body: { state } });
       captureVocabEvent('vocabulary_word_set_changed', {
         set_id: setId,
         slug,
@@ -1233,7 +1236,7 @@ export function useVocabulary() {
   async function saveAlias(raw: string, wordId: number | null): Promise<void> {
     working.value = true;
     try {
-      await $fetch('/v1/user/vocabulary/aliases', { method: 'POST', body: { raw, wordId } });
+      await sendChange('/v1/user/vocabulary/aliases', { method: 'POST', body: { raw, wordId } });
       await Promise.all([loadUnmatched(), loadOverview(true)]);
     } catch (error) {
       handleApiError('vocabulary.saveAlias', error);
@@ -1263,7 +1266,7 @@ export function useVocabulary() {
   ): Promise<boolean> {
     working.value = true;
     try {
-      await $fetch(`/v1/user/vocabulary/sources/${source}`, { method: 'DELETE' });
+      await sendChange(`/v1/user/vocabulary/sources/${source}`, { method: 'DELETE' });
       await Promise.all([loadOverview(true), loadUnmatched()]);
       return true;
     } catch (error) {
@@ -1277,7 +1280,7 @@ export function useVocabulary() {
   async function resetAll(): Promise<void> {
     working.value = true;
     try {
-      await $fetch('/v1/user/vocabulary', { method: 'DELETE' });
+      await sendChange('/v1/user/vocabulary', { method: 'DELETE' });
       level.value = null;
       await Promise.all([loadOverview(true), loadWordSets(), loadUnmatched()]);
     } catch (error) {

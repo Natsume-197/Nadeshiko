@@ -1,9 +1,10 @@
 import type { AnkiDeckState, AnkiDeckView } from '@brigadasos/nadeshiko-shared/ankiDeck';
-import { useDocumentVisibility, useIntervalFn } from '@vueuse/core';
+import { useIntervalFn } from '@vueuse/core';
 import { ankiDeckApi, type DeckAnswer, deckOutbox } from '~/utils/ankiDeck';
 import { handleApiError } from '~/utils/apiError';
 import { posthog } from '~/utils/posthogClient';
-import { deliver } from '~/utils/studyQueue';
+import { changesDone, readingsOfPage } from '~/utils/studyChanges';
+import { deliverInTurn } from '~/utils/studyQueue';
 
 /** How often to look, while the reader waits for their Anki. */
 const LOOK_EVERY_MS = 2_000;
@@ -51,6 +52,7 @@ export function useAnkiDeck() {
   const outside = ({ id, waiting }: AnkiDeckView) => waiting + kept.value.filter(({ deck }) => deck === id).length;
 
   let questions = 0;
+  const reading = readingsOfPage();
   async function load(): Promise<void> {
     const reader = account.userId;
     // Without a place for their files there is nowhere to show its cards.
@@ -59,10 +61,12 @@ export function useAnkiDeck() {
     const isStillAsked = () => mine === questions && account.userId === reader;
     try {
       const outbox = deckOutbox(Number(reader));
-      await deliver(outbox).catch(() => {});
+      await changesDone();
+      await deliverInTurn(outbox).catch(() => {});
       if (isStillAsked()) [unsent.value, kept.value] = [outbox.size, outbox.given()];
+      const isLate = reading();
       const found = await ankiDeckApi.state();
-      if (!isStillAsked()) return;
+      if (!isStillAsked() || isLate()) return;
       state.value = { ...found, reader };
       failed.value = false;
     } catch (error) {
@@ -74,9 +78,7 @@ export function useAnkiDeck() {
   onMounted(load);
   watch(() => account.userId, load);
   // They were in Anki, or answering on another device.
-  watch(useDocumentVisibility(), (now) => {
-    if (now === 'visible') void load();
-  });
+  useComingBack(load);
 
   /** Looks again and again while their Anki is about to say something. */
   function lookWhile(waits: () => boolean, every = LOOK_EVERY_MS): void {

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { studyStatsApi } from '~/utils/studyStats';
+import { type StudyCalendar, studyStatsApi } from '~/utils/studyStats';
 
 /** The days that went by and the ones to come, side by side, or the one of them that the reader wants. */
 const props = defineProps<{
@@ -9,19 +9,28 @@ const props = defineProps<{
   today: number;
   days: boolean;
   due: boolean;
+  /** The numbers of today are on their way. */
+  coming: boolean;
 }>();
+/** What they show, which stays for who comes back to the page. */
+const calendar = defineModel<StudyCalendar | null>({ required: true });
 
 const { data, failed, load } = useStatsRequest('study:calendar-failed', (signal) => studyStatsApi.calendar(signal));
+watch(data, (read) => {
+  if (read) calendar.value = read;
+});
 onMounted(load);
 watch(() => props.revision, load);
+// Those are not the ones of now: something was done in another tab, or another day has begun.
+watch(calendar, (now) => now === null && load());
 </script>
 
 <template>
   <!-- With nothing to draw and no answer to wait for, it leaves no room. -->
-  <div v-if="(data || !failed) && (days || due)" class="charts" :class="{ 'is-one': !days || !due }">
-    <template v-if="data">
-      <StudyHomeDays v-if="days" :calendar="data" :wide="!due" />
-      <StudyHomeDue v-if="due" :calendar="data" :today="today" />
+  <div v-if="(calendar || !failed) && (days || due)" class="charts" :class="{ 'is-one': !days || !due }">
+    <template v-if="calendar && !coming">
+      <StudyHomeDays v-if="days" :calendar="calendar" :wide="!due" />
+      <StudyHomeDue v-if="due" :calendar="calendar" :today="today" />
     </template>
     <template v-else>
       <StudyHomeChartSkeleton v-if="days" />

@@ -19,7 +19,13 @@ const props = defineProps<{
   last: LastDone | null;
   busy: boolean;
 }>();
-const emit = defineEmits<{ more: [count: number]; pace: [perDay: number | null]; undo: [] }>();
+const emit = defineEmits<{
+  /** They are about to begin. */
+  near: [];
+  more: [count: number];
+  pace: [perDay: number | null];
+  undo: [];
+}>();
 
 /** What can be asked for when the time of the rounds is over, in minutes. */
 const MORE_MINUTES = [30, 60, 120];
@@ -29,6 +35,7 @@ const { formatNumber } = useFormat();
 const router = useRouter();
 const localePath = useLocalePath();
 const review = computed(() => localePath('/study/review'));
+const near = useHoverIntent(() => emit('near'));
 
 /** The decks of their Anki that they study here too, and the ones that give cards. */
 const anki = computed(() => props.decks.flatMap(({ view }) => view ?? []));
@@ -48,7 +55,7 @@ const isStuck = computed(() => {
 const { state, view, busy: changing, load, start, extend, end } = useStudyRounds();
 const choosing = ref(false);
 /** Whether the day is in rounds is known. They can be from another day: the server says. */
-const isKnown = ref(props.settings.options.rounds === null);
+const isKnown = ref(props.settings.options.rounds === null || state.value !== null);
 watch(
   () => props.settings.options.rounds !== null,
   async (hasAny) => {
@@ -57,6 +64,8 @@ watch(
   },
   { immediate: true },
 );
+// What they are choosing stays as it is.
+useComingBack(() => props.settings.options.rounds && !choosing.value && load());
 function choose() {
   choosing.value = true;
   void load();
@@ -226,12 +235,13 @@ useReviewKeys(
 </script>
 
 <template>
-  <section class="nd-study-box today" aria-labelledby="nd-study-today" data-testid="study-day">
+  <StudyHomeDaySkeleton v-if="!isKnown" />
+  <section v-else class="nd-study-box today" aria-labelledby="nd-study-today" data-testid="study-day">
     <header class="today__head">
       <h2 id="nd-study-today">{{ t('study.today.title') }}</h2>
       <p v-if="!says">{{ t('study.minutes', { count: minutes }) }}</p>
     </header>
-    <div v-if="isKnown" class="today__body">
+    <div class="today__body">
       <StudyHomeRing v-if="!isStuck" :left="left" :share="share" :label="t('study.today.progress', { done: formatNumber(done), all: formatNumber(done + left) })" data-testid="study-day-left" />
       <div class="today__says">
         <div v-if="says" data-testid="study-day-says">
@@ -263,8 +273,8 @@ useReviewKeys(
           <button v-if="last" type="button" class="today__link" :disabled="busy" data-testid="study-undo" @click="emit('undo')">{{ t('study.review.undo') }}</button>
         </p>
       </div>
-      <NuxtLink v-if="isDue" :to="review" class="nd-btn-accent today__go" data-testid="study-start">{{ t('study.today.start') }}</NuxtLink>
-      <NuxtLink v-else-if="round" :to="review" class="nd-btn nd-study-btn today__go" data-testid="study-start">{{ t('study.rounds.goOn') }}</NuxtLink>
+      <NuxtLink v-if="isDue" :to="review" class="nd-btn-accent today__go" data-testid="study-start" v-on="near">{{ t('study.today.start') }}</NuxtLink>
+      <NuxtLink v-else-if="round" :to="review" class="nd-btn nd-study-btn today__go" data-testid="study-start" v-on="near">{{ t('study.rounds.goOn') }}</NuxtLink>
       <StudyMoreMenu v-else-if="moreItems.length > 0" id="nd-study-day-more" :label="t('study.today.more')" button-class="nd-btn nd-study-btn today__go" width="min-w-64" test-id="study-day-more" :disabled="busy">
         <template #button>{{ t('study.today.more') }}</template>
         <StudyMenuItem v-for="item in moreItems" :key="item.id" :text="item.text" :icon="item.icon" :data-testid="`study-${item.id}`" @click="item.run()" />

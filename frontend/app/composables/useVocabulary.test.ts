@@ -34,6 +34,7 @@ const fetchMock = vi.fn();
 vi.stubGlobal('$fetch', fetchMock);
 
 import { setPageLeavingForTest } from '~/utils/pageLeave';
+import { changesDone, hasChangedSince } from '~/utils/studyChanges';
 import { hasVocabularyProfile, useVocabulary, type VocabularyOverview } from './useVocabulary';
 
 function makeOverview(overrides: Partial<VocabularyOverview> = {}): VocabularyOverview {
@@ -73,6 +74,41 @@ afterEach(() => {
 });
 
 describe('useVocabulary', () => {
+  test('the study area has what they change here from the moment it is sent', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    const vocab = useVocabulary();
+    fetchMock.mockResolvedValue(makeOverview());
+    for (const change of [
+      () => vocab.setBootstrapRank(500),
+      () => vocab.subscribeWordSet(1, 'known'),
+      () => vocab.saveAlias('食べ', 1),
+      () => vocab.clearSource('jpdb'),
+      () => vocab.resetAll(),
+    ]) {
+      vi.setSystemTime(Date.now() + 1_000);
+      const before = Date.now() - 1;
+      expect(hasChangedSince(before)).toBe(false);
+      void change();
+      expect(hasChangedSince(before)).toBe(true);
+      await changesDone();
+    }
+    vi.useRealTimers();
+  });
+
+  test('the study area reads its numbers again when what they know has changed', async () => {
+    const vocab = useVocabulary();
+    const before = Date.now() - 1;
+    for (const [revision, isChanged] of [
+      [7, false],
+      [7, false],
+      [8, true],
+    ] as const) {
+      fetchMock.mockResolvedValueOnce(makeOverview({ revision }));
+      await vocab.loadOverview(true);
+      expect(hasChangedSince(before)).toBe(isChanged);
+    }
+  });
+
   test('a late initial lookup keeps a mark saved in the meantime', async () => {
     const vocab = useVocabulary();
     let finish!: (value: unknown) => void;

@@ -1,6 +1,4 @@
 <script setup lang="ts">
-import { isStudyPage } from '~/utils/studyDevice';
-
 /** The way to the study area in the header of a wide screen, with how long today's cards take. */
 const { t } = useI18n();
 const { formatNumber } = useFormat();
@@ -10,12 +8,7 @@ const { waiting, load } = useStudyWaiting();
 const account = userStore();
 
 onMounted(load);
-watch(() => account.userId, () => load());
-watch(
-  () => route.path,
-  // What was studied there does not wait anymore.
-  (_, before) => load(isStudyPage(before)),
-);
+watch([() => account.userId, () => route.path], load);
 
 const count = computed(() => waiting.value ? waiting.value.due + waiting.value.fresh : null);
 const title = computed(() => {

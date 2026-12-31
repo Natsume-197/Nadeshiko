@@ -6,9 +6,11 @@ import {
   type StudyRules,
   type StudySchedule,
 } from '@brigadasos/nadeshiko-shared/study';
+import { studyDayOf } from '@brigadasos/nadeshiko-shared/studyDay';
 import type { ImportedLook, ImportedNoteType, ImportedScene } from '@brigadasos/nadeshiko-shared/studyImport';
 import type { AnnotatedSegment, SearchResult } from '~/types/search';
 import type { DrawnCard } from '~/utils/cardFrame';
+import { sendChange, sendDeed } from '~/utils/studyChanges';
 import type { MatchSpan, SlimToken } from '~/utils/tokenEnrichment';
 import type { DictionaryWord } from '~/utils/wordCard';
 import type {
@@ -23,6 +25,7 @@ import type {
   SourceOptions,
   StudyCounts,
   StudyGlance,
+  StudyHome,
   StudyLook,
   StudyMemory,
   StudyOptions,
@@ -200,6 +203,10 @@ export interface StudySession {
   /** Cards of today that are done, and the new words that wait for the reviews. Not with the words of an episode. */
   done?: number;
   newLater?: number;
+  /** What a page has beforehand, so that nobody waits for it: new words beyond the ones of today, for the places of those
+   * that go without an answer, and the first of `newLater`, with the last of the reviews. Not without the server. */
+  reserve?: StudyCard[];
+  soon?: StudyCard[];
   /** For each deck that counts its answers, how many to words learned before today still takes, and its reviews that come
    * after these cards. */
   rooms?: Record<number, { free: number; more: number }>;
@@ -248,6 +255,15 @@ interface CardPlace {
   source?: number | null;
 }
 
+/** What the reader did to a card in place of answering it. It waits among their answers: which came first counts. */
+export interface StudyAct extends CardPlace {
+  clientId: string;
+  key: string;
+  reviewedAt: number;
+  action: CardAction;
+}
+export const isAct = (one: StudyAnswer | StudyAct): one is StudyAct => 'action' in one;
+
 /** A word to study, with the scene it was found in when there is one. */
 export interface NewStudyWord {
   wordId: number;
@@ -289,7 +305,7 @@ export interface StudyExportPage {
   decks?: unknown[];
 }
 
-/** What takes an action back; a restart is undone by the ids it answers with. */
+/** What takes an action back; a restart is undone by its id, as an answer is. */
 export const OPPOSITE_ACTION: Partial<Record<CardAction, CardAction>> = {
   suspend: 'resume',
   remove: 'restore',
@@ -297,6 +313,8 @@ export const OPPOSITE_ACTION: Partial<Record<CardAction, CardAction>> = {
   ignore: 'unmark',
   later: 'today',
 };
+/** Whether it takes its card out of a session. The others take one of these back. */
+export const putsAway = (action: CardAction): boolean => action === 'restart' || action in OPPOSITE_ACTION;
 
 export const STUDY_API = '/v1/user/study';
 /** A connection that hangs counts as lost after this long. What was asked for may have been done all the same. */
@@ -317,18 +335,27 @@ export const studyApi = {
     $fetch<{ waiting: StudyGlance | null }>(`${STUDY_API}/waiting`, { query: { timeZone: deviceTimeZone() } }),
   overview: () =>
     $fetch<{ settings: StudySettings; summary: StudySummary }>(STUDY_API, { query: { timeZone: deviceTimeZone() } }),
-  /** `decks` are the ones of the cards in `have`, one for each. `ahead` is the study day the reader asked for tomorrow's
-   * reviews on, which come along until that day is over. `deck` leaves the cards
-   * of one deck. */
+  /** All that the start page shows, in one go. */
+  home: () => $fetch<StudyHome>(STUDY_API, { query: { home: 1, timeZone: deviceTimeZone() }, timeout: TIMEOUT_MS }),
+  /** `decks` are the ones of the cards in `have`, one for each, and `apart` the cards that the page has too and take no
+   * place of today. `limit` is how many it wants, with the ones to have beforehand. `ahead` is the study day the reader
+   * asked for tomorrow's reviews on, which come along until that day is over. `deck` leaves the cards of one deck. */
   session: (
-    { have, decks }: { have: string[]; decks: Array<number | null> },
+    held: {
+      have: string[];
+      decks: Array<number | null>;
+      apart?: string[];
+      limit?: number;
+      reserve?: number;
+      soon?: number;
+    },
     locale: 'en' | 'es',
     reader: number,
     { ahead, deck, timeout = TIMEOUT_MS }: { ahead?: number; deck?: number; timeout?: number } = {},
   ) =>
     $fetch<StudySession>(`${STUDY_API}/session`, {
       method: 'POST',
-      body: { have, decks, locale, timeZone: deviceTimeZone(), reader, ahead, deck },
+      body: { ...held, locale, timeZone: deviceTimeZone(), reader, ahead, deck },
       timeout,
     }),
   /** The cards of the next days, whole, to keep on this device. */
@@ -343,19 +370,17 @@ export const studyApi = {
   /** One of the reader's cards, to see a design on it. */
   sample: (locale: 'en' | 'es') => $fetch<{ card: StudyCard | null }>(`${STUDY_API}/sample`, { query: { locale } }),
   reviews: (reviews: StudyAnswer[], reader: number) =>
-    $fetch<{ results: SavedAnswer[] }>(`${STUDY_API}/reviews`, {
-      method: 'POST',
-      body: { reviews, reader },
-      retry: 0,
-      timeout: TIMEOUT_MS,
-    }),
+    sendDeed<{ results: SavedAnswer[] }>(
+      `${STUDY_API}/reviews`,
+      { reviews, reader },
+      { retry: 0, timeout: TIMEOUT_MS },
+    ),
   undo: (clientId: string, reader: number) =>
-    $fetch<{ undone: { key: string; schedule: StudySchedule } | null }>(`${STUDY_API}/undo`, {
-      method: 'POST',
-      body: { clientId, reader },
-      retry: 0,
-      timeout: TIMEOUT_MS,
-    }),
+    sendDeed<{ undone: { key: string; schedule: StudySchedule } | null }>(
+      `${STUDY_API}/undo`,
+      { clientId, reader },
+      { retry: 0, timeout: TIMEOUT_MS },
+    ),
   finish: (reader: number) =>
     $fetch<{ summary: StudySummary }>(`${STUDY_API}/finish`, {
       method: 'POST',
@@ -366,39 +391,39 @@ export const studyApi = {
       retryDelay: 1_000,
     }),
   settings: (patch: StudySettingsPatch, reader: number) =>
-    $fetch<{ settings: StudySettings }>(`${STUDY_API}/settings`, { method: 'PATCH', body: { ...patch, reader } }),
+    sendChange<{ settings: StudySettings }>(`${STUDY_API}/settings`, { method: 'PATCH', body: { ...patch, reader } }),
   memory: () => $fetch<StudyMemory>(`${STUDY_API}/memory`, { timeout: TIMEOUT_MS }),
   /** Looks for weights that suit them better, without waiting for the next round. */
   fit: (reader: number) =>
-    $fetch<StudyMemory>(`${STUDY_API}/memory`, { method: 'POST', body: { reader }, retry: 0, timeout: TIMEOUT_MS }),
+    sendChange<StudyMemory>(`${STUDY_API}/memory`, { method: 'POST', body: { reader }, retry: 0, timeout: TIMEOUT_MS }),
   /** Lets more new words in today, from the first decks that have them. Asking twice would let in twice as many. */
   moreWords: (count: number, reader: number) =>
-    $fetch<{ settings: StudySettings }>(`${STUDY_API}/more`, {
+    sendChange<{ settings: StudySettings }>(`${STUDY_API}/more`, {
       method: 'POST',
       body: { count, timeZone: deviceTimeZone(), reader },
       retry: 0,
       timeout: TIMEOUT_MS,
     }),
   createDeck: (deck: { name: string; sources?: NewSource[]; settings?: DeckSettings }, reader: number) =>
-    $fetch<{ id: number }>(`${STUDY_API}/decks`, { method: 'POST', body: { ...deck, reader } }),
+    sendChange<{ id: number }>(`${STUDY_API}/decks`, { method: 'POST', body: { ...deck, reader } }),
   updateDeck: (id: number, change: { name?: string; settings?: DeckSettingsPatch }) =>
-    $fetch(`${STUDY_API}/decks/${id}`, { method: 'PATCH', body: change }),
-  orderDecks: (ids: number[]) => $fetch(`${STUDY_API}/decks`, { method: 'PUT', body: { ids } }),
+    sendChange(`${STUDY_API}/decks/${id}`, { method: 'PATCH', body: change }),
+  orderDecks: (ids: number[]) => sendChange(`${STUDY_API}/decks`, { method: 'PUT', body: { ids } }),
   /** `moveTo` is the deck for its cards; without it they stop. `lose` accepts that the answers that are not in Anki yet
    * never get there, and `forget` clears its history too. `anki` is the deck of their Anki that it had, to have it back with. */
   deleteDeck: (id: number, how: { moveTo?: number | null; lose?: boolean; forget?: boolean }) =>
-    $fetch<{ anki: string | null }>(`${STUDY_API}/decks/${id}`, { method: 'DELETE', body: how }),
+    sendChange<{ anki: string | null }>(`${STUDY_API}/decks/${id}`, { method: 'DELETE', body: how }),
   restoreDeck: (id: number, anki: string | null) =>
-    $fetch(`${STUDY_API}/decks/${id}/restore`, { method: 'POST', body: { anki } }),
+    sendChange(`${STUDY_API}/decks/${id}/restore`, { method: 'POST', body: { anki } }),
   /** Clears the history, until it is brought back with `at`. */
   forgetHistory: (reader: number) =>
-    $fetch<{ at: number }>(`${STUDY_API}/history`, { method: 'DELETE', body: { reader } }),
+    sendChange<{ at: number }>(`${STUDY_API}/history`, { method: 'DELETE', body: { reader } }),
   restoreHistory: (at: number, reader: number) =>
-    $fetch(`${STUDY_API}/history/restore`, { method: 'POST', body: { at, reader } }),
+    sendChange(`${STUDY_API}/history/restore`, { method: 'POST', body: { at, reader } }),
   addSources: (deck: number, sources: NewSource[], reader: number) =>
-    $fetch<{ ids: number[] }>(`${STUDY_API}/decks/${deck}/sources`, { method: 'POST', body: { sources, reader } }),
+    sendChange<{ ids: number[] }>(`${STUDY_API}/decks/${deck}/sources`, { method: 'POST', body: { sources, reader } }),
   orderSources: (deck: number, ids: number[]) =>
-    $fetch(`${STUDY_API}/decks/${deck}/sources`, { method: 'PUT', body: { ids } }),
+    sendChange(`${STUDY_API}/decks/${deck}/sources`, { method: 'PUT', body: { ids } }),
   /** What some sources would give with these options, saved or not. */
   countSources: (sources: NewSource[], signal?: AbortSignal) =>
     $fetch<CountedSources>(`${STUDY_API}/sources/count`, { method: 'POST', body: { sources }, signal }),
@@ -406,9 +431,9 @@ export const studyApi = {
   updateSource: (
     id: number,
     change: { active?: boolean; options?: Partial<SourceOptions>; skill?: 'recognition' | 'both' },
-  ) => $fetch(`${STUDY_API}/sources/${id}`, { method: 'PATCH', body: change }),
-  removeSource: (id: number) => $fetch(`${STUDY_API}/sources/${id}`, { method: 'DELETE' }),
-  restoreSource: (id: number) => $fetch(`${STUDY_API}/sources/${id}/restore`, { method: 'POST' }),
+  ) => sendChange(`${STUDY_API}/sources/${id}`, { method: 'PATCH', body: change }),
+  removeSource: (id: number) => sendChange(`${STUDY_API}/sources/${id}`, { method: 'DELETE' }),
+  restoreSource: (id: number) => sendChange(`${STUDY_API}/sources/${id}/restore`, { method: 'POST' }),
   /** The words of one sentence worth a card. */
   sentence: (segment: string, locale: 'en' | 'es') =>
     $fetch<{ words: SentenceWord[] }>(`${STUDY_API}/sentence`, { query: { segment, locale } }),
@@ -416,7 +441,7 @@ export const studyApi = {
    * is made with this `name`. `paused` are the cards that were paused and come back with this, and `marks` what the reader
    * had said of the words, which it takes back. */
   add: (words: NewStudyWord[], from: StudyOrigin, reader: number, into: { deck?: number; name?: string } = {}) =>
-    $fetch<{
+    sendChange<{
       cards: Array<{ wordId: number; key: string; added: boolean }>;
       paused: string[];
       marks: Array<{ wordId: number; state: 'known' | 'ignored' }>;
@@ -424,30 +449,31 @@ export const studyApi = {
     }>(`${STUDY_API}/cards`, { method: 'POST', body: { words, from, reader, ...into } }),
   /** Moves cards to another deck. `before` is where they were. */
   changeDeck: (keys: string[], deck: number, reader: number) =>
-    $fetch<{ cards: number; before: Array<{ deck: number | null; keys: string[] }> }>(`${STUDY_API}/cards/deck`, {
+    sendChange<{ cards: number; before: Array<{ deck: number | null; keys: string[] }> }>(`${STUDY_API}/cards/deck`, {
       method: 'POST',
       body: { keys, deck, reader },
     }),
   /** With the cards that were resting already. A word of a session gets its card with this, in its deck; `existing` makes
-   * none, for a list that can be behind. */
+   * none, for a list that can be behind. `at` is when it was done, and `undoneBy` the id that undoes a restart, for a
+   * session that went on before it was saved. */
   act: (
     action: CardAction,
     keys: string[],
     reader: number,
-    { existing, deck, source }: { existing?: boolean } & CardPlace = {},
+    { existing, deck, source, at, undoneBy }: { existing?: boolean; at?: number; undoneBy?: string } & CardPlace = {},
   ) =>
-    $fetch<{ cards: number; undo: string[] } & RestingCards>(`${STUDY_API}/cards/actions`, {
-      method: 'POST',
-      body: { action, keys, reader, existing, deck: deck ?? undefined, source: source ?? undefined },
-      timeout: TIMEOUT_MS,
-    }),
+    sendDeed<{ cards: number; undo: string[] } & RestingCards>(
+      `${STUDY_API}/cards/actions`,
+      { action, keys, reader, existing, deck: deck ?? undefined, source: source ?? undefined, at, undoneBy },
+      { timeout: TIMEOUT_MS },
+    ),
   edit: (
     key: string,
     change: { meaning?: string | null; note?: string | null; segment?: string; pinned?: boolean; own?: boolean },
     reader: number,
     { existing, deck, source }: { existing?: boolean } & CardPlace = {},
   ) =>
-    $fetch(`${STUDY_API}/cards`, {
+    sendChange(`${STUDY_API}/cards`, {
       method: 'PATCH',
       body: { key, ...change, reader, existing, deck: deck ?? undefined, source: source ?? undefined },
     }),
@@ -470,6 +496,10 @@ export const studyApi = {
       },
     ),
 };
+
+/** Whether these numbers are of the study day that it is now. */
+export const isOfToday = ({ day }: Pick<StudySummary, 'day'>, { timeZone, dayStartHour }: StudySettings): boolean =>
+  day === studyDayOf(Date.now(), timeZone, dayStartHour);
 
 /** Cards to answer now, in one deck or in all of them. */
 export function leftIn({ counts, decks }: Pick<StudySummary, 'counts' | 'decks'>, deck?: number): number {
@@ -572,6 +602,16 @@ export function soundsOf(
   const sounds = [word ? wordSound(card) : null, said === 'scene' || said === 'both' ? sceneSound(card) : null];
   return [...new Set(sounds.filter((sound) => sound !== null))];
 }
+
+/** What is worth having here before a card shows: its picture, and the word alone when that is said by itself. */
+export const neededFor = ({
+  picture,
+  frontSound,
+  backSound,
+}: Partial<Pick<StudyOptions, 'picture' | 'frontSound' | 'backSound'>>) => ({
+  pictures: picture !== 'never',
+  words: frontSound === 'new' || frontSound === 'word' || backSound === 'word' || backSound === 'both',
+});
 
 /** A waiting time in the shortest form that says enough: 10 min, 3 d, 2.5 months. */
 function waitParts(card: Pick<StudySchedule, 'state' | 'intervalDays' | 'dueAt'>, now: number) {

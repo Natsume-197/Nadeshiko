@@ -27,9 +27,11 @@ import SessionShell from '~/components/study/SessionShell.vue';
 import SlippingHelp from '~/components/study/SlippingHelp.vue';
 import { useKnownAnkiDeck } from '~/composables/useAnkiDeck';
 import { useAnswerTimer } from '~/composables/useAnswerTimer';
+import { useHomeBehind } from '~/composables/useHomeBehind';
 import { useReviewKeys } from '~/composables/useReviewKeys';
 import { useSessionUndo } from '~/composables/useSessionUndo';
 import { useStudy } from '~/composables/useStudy';
+import { useStudyWaiting } from '~/composables/useStudyWaiting';
 import { useStudyRounds } from '~/composables/useStudyRounds';
 import { useStudySession } from '~/composables/useStudySession';
 import type { StudyCard, StudyOptions } from '~/utils/study';
@@ -93,6 +95,9 @@ vi.stubGlobal('useState', (key: string, init: () => unknown) => {
   return states.get(key);
 });
 vi.stubGlobal('useStudy', useStudy);
+vi.stubGlobal('useHomeBehind', useHomeBehind);
+vi.stubGlobal('useStudyWaiting', useStudyWaiting);
+vi.stubGlobal('onBeforeRouteLeave', () => {});
 vi.stubGlobal('useKnownAnkiDeck', useKnownAnkiDeck);
 vi.stubGlobal('useSessionUndo', useSessionUndo);
 vi.stubGlobal('useReviewKeys', useReviewKeys);
@@ -195,9 +200,12 @@ beforeEach(() => {
   server = ankiDeckServer();
   words = new StudyServer();
   words.answeredInAnki = () => server.answers.length;
-  vi.stubGlobal('$fetch', (path: string, options?: object) =>
-    path.startsWith('/v1/user/study') ? words.fetch(path, options) : fetchFrom(server)(path, options),
-  );
+  words.ankiDecks = () => server.state();
+  vi.stubGlobal('$fetch', async (path: string, options: { body?: { home?: true } } = {}) => {
+    if (path.startsWith('/v1/user/study')) return words.fetch(path, options);
+    const answer = await fetchFrom(server)(path, options);
+    return options.body?.home ? { ...answer, home: words.home(7) } : answer;
+  });
 });
 afterEach(() => {
   page.unmount();

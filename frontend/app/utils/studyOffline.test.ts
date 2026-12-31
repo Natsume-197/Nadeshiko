@@ -13,8 +13,8 @@ import {
   settings,
   studyCard,
 } from '../../test/study-fixtures';
-import type { StudyAnswer, StudyCard } from '~/utils/study';
-import { answersOf, forgetOfflineStudy, keepOfflineFor, offlineReader, SAVED } from './studyDevice';
+import type { StudyAct, StudyAnswer, StudyCard } from '~/utils/study';
+import { answersOf, forgetOfflineStudy, HOME_KEY, keepOfflineFor, offlineReader, SAVED } from './studyDevice';
 import {
   dealPlan,
   keepLook,
@@ -142,6 +142,22 @@ describe('dealing the cards kept here', () => {
     expect(deal(kept, [...answers, said(2, 3, NOON + 11 * MINUTE)], NOON + DAY)).toEqual([2, 4, 5]);
     expect(deal(kept, answers, NOON + 5 * DAY)).not.toContain(3);
     expect(deal(kept, answers, NOON + 6 * DAY)).toContain(3);
+  });
+
+  test('leaves out the ones put away here, until they are taken back', () => {
+    const kept = plan([review(1), review(2), fresh(3), fresh(4)], [{ fresh: 1 }, { fresh: 1 }]);
+    const away = (n: number, action: StudyAct['action'], reviewedAt = NOON): StudyAct => ({
+      clientId: `${action}-${n}`,
+      key: key(n),
+      reviewedAt,
+      action,
+    });
+    const later = away(1, 'later');
+    // The next new word has the place of the one that they know.
+    expect(deal(kept, [later, away(3, 'known')], NOON)).toEqual([2, 4]);
+    expect(deal(kept, [later, away(1, 'today', NOON + 1)], NOON)).toEqual([1, 3, 2]);
+    // "Not today" is of that day.
+    expect(deal(kept, [later, away(2, 'suspend')], NOON + DAY)).toEqual([1, 3]);
   });
 
   test('an answer the kept card has behind it does not count twice', () => {
@@ -428,6 +444,7 @@ describe('what this device keeps', () => {
     await caches.open('somebody-else');
     localStorage.setItem(`${answersOf(7)}${SAVED}a`, '{}');
     localStorage.setItem(`${answersOf(7)}b`, '{}');
+    localStorage.setItem(HOME_KEY, '{}');
 
     await forgetOfflineStudy();
 

@@ -14,6 +14,7 @@ import { useKeptShares } from '~/composables/useKeepDeck';
 import * as cardProfiles from '~/composables/useCardProfiles';
 import * as deckActions from '~/composables/useDeckActions';
 import * as dragging from '~/composables/useDragOrder';
+import * as hovering from '~/composables/useHoverIntent';
 import * as sourceChoices from '~/composables/useSourceChoices';
 import * as counting from '~/composables/useSourceCount';
 import * as studyChoices from '~/composables/useStudyChoices';
@@ -24,7 +25,7 @@ import Table from './Table.vue';
 import Windows from './Windows.vue';
 
 vi.mock('~/utils/apiError', () => ({ handleApiError: vi.fn() }));
-importedByNuxt(news, cardProfiles, deckActions, dragging, sourceChoices, counting, studyChoices, names);
+importedByNuxt(news, cardProfiles, deckActions, dragging, hovering, sourceChoices, counting, studyChoices, names);
 /** The Anki of who reads: the decks that it has said it has. */
 const known = ref<{ names: string[] } | null>({ names: ['Mining::日本語'] });
 vi.stubGlobal('useKnownAnkiDeck', () => ({ known }));
@@ -121,6 +122,7 @@ describe('the table', () => {
         settings: settings({ options: options as never }),
         isOpen: (id: number) => open.includes(id),
         busy: false,
+        coming: false,
       },
       global,
     });
