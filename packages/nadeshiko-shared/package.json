@@ -19,6 +19,7 @@
     "./fsrs6": "./src/fsrs6.ts",
     "./fsrs7": "./src/fsrs7.ts",
     "./records": "./src/records.ts",
+    "./saidWords": "./src/saidWords.ts",
     "./study": "./src/study.ts",
     "./studyApi": "./src/studyApi.ts",
     "./studyDay": "./src/studyDay.ts",

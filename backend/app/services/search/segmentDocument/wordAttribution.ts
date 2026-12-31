@@ -12,7 +12,7 @@ import { hasKanji, lookupKeys, toHiragana } from '@app/services/dictionary/impor
 import { NAME_TYPES, POS_FAMILIES, POS_FAMILY_ORDER, RARE, SEARCH_ONLY } from '@app/services/dictionary/jmdictTags';
 import { isContentToken } from './difficulty';
 
-export type AttributableToken = Pick<SlimToken, 's' | 'd' | 'r' | 'p' | 'kind' | 'pt' | 'posLabel'>;
+export type AttributableToken = Pick<SlimToken, 's' | 'd' | 'r' | 'p' | 'kind' | 'pt' | 'posLabel' | 'w'>;
 
 // Bit layout for `AttributionWord.flags`:
 //   bits 0..12: POS_FAMILY_ORDER match mask (verb is bit 0)
@@ -125,8 +125,8 @@ export function isCountableToken(token: AttributableToken): boolean {
 }
 
 /** Stable cache key for a token attribution tuple. */
-export function tokenAttributionCacheKey(token: Pick<SlimToken, 's' | 'd' | 'r' | 'pt'>): string {
-  return `${token.d}\0${token.s}\0${token.r || ''}\0${token.pt || ''}`;
+export function tokenAttributionCacheKey(token: Pick<SlimToken, 's' | 'd' | 'r' | 'pt' | 'w'>): string {
+  return `${token.d}\0${token.s}\0${token.r || ''}\0${token.pt || ''}\0${token.w ?? ''}`;
 }
 
 function packFormFlags(form: { kana: boolean; common: boolean; active: boolean; tags: readonly string[] }): number {
@@ -462,6 +462,7 @@ function setBoundedCache(cache: Map<string, number | null>, key: string, value: 
 export function attributeToken(token: AttributableToken, lookup: WordAttributionLookup): number | null {
   if (lookup.words.size === 0) return null;
   if (!isCountableToken(token)) return null;
+  if (token.w !== undefined) return token.w || null;
 
   const cacheKey = tokenAttributionCacheKey(token);
   const cached = lookup.cache.get(cacheKey);

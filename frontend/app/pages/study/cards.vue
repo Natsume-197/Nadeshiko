@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { mdiMagnify, mdiSync } from '@mdi/js';
 import { handleApiError } from '~/utils/apiError';
+import { type SaidWordChange, saidWordsApi } from '~/utils/saidWords';
 import {
   CARDS_PER_PAGE,
   type CardChange,
@@ -50,6 +51,8 @@ const study = useStudy();
 function go(change: Partial<CardListing>) {
   const { card } = route.query;
   const query = listingQuery(changeListing(listing.value, change));
+  // What is typed looks among the changed words while they are what it shows.
+  if (isChanged.value && 'q' in change && !('filter' in change)) query.filter = 'changed';
   return router.replace({ query: card ? { ...query, card } : query });
 }
 const openCard = (card: string) => router.replace({ query: { ...route.query, card } });
@@ -101,11 +104,38 @@ onBeforeUnmount(() => request?.abort());
 watch([listed, changes], load);
 
 const { decks, nameOf } = useCardDecks(() => study.summary.value?.decks ?? [], found);
-const sourceShown = computed(() => {
-  const sources = study.summary.value?.decks.flatMap((deck) => deck.sources) ?? [];
-  const source = sources.find(({ id }) => id === listing.value.source);
-  return source ? sourceName(source) : '';
-});
+const sourceListed = computed(() =>
+  study.summary.value?.decks.flatMap((deck) => deck.sources).find(({ id }) => id === listing.value.source),
+);
+const sourceShown = computed(() => (sourceListed.value ? sourceName(sourceListed.value) : ''));
+
+/** What our model changed in the words of the title that the list shows, for an admin to look through. */
+const mediaListed = computed(() => (user.isAdmin && sourceListed.value?.media?.publicId) || null);
+const release = shallowRef<import('@brigadasos/nadeshiko-shared/saidWords').ModelReport | null>(null);
+const changedWords = shallowRef<SaidWordChange[]>([]);
+watch(
+  mediaListed,
+  async (media) => {
+    release.value = null;
+    changedWords.value = [];
+    if (!media) return;
+    try {
+      const { changes: found, release: report } = await saidWordsApi.list(media, glossLanguageFor(locale.value));
+      if (mediaListed.value === media) {
+        changedWords.value = found;
+        release.value = report ?? null;
+      }
+    } catch (error) {
+      handleApiError('study:said-words-failed', error, { toastKey: false });
+    }
+  },
+  { immediate: true },
+);
+const isChanged = computed(() => route.query.filter === 'changed' && changedWords.value.length > 0);
+const changedShown = computed(() =>
+  mediaListed.value ? { count: changedWords.value.length, isOn: isChanged.value } : undefined,
+);
+const showChanged = () => router.replace({ query: { source: listing.value.source, filter: 'changed' } });
 
 const list = useTemplateRef<HTMLElement>('list');
 /** The arrows go through the list, as in Anki. */
@@ -316,10 +346,15 @@ const brought = computed(() => {
 
     <template v-else>
       <StudyHistoryViews />
-      <StudyCardsFilters :listing="listing" :decks="decks" :found="found" @change="go" />
-      <StudyCardsChips :listing="listing" :found="found" :source="sourceShown" @change="go" />
+      <StudyCardsModelReport v-if="mediaListed && release" :key="release.id + mediaListed" :report="release" />
+      <StudyCardsFilters :listing="listing" :decks="decks" :found="found" :changed="changedShown" @change="go" @changed="showChanged" />
+      <StudyCardsChips :listing="listing" :found="found" :source="sourceShown" :changed="changedShown" @change="go" @changed="showChanged" />
 
+      <section v-if="isChanged && mediaListed" class="nd-study-box cards-list" :aria-label="t('study.cards.changed.title')">
+        <StudyCardsChanged v-model="changedWords" :media="mediaListed" :q="listing.q" />
+      </section>
       <section
+        v-else
         ref="list"
         class="nd-study-box cards-list"
         :class="{ 'is-loading': loading && found }"

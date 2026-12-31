@@ -10,6 +10,7 @@ import { extractSegmentWordIds, type WordAttributionLookup } from './wordAttribu
 import { loadWordAttributionLookup } from './wordAttributionLookup';
 import { loadSegmentGrammarMatches } from './grammarLookup';
 import { extractGrammarWordKeys } from './grammarWords';
+import { loadSaidWords, type SaidWord, withSaidWords } from './saidWords';
 import { extractWordForms, extractWordPieces, extractWordSurfaces } from './wordForms';
 import type { GrammarMatch } from '@app/services/grammar/matcher';
 import { withoutRaw } from '@app/services/mediaNames/apply';
@@ -66,15 +67,23 @@ export class SegmentIndexer {
         return false;
       }
 
-      const [lookup, wordLookup, grammarMap] = await Promise.all([
+      const [lookup, wordLookup, grammarMap, saidWords] = await Promise.all([
         loadDifficultyLookup(),
         loadWordAttributionLookup(),
         loadSegmentGrammarMatches([segment.id]),
+        loadSaidWords(Segment.getRepository(), [segment.id]),
       ]);
       await client.index({
         index: INDEX_NAME,
         id: segment.id.toString(),
-        document: SegmentIndexer.buildDocument(segment, media, lookup, wordLookup, grammarMap.get(segment.id)),
+        document: SegmentIndexer.buildDocument(
+          segment,
+          media,
+          lookup,
+          wordLookup,
+          grammarMap.get(segment.id),
+          saidWords.get(segment.id),
+        ),
       });
 
       logger.info({ segmentId: segment.id }, 'Indexed segment in ES');
@@ -97,10 +106,14 @@ export class SegmentIndexer {
     const mediaIds = [...new Set(segments.map((s) => s.mediaId))];
     const mediaList = await Media.find({ where: { id: In(mediaIds) } });
     const mediaMap = new Map(mediaList.map((m) => [m.id, m]));
-    const [lookup, wordLookup, grammarMap] = await Promise.all([
+    const [lookup, wordLookup, grammarMap, saidWords] = await Promise.all([
       loadDifficultyLookup(),
       loadWordAttributionLookup(),
       loadSegmentGrammarMatches(segments.map((s) => s.id)),
+      loadSaidWords(
+        Segment.getRepository(),
+        segments.map((s) => s.id),
+      ),
     ]);
 
     const operations: object[] = [];
@@ -113,7 +126,16 @@ export class SegmentIndexer {
         continue;
       }
       operations.push({ index: { _index: indexName, _id: segment.id.toString() } });
-      operations.push(SegmentIndexer.buildDocument(segment, media, lookup, wordLookup, grammarMap.get(segment.id)));
+      operations.push(
+        SegmentIndexer.buildDocument(
+          segment,
+          media,
+          lookup,
+          wordLookup,
+          grammarMap.get(segment.id),
+          saidWords.get(segment.id),
+        ),
+      );
     }
 
     if (operations.length === 0) {
@@ -316,7 +338,9 @@ export class SegmentIndexer {
     lookup: RankLookup,
     wordLookup: WordAttributionLookup,
     grammarMatches?: GrammarMatch[],
+    saidWords?: readonly SaidWord[],
   ): SegmentDocumentShape {
+    const tokens = withSaidWords(withoutRaw(segment.tokens ?? []), saidWords);
     return {
       uuid: segment.uuid,
       publicId: segment.publicId,
@@ -339,18 +363,18 @@ export class SegmentIndexer {
       externalVideoId: segment.externalVideoId ?? null,
       mediaId: segment.mediaId,
       storageBasePath: segment.storageBasePath,
-      tokens: segment.tokens?.length ? withoutRaw(segment.tokens) : undefined,
+      tokens: tokens.length ? tokens : undefined,
       recurringRepeat: segment.recurringRepeat ?? false,
-      difficulty: computeDifficulty(segment.tokens, lookup),
-      quality: sentenceQuality(segment.tokens, segment.contentJa),
-      wordIds: extractSegmentWordIds(segment.tokens, wordLookup),
-      wordForms: extractWordForms(segment.tokens, wordLookup),
-      wordSurfaces: extractWordSurfaces(segment.tokens, wordLookup),
-      wordPieces: extractWordPieces(segment.tokens, wordLookup),
+      difficulty: computeDifficulty(tokens, lookup),
+      quality: sentenceQuality(tokens, segment.contentJa),
+      wordIds: extractSegmentWordIds(tokens, wordLookup),
+      wordForms: extractWordForms(tokens, wordLookup),
+      wordSurfaces: extractWordSurfaces(tokens, wordLookup),
+      wordPieces: extractWordPieces(tokens, wordLookup),
       ...(grammarMatches?.length
         ? {
             grammarPoints: [...new Set(grammarMatches.map((match) => match.slug))].sort(),
-            grammarWordKeys: extractGrammarWordKeys(segment.tokens ?? [], grammarMatches, wordLookup),
+            grammarWordKeys: extractGrammarWordKeys(tokens, grammarMatches, wordLookup),
           }
         : {}),
     };

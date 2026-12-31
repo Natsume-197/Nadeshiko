@@ -4945,6 +4945,21 @@
         "taken": "Kamu sudah punya kartu untuk {word}. Kalau tidak ada di daftar, lihat di Dihapus.",
         "see": "Lihat katanya"
       },
+      "changed": {
+        "title": "Diubah oleh model",
+        "written": "Tertulis",
+        "before": "Sebelumnya",
+        "now": "Sekarang",
+        "sentences": "Kalimat",
+        "name": "sebuah nama",
+        "none": "tanpa kartu",
+        "byHand": "manual",
+        "doubtful": "meragukan",
+        "back": "Kembali ke yang sebelumnya",
+        "other": "Pilih kata lain",
+        "all": "Lihat semua {count}",
+        "about": "Kata yang kamu pilih dipakai di semua kalimat ini dan tidak akan diubah lagi oleh model."
+      },
       "count": "{count} kartu",
       "deck": {
         "any": "Semua dek",

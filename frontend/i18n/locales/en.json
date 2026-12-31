@@ -4945,6 +4945,21 @@
         "taken": "You already have a card for {word}. If it is not in the list, look under Deleted.",
         "see": "See the word"
       },
+      "changed": {
+        "title": "Changed by the model",
+        "written": "Written",
+        "before": "Before",
+        "now": "Now",
+        "sentences": "Sentences",
+        "name": "a name",
+        "none": "no card",
+        "byHand": "by hand",
+        "doubtful": "doubtful",
+        "back": "Back to the one before",
+        "other": "Choose another word",
+        "all": "See all {count}",
+        "about": "The one you choose stays in all these sentences, and the model does not change it again."
+      },
       "count": "{count} card | {count} cards",
       "deck": {
         "any": "All decks",

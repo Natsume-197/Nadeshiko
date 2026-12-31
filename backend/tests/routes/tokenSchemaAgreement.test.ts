@@ -17,6 +17,7 @@ const FULL_TOKEN: Required<Omit<SlimToken, 'parts' | 'f' | 'inflection' | 'raw'>
   pt: 'verb',
   posLabel: 'Verb',
   kind: 'inflected',
+  w: 1358280,
   f: [{ t: '食', r: 'た' }, { t: 'べました' }],
   inflection: { labels: ['past', 'polite'], base: '食べる' },
   parts: [{ s: '食べ', b: 3, e: 5 }],

@@ -958,6 +958,24 @@ describe('a word that keeps being failed', () => {
 });
 
 describe('the scene of a card', () => {
+  it('replaces an unmarked automatic example at display time and leaves pinned examples alone', async () => {
+    await updateStudySettings(TestDataSource, reader.id, { options: { scenes: 'same' } });
+    await save(knew(TABERU, now - 9 * DAY, { segmentId: 31 }));
+    await makeDue(TABERU);
+    const load = () => TestDataSource.query('SELECT * FROM "StudyCard" WHERE user_id=$1', [reader.id]);
+    const before = await load();
+    const unmarked = new Map([[keyOf(TABERU), [{ wordTokens: [] }]]]);
+    pickScenes.mockResolvedValueOnce(unmarked).mockResolvedValueOnce(new Map());
+    await next();
+    expect(pickScenes.mock.calls.map(([, requests]) => requests[0].segmentId)).toEqual([31, null]);
+    expect(await load()).toEqual(before);
+    await TestDataSource.query('UPDATE "StudyCard" SET pinned=true,segment_id=31 WHERE user_id=$1', [reader.id]);
+    pickScenes.mockClear().mockResolvedValueOnce(unmarked);
+    await next();
+    expect(pickScenes).toHaveBeenCalledTimes(1);
+    expect(asked(0)).toMatchObject({ segmentId: 31 });
+  });
+
   it('stays the same for a reader who wants that', async () => {
     await updateStudySettings(TestDataSource, reader.id, { options: { scenes: 'same' } });
     await save(knew(TABERU, now - 9 * DAY, { segmentId: 31 }));

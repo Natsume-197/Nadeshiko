@@ -9,8 +9,10 @@ const props = defineProps<{
   found: CardPage | null;
   /** The name of the source whose words it shows. */
   source: string;
+  /** Of an admin: how many words of that source our model changed, and whether the list shows them. */
+  changed?: { count: number; isOn: boolean };
 }>();
-const emit = defineEmits<{ change: [change: Partial<CardListing>] }>();
+const emit = defineEmits<{ change: [change: Partial<CardListing>]; changed: [] }>();
 
 const { t } = useI18n();
 const { formatNumber } = useFormat();
@@ -42,7 +44,7 @@ const chosen = computed(() => {
           :key="filter"
           type="button"
           class="nd-study-state"
-          :aria-pressed="filter === listing.filter"
+          :aria-pressed="filter === listing.filter && !changed?.isOn"
           :data-testid="`study-filter-${filter}`"
           @click="emit('change', { filter })"
         >
@@ -64,6 +66,12 @@ const chosen = computed(() => {
           <UiBaseIcon :path="mdiAlertOutline" w="w-4" h="h-4" :size="15" class="cards-chips__alert" />
           {{ t('study.cards.leeches') }}
           <small v-if="found">{{ formatNumber(found.marks.slipping) }}</small>
+        </button>
+      </div>
+      <div v-if="changed && changed.count > 0" class="cards-chips__group cards-chips__leeches">
+        <button type="button" class="nd-study-state" :aria-pressed="changed.isOn" data-testid="study-filter-changed" @click="emit('changed')">
+          {{ t('study.cards.changed.title') }}
+          <small>{{ formatNumber(changed.count) }}</small>
         </button>
       </div>
     </fieldset>

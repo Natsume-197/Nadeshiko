@@ -4945,6 +4945,21 @@
         "taken": "你已經有 {word} 的卡片了。如果列表裡沒有，請看「已刪除」。",
         "see": "查看單字"
       },
+      "changed": {
+        "title": "模型更改",
+        "written": "原文",
+        "before": "更改前",
+        "now": "更改後",
+        "sentences": "句子",
+        "name": "名字",
+        "none": "無卡片",
+        "byHand": "手動",
+        "doubtful": "存疑",
+        "back": "恢復為之前的單字",
+        "other": "選擇其他單字",
+        "all": "查看全部 {count} 句",
+        "about": "你選擇的單字會用於所有這些句子，模型不會再更改它。"
+      },
       "count": "{count} 張卡片",
       "deck": {
         "any": "全部牌組",

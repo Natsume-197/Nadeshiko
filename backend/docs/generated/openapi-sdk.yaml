@@ -12798,6 +12798,14 @@ components:
             punctuation, symbols and whitespace, which are nothing to look up.
             Absent on anything parsed before it was stored.
           example: verb
+        w:
+          type: integer
+          description: >
+            Id of the dictionary word said here, when the whole sentence was
+            read and it is not the one the spelling suggests. 0 when no
+            dictionary word is said: a name, or a sound cut off. Absent
+            everywhere else.
+          example: 1373560
         kind:
           type: string
           description: >

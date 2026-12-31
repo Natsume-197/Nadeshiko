@@ -30,6 +30,9 @@ export interface SlimToken {
   /** The parser's own tokens, on a token that is a name of its title (`mediaNames/apply.ts`): what a new list of names
    * starts from. Stored only: neither the index nor the API has it. */
   raw?: SlimToken[];
+  /** The dictionary word said here when it is not the one its spelling suggests, 0 when none is: a name, a cut-off sound.
+   * Put on when it is indexed (`segmentDocument/saidWords.ts`), never stored with the tokens. */
+  w?: number;
 }
 
 export interface TokenPart {

@@ -205,6 +205,10 @@ export async function attributeTokensOnDemand(
     if (!isCountableToken(token)) continue;
     const cacheKey = tokenAttributionCacheKey(token);
     if (results.has(cacheKey) || misses.has(cacheKey)) continue;
+    if (token.w !== undefined) {
+      results.set(cacheKey, token.w || null);
+      continue;
+    }
 
     const hit = getTokenLru(cacheKey);
     if (hit !== undefined) {

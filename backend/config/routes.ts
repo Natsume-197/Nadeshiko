@@ -294,6 +294,7 @@ import {
   moveStudyDates,
   undoStudyDates,
 } from '@app/controllers/studyWorkloadController';
+import { getSaidWords, setSaidWord } from '@app/controllers/adminSaidWordsController';
 import { getStudyAhead } from '@app/controllers/studyOfflineController';
 import {
   getWelcome,
@@ -1375,6 +1376,11 @@ router.post(
   enforceSessionAdmin,
   setAdminTierPreview,
 );
+
+// What our model changed in the words of a title, for an admin to look through and put right.
+const saidWords = routesUnder('/v1/admin/said-words', requireSessionAuth, enforceSessionAdmin);
+saidWords('get', '', getSaidWords);
+saidWords('post', '', setSaidWord);
 
 export function mountRoutes(app: Application): Application {
   app.get('/up', noCache, healthCheck);

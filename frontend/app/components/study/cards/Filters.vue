@@ -11,8 +11,14 @@ import {
 } from '~/utils/studyCards';
 
 /** What to look for in the list, and in what order. */
-const props = defineProps<{ listing: CardListing; decks: CardDeck[]; found: CardPage | null }>();
-const emit = defineEmits<{ change: [change: Partial<CardListing>] }>();
+const props = defineProps<{
+  listing: CardListing;
+  decks: CardDeck[];
+  found: CardPage | null;
+  /** Of an admin: how many words of the source our model changed, and whether the list shows them. */
+  changed?: { count: number; isOn: boolean };
+}>();
+const emit = defineEmits<{ change: [change: Partial<CardListing>]; changed: [] }>();
 
 const { t } = useI18n();
 const { formatNumber } = useFormat();
@@ -50,13 +56,17 @@ const states = computed(() =>
     filter,
     name: t(`study.cards.filter.${filter}`),
     count: countOf(props.found?.counts[filter]),
-    chosen: filter === props.listing.filter,
+    chosen: filter === props.listing.filter && !props.changed?.isOn,
   })),
 );
-const state = computed(() => ({
-  name: t(`study.cards.filter.${props.listing.filter}`),
-  count: countOf(props.found?.counts[props.listing.filter]),
-}));
+const state = computed(() =>
+  props.changed?.isOn
+    ? { name: t('study.cards.changed.title'), count: countOf(props.changed.count) }
+    : {
+        name: t(`study.cards.filter.${props.listing.filter}`),
+        count: countOf(props.found?.counts[props.listing.filter]),
+      },
+);
 
 const leeches = computed(() => props.listing.mark === 'slipping');
 const removed = computed(() => props.listing.filter === 'removed');
@@ -103,9 +113,13 @@ const orders = computed(() =>
           <StudyMenuItem :text="t('study.cards.leeches')" :end="leeches ? undefined : countOf(found?.marks.slipping)" :chosen="leeches" data-testid="study-state-slipping" @click="emit('change', { mark: leeches ? null : 'slipping' })">
             <span class="cards-search__dot"><UiBaseIcon :path="mdiAlertOutline" w="w-4" h="h-4" :size="15" class="cards-search__alert" /></span>
           </StudyMenuItem>
+          <StudyMenuItem v-if="changed && changed.count > 0" :text="t('study.cards.changed.title')" :end="changed.isOn ? undefined : countOf(changed.count)" :chosen="changed.isOn" data-testid="study-state-changed" @click="emit('changed')">
+            <span class="cards-search__dot" />
+          </StudyMenuItem>
         </StudyMoreMenu>
       </div>
-      <div v-if="decks.length > 1" class="cards-search__deck">
+      <!-- What our model changed is of one title, and has its own order. -->
+      <div v-if="decks.length > 1 && !changed?.isOn" class="cards-search__deck">
         <StudySelect v-model="deck" :name="t('study.decks.deck')" :options="places" test-id="study-cards-deck" />
       </div>
     </template>
@@ -125,7 +139,7 @@ const orders = computed(() =>
         </template>
       </StudyMoreMenu>
       <!-- The words to come are in the order they come. -->
-      <StudyMoreMenu v-if="listing.filter !== 'next'" id="nd-study-cards-order" :label="t('study.cards.sort.label')" :icon="mdiSort" button-class="nd-study-icon" test-id="study-cards-sort">
+      <StudyMoreMenu v-if="listing.filter !== 'next' && !changed?.isOn" id="nd-study-cards-order" :label="t('study.cards.sort.label')" :icon="mdiSort" button-class="nd-study-icon" test-id="study-cards-sort">
         <StudyMenuItem v-for="one in orders" :key="one.sort" :text="one.name" :chosen="one.chosen" :mark="listing.back ? mdiArrowDown : mdiArrowUp" :data-testid="`study-sort-${one.sort}`" @click="emit('change', one.change)" />
       </StudyMoreMenu>
     </template>

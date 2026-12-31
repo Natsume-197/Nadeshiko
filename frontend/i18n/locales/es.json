@@ -4945,6 +4945,21 @@
         "taken": "Ya tienes una tarjeta de {word}. Si no está en la lista, mira en Borradas.",
         "see": "Ver la palabra"
       },
+      "changed": {
+        "title": "Cambiadas por el modelo",
+        "written": "Escrito",
+        "before": "Antes",
+        "now": "Ahora",
+        "sentences": "Frases",
+        "name": "un nombre",
+        "none": "sin tarjeta",
+        "byHand": "a mano",
+        "doubtful": "dudosa",
+        "back": "Volver a la de antes",
+        "other": "Elegir otra palabra",
+        "all": "Ver las {count}",
+        "about": "La que elijas se queda en todas estas frases y el modelo no la vuelve a cambiar."
+      },
       "count": "{count} tarjeta | {count} tarjetas",
       "deck": {
         "any": "Todos los mazos",

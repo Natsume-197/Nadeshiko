@@ -142,6 +142,11 @@ export function resetStudySourceCaches(): void {
   Cache.deleteWhere(KANA_WORDS, () => true);
 }
 
+/** The words of a title are counted again: what its sentences say has changed. */
+export function forgetShowWords(mediaId: number): void {
+  Cache.deleteWhere(SOURCE_WORDS, (key) => key.startsWith(`media:${mediaId}:`));
+}
+
 async function countScenes(): Promise<Map<number, number>> {
   const res = await client.search({
     index: INDEX_NAME,
@@ -351,7 +356,12 @@ export async function showWords(db: Db, show: StudyShow): Promise<SourceWords> {
     return Cache.getOrCompute(SOURCE_WORDS, `text:${textId}`, 6 * HOUR_MS, () => textWords(db, textId));
   }
   const { mediaId, episode } = show;
-  return Cache.getOrCompute(SOURCE_WORDS, `media:${mediaId}:${episode ?? 'all'}`, 6 * HOUR_MS, () =>
+  // The importer runs outside this process. Use the completed index revision in every worker.
+  const [release] = await db.query(
+    'SELECT id FROM "WordModelRelease" WHERE $1=ANY(media_ids) AND indexed_at IS NOT NULL ORDER BY indexed_at DESC LIMIT 1',
+    [mediaId],
+  );
+  return Cache.getOrCompute(SOURCE_WORDS, `media:${mediaId}:${episode ?? 'all'}:${release?.id ?? 0}`, 6 * HOUR_MS, () =>
     mediaWords(db, mediaId, episode),
   );
 }

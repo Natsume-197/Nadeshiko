@@ -722,6 +722,11 @@ export type Token = {
      */
     pt?: string;
     /**
+     * Id of the dictionary word said here, when the whole sentence was read and it is not the one the spelling suggests. 0 when no dictionary word is said: a name, or a sound cut off. Absent everywhere else.
+     *
+     */
+    w?: number;
+    /**
      * How this token was grouped: a plain word, a compound, an inflected form, a counter, a function word, a merged grammatical expression, or a symbol.
      *
      */

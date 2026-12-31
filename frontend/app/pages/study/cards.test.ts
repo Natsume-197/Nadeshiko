@@ -12,6 +12,7 @@ import * as cardActions from '~/composables/useCardActions';
 import * as cardDecks from '~/composables/useCardDecks';
 import * as longPress from '~/composables/useLongPress';
 import * as phone from '~/composables/usePhone';
+import type { SaidWordChange } from '~/utils/saidWords';
 import { type CardStanding, isInAnki } from '~/utils/studyCards';
 
 /** The deck that has one of their Anki in it. */
@@ -23,7 +24,7 @@ vi.mock('~/utils/apiError', async (original) => ({
 }));
 vi.mock('~/utils/posthogClient', () => ({ posthog: { capture: vi.fn() } }));
 
-const user = reactive({ userId: '7' as string | null, isLoggedIn: true });
+const user = reactive({ userId: '7' as string | null, isLoggedIn: true, isAdmin: false });
 importedByNuxt(cardActions, cardDecks, longPress, phone);
 vi.stubGlobal('definePageMeta', () => {});
 vi.stubGlobal('useSeoMeta', () => {});
@@ -53,7 +54,11 @@ const study = {
   summary: computed(() => {
     const own = [
       studyDeck({ id: 3, name: 'Essentials', sources: [studySource({ id: 12, list: 'jlpt-n5' })] }),
-      studyDeck({ id: 2, name: 'Immersion', sources: [] }),
+      studyDeck({
+        id: 2,
+        name: 'Immersion',
+        sources: [studySource({ id: 17, media: { publicId: 'suzume' } as never })],
+      }),
     ];
     const theirs = ankiDecks.value.map(({ id }) =>
       studyDeck({ id: deckWith(id), name: 'Mining', anki: id, cards: 0, sources: [] }),
@@ -76,6 +81,19 @@ import Cards from './cards.vue';
 /** The reader's cards on the server: `standing` is all an action changes here. */
 let cards: Array<{ key: string; standing: CardStanding; deck?: number }>;
 let asked: URLSearchParams[];
+const SPARROW = { wordId: 1373560, headword: '雀', reading: 'すずめ', gloss: 'sparrow' };
+const SORRY = { wordId: 1295000, headword: '済みません', reading: 'すみません', gloss: 'excuse me' };
+const LIVE = { wordId: 1334000, headword: '住む', reading: 'すむ', gloss: 'to live' };
+const saidIn = (segmentId: number, ja: string, start: number) => ({
+  segmentId,
+  publicId: `s-${segmentId}`,
+  start,
+  ja,
+  translation: 'Suzume!',
+});
+/** What our model changed in the words of a title, for admins. */
+let said: SaidWordChange[];
+let saidAsked: object[];
 let broken: string;
 
 const matching = (query: Record<string, unknown>) =>
@@ -91,6 +109,34 @@ function serve(
   { query = {}, body = {} }: { query?: Record<string, unknown>; body?: Record<string, unknown> },
 ) {
   if (broken && path.endsWith(broken)) throw new Error('no connection');
+  if (path === '/v1/admin/said-words') {
+    saidAsked.push({ ...query, ...body });
+    if (body.to) said = said.map((one) => (one.surface === 'すずめ' ? { ...one, now: SPARROW, byHand: true } : one));
+    return {
+      changes: said,
+      release: {
+        id: 4,
+        version: 'v2',
+        status: 'preview',
+        previous: ['v1'],
+        manual: 0,
+        labels: { 123: '雀' },
+        changes: [
+          {
+            segmentId: 1,
+            start: 0,
+            surface: 'すずめ',
+            before: 123,
+            after: null,
+            reviewed: 1,
+            saved: 0,
+            personal: 0,
+            cards: [{ id: '42', reading: 'すずめ', kind: 0, reviewed: true, personal: false }],
+          },
+        ],
+      },
+    };
+  }
   if (path.endsWith('/cards/keys')) return { keys: matching(query).flatMap(({ key }) => (isInAnki(key) ? [] : [key])) };
   if (path.endsWith('/cards/detail')) {
     const card = cards.find(({ key }) => key === query.key);
@@ -232,7 +278,7 @@ async function visit(address: string) {
         },
         StudyEditCard: true,
         StudyCardsScenePicker: true,
-        StudyCardsWordPicker: { name: 'StudyCardsWordPicker', props: ['move'], template: '<i />' },
+        StudyCardsWordPicker: { name: 'StudyCardsWordPicker', props: ['move', 'about', 'card'], template: '<i />' },
       },
     },
   });
@@ -245,6 +291,27 @@ beforeEach(() => {
   broken = '';
   line = null;
   user.userId = '7';
+  user.isAdmin = false;
+  saidAsked = [];
+  const change = { isName: false, byHand: false, isDoubtful: false };
+  said = [
+    {
+      ...change,
+      surface: 'すみません',
+      before: LIVE,
+      now: SORRY,
+      isDoubtful: true,
+      sentences: [saidIn(1, 'すみません', 0)],
+    },
+    {
+      ...change,
+      surface: 'すずめ',
+      before: SPARROW,
+      now: null,
+      isName: true,
+      sentences: [saidIn(2, 'お母さんもすずめを', 5), saidIn(3, 'すずめ', 0)],
+    },
+  ];
   ankiDecks.value = [];
   vocabulary.value = null;
   loadOverview.mockClear();
@@ -472,6 +539,67 @@ describe('what it is narrowed to', () => {
     expect(at('study-without-source').text()).toBe('the list jlpt-n5');
     await press('study-without-source');
     expect(query()).toEqual({});
+  });
+});
+
+describe('the words that our model changed', () => {
+  test('are for admins only', async () => {
+    await visit('/study/cards?source=17&filter=changed');
+    expect(saidAsked).toEqual([]);
+    expect(at('study-filter-changed').exists()).toBe(false);
+    expect(at('model-report').exists()).toBe(false);
+    expect(at('study-cards-list').exists()).toBe(true);
+  });
+
+  test('are one more list of a title, and what is typed looks among them', async () => {
+    user.isAdmin = true;
+    await visit('/study/cards?source=17');
+    expect(saidAsked).toEqual([{ media: 'suzume', locale: 'en' }]);
+    expect(at('model-report').text()).toContain('#42');
+    await press('study-filter-changed');
+    expect(query()).toEqual({ source: '17', filter: 'changed' });
+    expect(at('study-changed-すみません').text()).toMatch(/住む.*済みません/s);
+    expect(at('study-changed-すずめ').text()).toContain('a name');
+    expect(at('study-cards-sort').exists()).toBe(false);
+
+    await at('study-cards-search').setValue('雀');
+    await vi.waitFor(() => expect(query()).toEqual({ source: '17', filter: 'changed', q: '雀' }));
+    expect(at('study-changed-すみません').exists()).toBe(false);
+
+    await press('study-filter-all');
+    expect(query()).toEqual({ source: '17', q: '雀' });
+    expect(at('study-changed').exists()).toBe(false);
+  });
+
+  test('can go back to the one from before, in all their sentences', async () => {
+    user.isAdmin = true;
+    await visit('/study/cards?source=17&filter=changed');
+    await press('study-changed-すずめ');
+    expect(
+      at('study-changed')
+        .findAll('mark')
+        .map((mark) => mark.text()),
+    ).toEqual(['すずめ', 'すずめ']);
+    await press('study-changed-back');
+
+    const places = [
+      { segmentId: 2, start: 5 },
+      { segmentId: 3, start: 0 },
+    ];
+    expect(saidAsked.at(-1)).toEqual({ media: 'suzume', locale: 'en', to: 'before', places });
+    expect(at('study-changed-すずめ').text()).toContain('by hand');
+  });
+
+  test('can be given another word', async () => {
+    user.isAdmin = true;
+    said = said.map((one) => (one.surface === 'すみません' ? { ...one, surface: 'すみませんー' } : one));
+    await visit('/study/cards?source=17&filter=changed');
+    await press('study-changed-すみませんー');
+    await press('study-changed-other');
+    const picker = page.findAllComponents({ name: 'StudyCardsWordPicker' }).find((one) => one.props('about'));
+    expect(picker?.props('card').word.headword).toBe('すみません');
+    await picker?.props('move')(LIVE);
+    expect(saidAsked.at(-1)).toMatchObject({ to: LIVE.wordId, places: [{ segmentId: 1, start: 0 }] });
   });
 });
 

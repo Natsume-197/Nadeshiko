@@ -7,7 +7,13 @@ import type { StudyCard } from '~/utils/study';
 import { type FoundWord, studyCardsApi } from '~/utils/studyCards';
 
 /** The word a card should have been for: another one written or read the same, or whatever the reader types. */
-const props = defineProps<{ open: boolean; card: StudyCard; move: (word: FoundWord) => Promise<void> }>();
+const props = defineProps<{
+  open: boolean;
+  card: { key: string; word: Pick<StudyCard['word'], 'headword'> };
+  move: (word: FoundWord) => Promise<void>;
+  /** What choosing one does, when it is not to move a card. */
+  about?: string;
+}>();
 const emit = defineEmits<{ close: [] }>();
 
 const { t } = useI18n();
@@ -83,7 +89,7 @@ async function choose(word: FoundWord) {
 
 <template>
   <StudyWindow :open="open" :title="t('study.cards.word.title')" size="list" data-testid="study-word-picker" @close="emit('close')">
-    <p class="word-picker__about">{{ t('study.cards.word.about') }}</p>
+    <p class="word-picker__about">{{ about ?? t('study.cards.word.about') }}</p>
     <input
       v-model="text"
       type="search"

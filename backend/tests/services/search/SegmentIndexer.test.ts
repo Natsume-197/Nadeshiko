@@ -1,8 +1,9 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { setupTestSuite } from '../../helpers/setup';
+import { setupTestSuite, TestDataSource } from '../../helpers/setup';
 import { loadFixtures } from '../../fixtures/loader';
 import { Episode, Media, Segment } from '@app/models';
 import { ContentRating, SegmentStatus, SegmentStorage } from '@app/models/Segment';
+import { loadSaidWords, replaceSaidWords } from '@app/services/search/segmentDocument/saidWords';
 
 /** Bulk indexing must report per-item failures: Elasticsearch can return HTTP 200 with rejected items, so a dropped
  * batch must not look complete. Missing-media segments fail and name the segment; deleting an already-absent
@@ -398,5 +399,44 @@ describe('reindex', () => {
 
     const [action] = esClient.bulk.mock.calls[0]![0].operations;
     expect(action.index._index).toBe('nadedb_rebuild');
+  });
+});
+
+describe('the words that a title was found to say', () => {
+  const tokens = [{ s: 'すずめ', d: 'すずめ', r: 'スズメ', b: 0, e: 3, p: '名詞', pt: 'noun' }];
+  const indexed = () => esClient.bulk.mock.calls.at(-1)?.[0].operations[1].tokens;
+
+  it('reach the index, are replaced whole, and stay when the sentence is parsed again', async () => {
+    esClient.bulk.mockResolvedValue(bulkOk(1));
+    const segment = await seedSegment({ tokens });
+    const other = await seedSegment({ tokens });
+
+    const ids = await replaceSaidWords(TestDataSource, [mediaId], 'test', [
+      { segmentId: segment.id, start: 0, surface: 'すずめ', wordId: null },
+    ]);
+    expect(ids).toEqual([segment.id]);
+    await SegmentIndexer.bulkIndex([segment]);
+    expect(indexed()).toEqual([{ ...tokens[0], w: 0 }]);
+
+    await Segment.update(segment.id, { tokens: [...tokens] } as never);
+    await SegmentIndexer.bulkIndex([await Segment.findOneByOrFail({ id: segment.id })]);
+    expect(indexed()).toEqual([{ ...tokens[0], w: 0 }]);
+
+    const again = await replaceSaidWords(TestDataSource, [mediaId], 'test', [
+      { segmentId: other.id, start: 0, surface: 'すずめ', wordId: 1373560 },
+    ]);
+    expect(again).toEqual([segment.id, other.id]);
+    await SegmentIndexer.bulkIndex([segment]);
+    expect(indexed()).toEqual(tokens);
+  });
+
+  it('are refused whole when a sentence is not of those titles', async () => {
+    const segment = await seedSegment({ tokens });
+    const said = { segmentId: segment.id, start: 0, surface: 'すずめ', wordId: null };
+    await replaceSaidWords(TestDataSource, [mediaId], 'test', [said]);
+    await expect(
+      replaceSaidWords(TestDataSource, [mediaId], 'test', [{ ...said, segmentId: 99_999_999 }]),
+    ).rejects.toThrow('do not have');
+    expect((await loadSaidWords(TestDataSource, [segment.id])).get(segment.id)).toHaveLength(1);
   });
 });

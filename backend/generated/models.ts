@@ -1436,6 +1436,7 @@ export type t_Token = {
   pt?: string;
   r: string;
   s: string;
+  w?: number;
 };
 
 export type t_TrackerState = {

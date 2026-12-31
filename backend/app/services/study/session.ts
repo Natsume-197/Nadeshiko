@@ -604,11 +604,14 @@ export async function completeCards(
     return row?.shown && hasOwnScene(row) ? [{ slot, row }] : [];
   });
   const isOwn = new Set(shown.map(({ slot }) => slot.key));
+  const automatic = new Set<string>();
   const requests = slots.flatMap((slot): SceneRequest[] => {
     // A kana is asked for on its own: any line of any show has it. And no line says a card of no word.
     if (isOwn.has(slot.key) || isKanaTarget(slot.wordId) || isNoteTarget(slot.wordId)) return [];
     const seen = recent.get(slot.row?.id ?? '') ?? [];
     const made = ownOf(slot);
+    if (!slot.row?.pinned && !made?.shown && slot.row?.added_from !== 'scene' && slot.wordId > 0)
+      automatic.add(slot.key);
     return [
       {
         key: slot.key,
@@ -633,6 +636,11 @@ export async function completeCards(
     // A word failed today is still being learned.
     loadFailures(db, settings, learning, now),
   ]);
+  // Replace a stale automatic example only in this response. Never rewrite the card or review log.
+  for (const request of requests) {
+    if (request.segmentId && automatic.has(request.key) && scenes.get(request.key)?.[0]?.wordTokens.length === 0)
+      scenes.delete(request.key);
+  }
   // A scene that is gone (deleted, reported) or now hidden is replaced by another one.
   const missing = requests.filter((request) => request.segmentId && !scenes.has(request.key));
   if (missing.length > 0) {
