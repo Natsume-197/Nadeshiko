@@ -49,6 +49,7 @@ export interface ModelReport extends ModelImpact {
 }
 
 export interface ModelTitle {
+  coverUrl?: string;
   publicId: string;
   title: string;
   japanese: string;

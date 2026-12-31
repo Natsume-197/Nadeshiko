@@ -30,7 +30,7 @@ test('queues the selected anime and approves only the displayed preview', async 
     }
     if (url.endsWith('/titles')) return { titles };
     if (url.endsWith('/jobs')) return { jobs: [...jobs], workers: [] };
-    return { changes: [], release: jobs.length ? { id: 10, status: 'preview' } : null };
+    return { changes: [], release: jobs.length ? { id: 10, version: 'v1', changes: [], status: 'preview' } : null };
   });
   for (const [key, value] of Object.entries({
     ref,
@@ -67,11 +67,15 @@ test('queues the selected anime and approves only the displayed preview', async 
     await click('Workers');
     expect(wrapper.text()).toContain('Register PC');
     await click('Catalog');
-    await click('Two');
+    await wrapper.get('input[type="search"]').setValue('Two');
+    expect(wrapper.findAll('.entry')).toHaveLength(1);
+    expect(wrapper.get('.entry').text()).toContain('Two');
     await click('Analyze');
     expect(post).toHaveBeenCalledWith(expect.objectContaining({ action: 'queue', media: 'Two' }));
     expect(post).toHaveBeenCalledTimes(1);
     await click('Review');
+    expect(wrapper.text()).toContain('No changes');
+    expect(wrapper.get('details').attributes('open')).toBeUndefined();
     await click('Approve and publish');
     expect(post).toHaveBeenLastCalledWith(expect.objectContaining({ action: 'approve', id: 4, preview: 10 }));
   } finally {

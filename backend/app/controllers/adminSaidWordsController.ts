@@ -1,3 +1,4 @@
+import { getMediaCoverUrl } from '@lib/utils/storage';
 import { modelReport } from '@app/services/admin/modelRelease';
 import type { Request, Response } from 'express';
 import { recordOf } from '@brigadasos/nadeshiko-shared/records';
@@ -52,7 +53,7 @@ export async function setSaidWord(req: Request, res: Response): Promise<void> {
 
 /** Model coverage across the catalog, independent of the admin's own decks. */
 export async function getModelTitles(_req: Request, res: Response): Promise<void> {
-  const titles: ModelTitle[] = await AppDataSource.query(`
+  const rows: (ModelTitle & Pick<Media, 'storage' | 'storageBasePath'>)[] = await AppDataSource.query(`
     WITH releases AS (
       SELECT r.id, r.version, r.applied_at, r.indexed_at, (t->>'mediaId')::int AS media_id, t
       FROM "WordModelRelease" r CROSS JOIN LATERAL jsonb_array_elements(r.report) t
@@ -66,7 +67,7 @@ export async function getModelTitles(_req: Request, res: Response): Promise<void
       FROM "SegmentSaidWord" w JOIN "Segment" s ON s.id=w.segment_id
       WHERE s.status='ACTIVE' AND w.source <> 'hand' GROUP BY s.media_id
     )
-    SELECT m.public_id AS "publicId", coalesce(nullif(m.english_name,''),m.romaji_name,m.japanese_name) AS title,
+    SELECT m.storage,m.storage_base_path AS "storageBasePath",m.public_id AS "publicId", coalesce(nullif(m.english_name,''),m.romaji_name,m.japanese_name) AS title,
            m.japanese_name AS japanese, p.version,
            CASE WHEN l.indexed_at IS NULL THEN l.version END AS pending,
            l.applied_at IS NOT NULL AND l.indexed_at IS NULL AS indexing,
@@ -76,5 +77,9 @@ export async function getModelTitles(_req: Request, res: Response): Promise<void
       LEFT JOIN counts c ON c.media_id=m.id
      WHERE l.id IS NOT NULL OR c.media_id IS NOT NULL OR EXISTS (SELECT FROM "Segment" s WHERE s.media_id=m.id AND s.status='ACTIVE' AND s.tokens IS NOT NULL)
      ORDER BY (l.id IS NOT NULL AND l.indexed_at IS NULL) DESC, review DESC, title, m.id`);
+  const titles = rows.map(({ storage, storageBasePath, ...title }) => ({
+    ...title,
+    coverUrl: getMediaCoverUrl({ storage, storageBasePath }),
+  }));
   res.json({ titles });
 }
