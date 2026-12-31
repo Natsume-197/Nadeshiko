@@ -1,8 +1,14 @@
 <script setup lang="ts">
 import { mdiArrowRight, mdiChevronDown } from '@mdi/js';
 import { handleApiError } from '~/utils/apiError';
-import { buildSentencePath } from '~/utils/routes';
-import { type SaidWordChange, saidWordsApi } from '~/utils/saidWords';
+import {
+  findSaidWords,
+  type SaidWordChange,
+  saidWordCard,
+  saidWordId,
+  saidWordsApi,
+  type SaidWordsOfTitle,
+} from '~/utils/saidWords';
 import type { FoundWord } from '~/utils/studyCards';
 import { glossLanguageFor } from '~/utils/wordCard';
 
@@ -10,39 +16,32 @@ import { glossLanguageFor } from '~/utils/wordCard';
  * right. */
 const props = defineProps<{ media: string; q: string }>();
 const changes = defineModel<SaidWordChange[]>({ required: true });
+/** How the whole title is left. */
+const emit = defineEmits<{ saved: [title: SaidWordsOfTitle] }>();
 
 const { t, locale } = useI18n();
 const { formatNumber } = useFormat();
-const localePath = useLocalePath();
 
 /** So many sentences are enough to judge a change. */
 const FEW = 20;
 
-const idOf = ({ surface, before, now, isName, byHand }: SaidWordChange) =>
-  [surface, before?.wordId, now?.wordId, isName, byHand].join(':');
-const rows = computed(() =>
-  changes.value
-    .filter(({ surface, before, now }) =>
-      [surface, before?.headword, before?.reading, now?.headword, now?.reading].some((text) => text?.includes(props.q)),
-    )
-    .map((change) => ({ id: idOf(change), change })),
-);
+const rows = computed(() => findSaidWords(changes.value, props.q).map((change) => ({ id: saidWordId(change), change })));
 const nowOf = ({ now, isName }: SaidWordChange) =>
   now?.headword ?? t(isName ? 'study.cards.changed.name' : 'study.cards.changed.none');
 const isBack = ({ before, now }: SaidWordChange) => before === null || before.wordId === now?.wordId;
 
 const opened = ref<string | null>(null);
-const whole = ref(false);
 function toggle(id: string) {
   opened.value = opened.value === id ? null : id;
-  whole.value = false;
 }
 
 const saving = ref(false);
 async function choose(change: SaidWordChange, to: 'before' | number) {
   saving.value = true;
   try {
-    ({ changes: changes.value } = await saidWordsApi.choose(props.media, change, to, glossLanguageFor(locale.value)));
+    const title = await saidWordsApi.choose(props.media, change, to, glossLanguageFor(locale.value));
+    changes.value = title.changes;
+    emit('saved', title);
   } finally {
     saving.value = false;
   }
@@ -52,8 +51,7 @@ const goBack = (change: SaidWordChange) =>
 
 /** The change that is being given another word. */
 const picking = shallowRef<SaidWordChange | null>(null);
-/** Without how its end was drawn out or cut short, that no word of the dictionary has: すみませんー. */
-const picked = computed(() => ({ key: '', word: { headword: picking.value?.surface.replace(/(?<=.)[ー～っッ]+$/, '') ?? '' } }));
+const picked = computed(() => saidWordCard(picking.value));
 const pick = async ({ wordId }: FoundWord) => {
   if (picking.value) await choose(picking.value, wordId);
 };
@@ -84,7 +82,6 @@ const pick = async ({ wordId }: FoundWord) => {
               <b :lang="change.now ? 'ja' : undefined" :class="{ 'is-none': !change.now }">{{ nowOf(change) }}</b>
               <small v-if="change.now">{{ change.now.gloss }}</small>
               <i v-if="change.byHand" class="changed__tag">{{ t('study.cards.changed.byHand') }}</i>
-              <i v-else-if="change.isDoubtful" class="changed__tag is-doubtful">{{ t('study.cards.changed.doubtful') }}</i>
             </span>
             <span class="changed__count">
               {{ formatNumber(change.sentences.length) }}
@@ -92,18 +89,10 @@ const pick = async ({ wordId }: FoundWord) => {
             </span>
           </button>
           <div v-if="opened === id" class="changed__more">
-            <ul>
-              <li v-for="one in whole ? change.sentences : change.sentences.slice(0, FEW)" :key="`${one.segmentId}:${one.start}`">
-                <NuxtLink :to="localePath(buildSentencePath(one.publicId))" target="_blank">
-                  <span lang="ja">{{ one.ja.slice(0, one.start) }}<mark>{{ change.surface }}</mark>{{ one.ja.slice(one.start + change.surface.length) }}</span>
-                  <small v-if="one.translation">{{ one.translation }}</small>
-                </NuxtLink>
-              </li>
-            </ul>
+            <StudyCardsSaidSentences :change="change" :few="FEW" />
             <div class="changed__do">
               <button v-if="!isBack(change)" type="button" class="nd-btn nd-study-btn" :disabled="saving" data-testid="study-changed-back" @click="goBack(change)">{{ t('study.cards.changed.back') }}</button>
               <button type="button" class="nd-btn nd-study-btn" :disabled="saving" data-testid="study-changed-other" @click="picking = change">{{ t('study.cards.changed.other') }}</button>
-              <button v-if="!whole && change.sentences.length > FEW" type="button" class="changed__all" @click="whole = true">{{ t('study.cards.changed.all', { count: formatNumber(change.sentences.length) }) }}</button>
             </div>
           </div>
         </li>
@@ -210,10 +199,6 @@ const pick = async ({ wordId }: FoundWord) => {
   background: var(--surface-lift);
 }
 
-.changed__tag.is-doubtful {
-  color: var(--study-learn);
-}
-
 .changed__count {
   display: flex;
   align-items: center;
@@ -239,31 +224,6 @@ const pick = async ({ wordId }: FoundWord) => {
   padding: 2px 20px 18px;
 }
 
-.changed__more a {
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-  padding-block: 7px;
-  font-size: 15px;
-}
-
-.changed__more a:hover span {
-  text-decoration: underline;
-  text-decoration-color: var(--ink-faint);
-  text-underline-offset: 4px;
-}
-
-.changed__more small {
-  font-size: 13px;
-  color: var(--ink-faint);
-}
-
-.changed__more mark {
-  font-weight: 600;
-  color: var(--ink);
-  background: color-mix(in srgb, var(--study-learn) 24%, transparent);
-}
-
 .changed__do {
   display: flex;
   flex-wrap: wrap;
@@ -275,16 +235,6 @@ const pick = async ({ wordId }: FoundWord) => {
 .changed__do .nd-btn {
   height: 38px;
   border-radius: 8px;
-}
-
-.changed__all {
-  padding: 8px;
-  font-size: 14px;
-  color: var(--ink-muted);
-}
-
-.changed__all:hover {
-  color: var(--ink);
 }
 
 @media (max-width: 720px) {

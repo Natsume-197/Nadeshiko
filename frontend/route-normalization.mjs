@@ -92,7 +92,7 @@ const STATIC_PAGES = new Set([
   '/admin/feedback',
   '/admin/usage',
   '/admin/dictionaries',
-  '/admin/models',
+  '/admin/words',
   '/admin/audit',
   '/admin/anki',
   '/admin/preview',

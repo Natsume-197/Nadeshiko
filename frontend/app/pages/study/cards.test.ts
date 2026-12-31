@@ -114,27 +114,6 @@ function serve(
     if (body.to) said = said.map((one) => (one.surface === 'すずめ' ? { ...one, now: SPARROW, byHand: true } : one));
     return {
       changes: said,
-      release: {
-        id: 4,
-        version: 'v2',
-        status: 'preview',
-        previous: ['v1'],
-        manual: 0,
-        labels: { 123: '雀' },
-        changes: [
-          {
-            segmentId: 1,
-            start: 0,
-            surface: 'すずめ',
-            before: 123,
-            after: null,
-            reviewed: 1,
-            saved: 0,
-            personal: 0,
-            cards: [{ id: '42', reading: 'すずめ', kind: 0, reviewed: true, personal: false }],
-          },
-        ],
-      },
     };
   }
   if (path.endsWith('/cards/keys')) return { keys: matching(query).flatMap(({ key }) => (isInAnki(key) ? [] : [key])) };
@@ -293,14 +272,13 @@ beforeEach(() => {
   user.userId = '7';
   user.isAdmin = false;
   saidAsked = [];
-  const change = { isName: false, byHand: false, isDoubtful: false };
+  const change = { isName: false, byHand: false };
   said = [
     {
       ...change,
       surface: 'すみません',
       before: LIVE,
       now: SORRY,
-      isDoubtful: true,
       sentences: [saidIn(1, 'すみません', 0)],
     },
     {
@@ -555,7 +533,6 @@ describe('the words that our model changed', () => {
     user.isAdmin = true;
     await visit('/study/cards?source=17');
     expect(saidAsked).toEqual([{ media: 'suzume', locale: 'en' }]);
-    expect(at('model-report').text()).toContain('#42');
     await press('study-filter-changed');
     expect(query()).toEqual({ source: '17', filter: 'changed' });
     expect(at('study-changed-すみません').text()).toMatch(/住む.*済みません/s);

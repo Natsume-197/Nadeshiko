@@ -3,7 +3,6 @@ import { onKeyStroke } from '@vueuse/core';
 import {
   mdiAccountGroupOutline,
   mdiBellOutline,
-  mdiBrain,
   mdiBookOpenPageVariantOutline,
   mdiCalendarSyncOutline,
   mdiCardsOutline,
@@ -18,6 +17,7 @@ import {
   mdiHeartOutline,
   mdiHistory,
   mdiHomeOutline,
+  mdiIdeogramCjk,
   mdiInboxOutline,
   mdiMagnify,
   mdiMenu,
@@ -35,7 +35,7 @@ import type { AdminTone } from '~/components/admin/ui/Badge.vue';
 import { useAdminTierPreview } from '~/composables/useAdminTierPreview';
 import { splitLocalePrefix } from '~/utils/routes';
 
-type RailSectionId = 'home' | 'inbox' | 'people' | 'communication' | 'models' | 'system' | 'testing';
+type RailSectionId = 'home' | 'inbox' | 'people' | 'communication' | 'words' | 'system' | 'testing';
 
 interface NavPageItem {
   id: string;
@@ -204,12 +204,12 @@ const sections = computed<RailSection[]>(() => [
     ],
   },
   {
-    id: 'models',
-    label: t('adminModels.nav'),
-    icon: mdiBrain,
-    defaultTo: '/admin/models',
-    matchPrefixes: ['/admin/models'],
-    items: [{ id: 'models', label: t('adminModels.title'), to: '/admin/models', icon: mdiBrain }],
+    id: 'words',
+    label: t('adminWords.title'),
+    icon: mdiIdeogramCjk,
+    defaultTo: '/admin/words',
+    matchPrefixes: ['/admin/words'],
+    items: [{ id: 'words', label: t('adminWords.title'), to: '/admin/words', icon: mdiIdeogramCjk }],
   },
   {
     id: 'system',
@@ -365,11 +365,11 @@ watch(
         </NuxtLink>
 
         <UiBaseIcon :path="mdiChevronRight" :size="14" w="w-3.5" h="h-3.5" class="hidden text-ink-muted sm:inline-flex" />
-        <span v-if="activeSection.id !== 'home'" class="hidden truncate text-sm text-ink-muted md:inline">
+        <span v-if="activeSection.id !== 'home' && activeSection.label !== currentPageLabel" class="hidden truncate text-sm text-ink-muted md:inline">
           {{ activeSection.label }}
         </span>
         <UiBaseIcon
-          v-if="activeSection.id !== 'home'"
+          v-if="activeSection.id !== 'home' && activeSection.label !== currentPageLabel"
           :path="mdiChevronRight"
           :size="14"
           w="w-3.5"

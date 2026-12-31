@@ -111,20 +111,15 @@ const sourceShown = computed(() => (sourceListed.value ? sourceName(sourceListed
 
 /** What our model changed in the words of the title that the list shows, for an admin to look through. */
 const mediaListed = computed(() => (user.isAdmin && sourceListed.value?.media?.publicId) || null);
-const release = shallowRef<import('@brigadasos/nadeshiko-shared/saidWords').ModelReport | null>(null);
 const changedWords = shallowRef<SaidWordChange[]>([]);
 watch(
   mediaListed,
   async (media) => {
-    release.value = null;
     changedWords.value = [];
     if (!media) return;
     try {
-      const { changes: found, release: report } = await saidWordsApi.list(media, glossLanguageFor(locale.value));
-      if (mediaListed.value === media) {
-        changedWords.value = found;
-        release.value = report ?? null;
-      }
+      const { changes: found } = await saidWordsApi.list(media, glossLanguageFor(locale.value));
+      if (mediaListed.value === media) changedWords.value = found;
     } catch (error) {
       handleApiError('study:said-words-failed', error, { toastKey: false });
     }
@@ -346,7 +341,6 @@ const brought = computed(() => {
 
     <template v-else>
       <StudyHistoryViews />
-      <StudyCardsModelReport v-if="mediaListed && release" :key="release.id + mediaListed" :report="release" />
       <StudyCardsFilters :listing="listing" :decks="decks" :found="found" :changed="changedShown" @change="go" @changed="showChanged" />
       <StudyCardsChips :listing="listing" :found="found" :source="sourceShown" :changed="changedShown" @change="go" @changed="showChanged" />
 
