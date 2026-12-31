@@ -4,6 +4,7 @@ import { countTitleKanji } from './countTitleKanji';
 import { episodeWords, topWordIds, type EpisodeWords } from './episodePrep';
 import { grammarCounts } from './grammarCounts';
 import { episodeMinutes, loadEpisodeTimeline, loadTitleCorpus, titleInsights } from './titleInsights';
+import { titleWords, type TitleWords } from './titleWords';
 
 /**
  * A title's figures that are the same for every visitor, stored in `MediaStoredFigures` so a visit reads them instead
@@ -89,6 +90,15 @@ export const REFERENCE_INSIGHTS: StoredFigureKind<Awaited<ReturnType<typeof titl
     titleInsights(mediaId, await referenceWords(ds), new Set(), () => loadTitleCorpus(mediaId)),
 };
 
+/** The title's words, to know how much of it each reader understands (`catalogCoverage.ts`). */
+export const TITLE_WORDS: StoredFigureKind<TitleWords> = {
+  kind: 'title-words',
+  version: 1,
+  // Only from its sentences, and a title is rebuilt after they are indexed.
+  inputs: async () => 'index',
+  build: (_ds, mediaId) => titleWords(mediaId),
+};
+
 /** One episode's minute-by-minute chart for the reference reader (`part` is the episode). */
 export const REFERENCE_MINUTES: StoredFigureKind<Awaited<ReturnType<typeof episodeMinutes>>> = {
   kind: 'reference-minutes',
@@ -117,7 +127,7 @@ export const episodePart = (episode: number) => `${episode}`;
 export const episodeWordsPart = (episode: number, locale: 'en' | 'es') => `${episode}:${locale}`;
 
 /** Built for every title, by `data:sync` and the nightly pass. */
-const TITLE_KINDS: readonly StoredFigureKind<unknown>[] = [GRAMMAR_FIGURES, REFERENCE_INSIGHTS];
+const TITLE_KINDS: readonly StoredFigureKind<unknown>[] = [GRAMMAR_FIGURES, REFERENCE_INSIGHTS, TITLE_WORDS];
 /** Built when an episode is first opened, then kept up to date with the title. */
 const EPISODE_KINDS: readonly StoredFigureKind<unknown>[] = [REFERENCE_MINUTES, EPISODE_WORDS];
 

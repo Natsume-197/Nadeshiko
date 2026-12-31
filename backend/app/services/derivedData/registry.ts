@@ -260,8 +260,9 @@ export const DERIVED_DATA: readonly RegistryEntry<DerivedDataContext>[] = [
     commands: () => [npm('media:episode-figures')],
   },
   {
-    // Each title's grammar counts and reference vocabulary charts, stored so a visit reads them instead of querying
-    // Elasticsearch (`app/services/media/storedFigures.ts`). Refreshed between releases like the episode figures.
+    // Each title's grammar counts, reference vocabulary charts and words (to order the catalogue by a reader's
+    // coverage), stored so a visit reads them instead of querying Elasticsearch
+    // (`app/services/media/storedFigures.ts`). Refreshed between releases like the episode figures.
     name: 'title_figures',
     dependsOn: ['segment_index', 'word_frequency', 'grammar'],
     async isStale({ ds }) {

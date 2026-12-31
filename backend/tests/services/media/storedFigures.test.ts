@@ -13,13 +13,15 @@ import {
   refreshStoredFigures,
   servedFigures,
   storeFigures,
+  TITLE_WORDS,
 } from '@app/services/media/storedFigures';
 
-const { grammarCounts, titleInsights, episodeMinutes, episodeWords } = vi.hoisted(() => ({
+const { grammarCounts, titleInsights, episodeMinutes, episodeWords, titleWords } = vi.hoisted(() => ({
   grammarCounts: vi.fn(),
   titleInsights: vi.fn(),
   episodeMinutes: vi.fn(),
   episodeWords: vi.fn(),
+  titleWords: vi.fn(),
 }));
 vi.mock('@app/services/media/grammarCounts', () => ({ grammarCounts }));
 vi.mock('@app/services/media/titleInsights', async (importOriginal) => ({
@@ -31,6 +33,8 @@ vi.mock('@app/services/media/episodePrep', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@app/services/media/episodePrep')>()),
   episodeWords,
 }));
+
+vi.mock('@app/services/media/titleWords', () => ({ titleWords }));
 
 setupTestSuite();
 
@@ -66,6 +70,7 @@ beforeEach(() => {
   titleInsights.mockReset().mockResolvedValue(INSIGHTS);
   episodeMinutes.mockReset().mockResolvedValue(MINUTES);
   episodeWords.mockReset().mockResolvedValue(WORDS);
+  titleWords.mockReset().mockResolvedValue({ ids: [7], sentences: [3] });
 });
 
 describe('stored title figures', () => {
@@ -121,6 +126,7 @@ describe('stored title figures', () => {
     const old = await title('stored-old');
     await storeFigures(TestDataSource, GRAMMAR_FIGURES, fresh.id);
     await storeFigures(TestDataSource, REFERENCE_INSIGHTS, fresh.id);
+    await storeFigures(TestDataSource, TITLE_WORDS, fresh.id);
     await TestDataSource.query(
       `INSERT INTO "MediaStoredFigures" (media_id, kind, part, data, figures_key)
        VALUES ($1, 'grammar', '', '{}'::jsonb, 'v0:old')`,
@@ -143,6 +149,7 @@ describe('stored title figures', () => {
 
     expect(grammarCounts).toHaveBeenCalledWith(media.id);
     expect(titleInsights).toHaveBeenCalledWith(media.id, expect.any(Set), new Set(), expect.any(Function));
+    expect(titleWords).toHaveBeenCalledWith(media.id);
     expect(episodeWords).toHaveBeenCalledTimes(1);
     expect(episodeWords).toHaveBeenCalledWith(TestDataSource, media.id, 2, 'en');
     expect(episodeMinutes).not.toHaveBeenCalled();

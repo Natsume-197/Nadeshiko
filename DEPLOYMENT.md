@@ -383,7 +383,9 @@ out-of-memory kill there never touches the API.
   `data:sync` fills the title-wide rows (`title_figures`,
   `npm run media:title-figures`; `-- --all` rebuilds every title). Personal
   figures (a signed-in reader's own coverage) are counted per request from the
-  title's sentences held in memory.
+  title's sentences held in memory. The catalogue by a reader's coverage adds up
+  the words stored per title (`title-words`), which each process also holds in
+  memory (about 15 MB for 280 titles) and checks for changes every 5 minutes.
 - **Kanji page sentences:** a kanji page's 8 example sentences and its sentence
   and title counts are stored in `KanjiStoredSentences`
   (`app/services/dictionary/kanjiSentences.ts`). The nightly pass rebuilds every

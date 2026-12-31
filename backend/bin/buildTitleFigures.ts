@@ -5,8 +5,8 @@ import { logger } from '@config/log';
 import { refreshAllStoredFigures } from '@app/services/media/storedFigures';
 import { runWithDatabase } from './lib/runWithDatabase';
 
-/** Store each title's grammar counts and reference vocabulary charts (`app/services/media/storedFigures.ts`), so a
- * visit reads them. By default only titles with none or out-of-date ones; `--all` rebuilds every title.
+/** Store each title's grammar counts, reference vocabulary charts and words (`app/services/media/storedFigures.ts`), so
+ * a visit reads them. By default only titles with none or out-of-date ones; `--all` rebuilds every title.
  * `data:sync` runs it (`title_figures`); safe to rerun.
  *
  *   npm run media:title-figures [-- --all]

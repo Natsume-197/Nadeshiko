@@ -65,7 +65,7 @@ function tally(corpus: TitleCorpus, known: ReadonlySet<number>, ignored: Readonl
   return { title, episodes };
 }
 
-const pct1 = (part: number, whole: number) => (whole > 0 ? Math.round((part / whole) * 1000) / 10 : 0);
+export const pct1 = (part: number, whole: number) => (whole > 0 ? Math.round((part / whole) * 1000) / 10 : 0);
 const pct0 = (part: number, whole: number) => (whole > 0 ? Math.round((part / whole) * 100) : 0);
 
 /** The reader's figures for each episode with a rated sentence, keyed by episode number. */
