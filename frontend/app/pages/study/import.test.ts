@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import { usualWeights } from '@brigadasos/nadeshiko-shared/fsrs';
 import type { MissingFile, StudyImport } from '@brigadasos/nadeshiko-shared/studyImport';
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
@@ -117,6 +118,8 @@ const read = vi.fn(async (_choice: AnkiChoice | null) => ({
     relearningSteps: [],
     longestWait: 180,
     weekdayLoad: [0, 1, 1, 1, 1, 1, 0.5],
+    fsrs: 6 as const,
+    weights: [...usualWeights(6)],
   },
   left: { sentences: 4 },
 }));
@@ -463,6 +466,7 @@ test('Anki: only the decks with a known word field are chosen, and the settings 
   expect(page.text()).toContain('88%');
   expect(page.text()).toContain('1 minute, 1.5 hours, 1 day');
   expect(page.text()).toContain('Longest wait: 180 days · Easy days: Sat, Sun');
+  expect(page.text()).toContain('How the dates are worked out: FSRS-6 · Your pace there');
 
   settings.value = { started: true };
   await flushPromises();

@@ -10,6 +10,7 @@ import {
   leftInAnki,
   listMark,
   shareDone,
+  partTexts,
   sourceKind,
   toGo,
   wordsPath,
@@ -97,4 +98,12 @@ test('says what kind of thing a source is', () => {
   expect(sourceKind({ media })).toBe('study.source.kind.anime');
   expect(sourceKind({ media: { ...(media as object), category: 'JDRAMA' } as never })).toBe('study.source.kind.drama');
   expect(sourceKind({ media: { ...(media as object), film: true } as never })).toBe('study.source.kind.film');
+  const of = (category: string) => ({ ...(media as object), category }) as never;
+  expect(sourceKind({ media: of('AUDIOBOOK') })).toBe('study.source.kind.audiobook');
+  expect(sourceKind({ media: of('YOUTUBE') })).toBe('study.source.kind.youtube');
+  expect([media, of('AUDIOBOOK'), of('YOUTUBE')].map((one) => partTexts(one as never).all)).toEqual([
+    'study.source.episodes',
+    'study.source.chapters',
+    'study.source.videos',
+  ]);
 });

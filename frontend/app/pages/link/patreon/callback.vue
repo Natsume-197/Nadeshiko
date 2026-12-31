@@ -7,6 +7,7 @@ const { t } = useI18n();
 const route = useRoute();
 const router = useRouter();
 const localePath = useLocalePath();
+const store = userStore();
 const state = ref<'working' | 'done' | 'failed'>('working');
 const message = ref('');
 
@@ -32,6 +33,7 @@ onMounted(async () => {
       $set: { patreon_linked: true, is_patron: active },
     });
     posthog.capture('patreon_linked', { active, patron_status: patronStatus });
+    await store.getBasicInfo();
     await router.replace({ path: route.path, query: {} });
     state.value = 'done';
   } catch (caught) {

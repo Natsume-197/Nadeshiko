@@ -236,17 +236,23 @@ export interface StudyRoundsState {
 export const WEIGHT_ORIGINS = ['fit', 'import', 'hand'] as const;
 export type WeightOrigin = (typeof WEIGHT_ORIGINS)[number];
 
-export interface StudySettings {
-  newPerDay: number;
-  retention: number;
-  timeZone: string;
-  dayStartHour: number;
+/** What there is of a reader for a version of FSRS. */
+export interface OwnWeights {
   weights: number[] | null;
   /** Null with the usual weights. */
   weightsFrom: WeightOrigin | null;
   weightsAt: number | null;
-  /** Answers there were at the last look for weights that suit this reader better; 0 before it. */
+  /** Answers there were at the last look for weights that suit this reader better, and when it was; 0 and null before
+   * it. The same moment as `weightsAt` when they came out of it. */
   weightsReviews: number;
+  weightsLookedAt: number | null;
+}
+
+export interface StudySettings extends OwnWeights {
+  newPerDay: number;
+  retention: number;
+  timeZone: string;
+  dayStartHour: number;
   options: StudyOptions;
   /** False until the reader answers what to study and how much. */
   started: boolean;
@@ -254,10 +260,21 @@ export interface StudySettings {
 
 /** `weightsFrom` goes with `weights`; without it they were typed by hand. */
 export type StudySettingsPatch<S extends StudySettings = StudySettings> = Partial<
-  Omit<S, 'options' | 'started' | 'weightsAt' | 'weightsReviews'>
+  Omit<S, 'options' | 'started' | 'weightsAt' | 'weightsReviews' | 'weightsLookedAt'>
 > & {
   options?: Partial<S['options']>;
 };
+
+/** `GET /v1/user/study/memory`: what there is to work out weights of their own from. */
+export interface StudyMemory {
+  /** Answers of theirs that count. */
+  answers: number;
+  /** They have asked for it, and it is not over yet. */
+  asked: boolean;
+}
+
+/** Answers it takes to tell a memory from chance. */
+export const ANSWERS_TO_FIT = 400;
 
 export interface StudyCounts {
   /** Answers waiting right now, learning cards whose minutes are up included. */
@@ -927,13 +944,35 @@ export interface WordsKnown extends Charted {
   points: Array<{ day: number; known: number }>;
 }
 
-/** One answer as the list of the latest ones shows it. */
+/** One answer as the history shows it. */
 export interface GivenAnswer extends Pick<ListedCard, 'key' | 'headword' | 'reading' | 'furigana' | 'meaning'> {
   id: string;
   at: number;
+  /** The study day it is of. */
+  day: number;
   rating: number;
   /** Where it was given: `web`, `anki` or `import`. */
   origin: string;
+  /** How its card is going now. */
+  standing: CardStanding;
+}
+
+/** What was answered on a study day, whatever part of it is on the page. */
+export interface AnsweredDay {
+  day: number;
+  answers: number;
+  failed: number;
+  minutes: number;
+}
+
+export interface AnswerPage {
+  answers: GivenAnswer[];
+  /** Whether there are older ones. */
+  more: boolean;
+  /** The study day it is now. */
+  today: number;
+  /** The days of these answers. None while the list is narrowed to some of them. */
+  days: AnsweredDay[];
 }
 
 export interface CatchUpChoice {

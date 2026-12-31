@@ -169,7 +169,10 @@ function wordStart(q: string): string {
  * start of a word of the meanings. `whole` are the cards whose word is exactly that, which go first. The sub-queries
  * are not `EXISTS`: with `OR` around it, Postgres may read the whole dictionary first.
  */
-export function searchSql({ q, kana }: CardSearch, param: (value: string) => string): { found: string; whole: string } {
+export function searchSql(
+  { q, kana }: Pick<CardSearch, 'q' | 'kana'>,
+  param: (value: string) => string,
+): { found: string; whole: string } {
   if ([...q].some((char) => isKana(char) || isKanji(char))) {
     const said = toHiragana(q);
     const written = param(`%${escapeLikePattern(q)}%`);
@@ -280,6 +283,23 @@ export async function describeWords(
       ...(headword !== false && { headword }),
     };
   });
+}
+
+/** How each of these cards is going, by its id: the ones here or, with `inAnki`, the ones of the decks of their Anki. */
+export async function standingsOf(
+  db: Db,
+  userId: number,
+  settings: StudySettings,
+  { ids, inAnki }: { ids: readonly string[]; inAnki: boolean },
+): Promise<Map<string, CardStanding>> {
+  if (ids.length === 0) return new Map();
+  const cards = inAnki ? `(${cardsInAnki()})` : '"StudyCard"';
+  const theirs = inAnki ? 'true' : 'c.user_id = $1';
+  const rows: Array<{ id: string; standing: CardStanding }> = await db.query(
+    `SELECT c.id, c.standing FROM ${cardsWhere(settings, cards, `$1::int IS NOT NULL AND ${theirs} AND c.id = ANY($3::bigint[])`)}`,
+    [userId, await wordsSaid(db, userId, VOCAB_STATE.KNOWN), ids],
+  );
+  return new Map(rows.map(({ id, standing }) => [String(id), standing]));
 }
 
 /** How many cards are alike in all that a list tells apart. */

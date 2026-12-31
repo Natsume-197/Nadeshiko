@@ -110,6 +110,7 @@ describe('how the cards are', () => {
   });
 
   it('is told by days, by how hard they are and by how well they are remembered now', async () => {
+    await updateStudySettings(TestDataSource, reader.id, { options: { fsrs: 6 } });
     await card(TABERU, { days: 10, stability: 9.6, difficulty: 1, last: '2026-03-31T09:00:00Z' });
     await card(NOMU, { days: 10, stability: 40.2, difficulty: 10, last: '2026-02-19T12:00:00Z' });
     await card(KAO, { days: 200, stability: 0.3, difficulty: 5.5, last: '2025-03-31T12:00:00Z' });

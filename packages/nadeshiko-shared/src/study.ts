@@ -88,7 +88,7 @@ export const MAX_NEW_PER_DAY = 200;
 export const DEFAULT_STEPS: readonly number[] = [10];
 export const MAX_INTERVAL_DAYS = 36_500;
 /** The FSRS of a reader who has not chosen one. */
-export const DEFAULT_FSRS: FsrsVersion = 6;
+export const DEFAULT_FSRS: FsrsVersion = 7;
 /** Longest a single answer counts for, so a card left open does not distort the time spent. */
 export const MAX_ANSWER_MS = 60_000;
 /** Reviews one request may carry; an offline day is sent in several. */

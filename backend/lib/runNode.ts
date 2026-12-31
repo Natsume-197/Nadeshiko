@@ -4,7 +4,7 @@ interface Limits {
   /** One that has not ended by then is killed. */
   timeoutMs: number;
   /** Kills it as well. */
-  signal: AbortSignal;
+  signal?: AbortSignal;
 }
 
 /**

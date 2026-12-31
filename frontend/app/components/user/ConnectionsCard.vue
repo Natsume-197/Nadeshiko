@@ -12,6 +12,7 @@ interface PatreonConnection {
 }
 
 const { t } = useI18n();
+const store = userStore();
 
 const patreonConnection = ref<PatreonConnection | null>(null);
 const loading = ref(true);
@@ -66,6 +67,7 @@ async function disconnectPatreon() {
       was_active: wasActive,
       $set: { patreon_linked: false, is_patron: false },
     });
+    await store.getBasicInfo();
   } catch (error) {
     handleApiError('patreonConnection.unlink', error);
   } finally {

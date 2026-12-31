@@ -104,7 +104,12 @@ export function studiedCard(word: Word, roll: () => number, now: number, timeZon
 /** Everything a reader has in the study area and the vocabulary it feeds, to the last column. */
 export async function everythingOf(userId: number) {
   const read = (sql: string): Promise<Array<Record<string, unknown>>> => TestDataSource.query(sql, [userId]);
-  const { weightsAt: _at, weightsReviews: _seen, ...settings } = await loadStudySettings(TestDataSource, userId);
+  const {
+    weightsAt: _at,
+    weightsReviews: _seen,
+    weightsLookedAt: _looked,
+    ...settings
+  } = await loadStudySettings(TestDataSource, userId);
   return {
     // When a word nobody has answered is due says nothing.
     cards: await read(

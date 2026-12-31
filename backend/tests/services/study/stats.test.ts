@@ -5,14 +5,8 @@ import type { User } from '@app/models';
 import { actOnCards } from '@app/services/study/actions';
 import { onlyDeck } from '@app/services/study/decks';
 import { loadStudySettings, type StudySettings } from '@app/services/study/settings';
-import {
-  latestAnswers,
-  spreadOut,
-  studyCalendar,
-  studyHistory,
-  studyStats,
-  wordsKnown,
-} from '@app/services/study/stats';
+import { answerPage } from '@app/services/study/answers';
+import { spreadOut, studyCalendar, studyHistory, studyStats, wordsKnown } from '@app/services/study/stats';
 import { seedCoreFixtures } from '../../fixtures/core';
 import { setupTestSuite, TestDataSource } from '../../helpers/setup';
 import {
@@ -595,7 +589,9 @@ describe('one deck alone', () => {
       (await wordsKnown(TestDataSource, reader.id, await settings(), 30, await only(which))).points.at(-1)?.known;
     const latest = async (which: number) => {
       const asked = { before: null, limit: 5, locale: 'en' } as const;
-      return (await latestAnswers(TestDataSource, reader.id, asked, await only(which))).answers.map(({ key }) => key);
+      return (await answerPage(TestDataSource, reader.id, await settings(), asked, await only(which))).answers.map(
+        ({ key }) => key,
+      );
     };
 
     expect(done(await stats(30, { deck }))).toEqual([[yesterday, { ...NONE, young: 1 }, { ...NONE, young: 1 }]]);
@@ -637,8 +633,8 @@ describe('one deck alone', () => {
 
 describe('the latest answers', () => {
   const ids = ['1', '2', '3', '4'].map((n) => `00000000-0000-4000-8000-00000000000${n}`);
-  const latest = (before: string | null, limit = 2) =>
-    latestAnswers(TestDataSource, reader.id, { before, limit, locale: 'en' });
+  const latest = async (before: string | null, limit = 2) =>
+    answerPage(TestDataSource, reader.id, await settings(), { before, limit, locale: 'en' });
 
   beforeEach(async () => {
     await card(NANI, [

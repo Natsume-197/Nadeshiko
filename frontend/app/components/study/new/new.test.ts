@@ -70,7 +70,8 @@ vi.stubGlobal('useMediaSearch', () => ({ query, results, searched, failed, loadi
 const percents = ref<Record<string, number>>({});
 const percentOf = ({ publicId }: { publicId: string }) => percents.value[publicId] ?? null;
 const ideas = ref<object[]>([]);
-vi.stubGlobal('useShowIdeas', () => ({ ideas, percentOf, failed: ref(false), load: vi.fn() }));
+const [ideasLoaded, loadIdeas] = [ref(true), vi.fn()];
+vi.stubGlobal('useShowIdeas', () => ({ ideas, percentOf, loaded: ideasLoaded, failed: ref(false), load: loadIdeas }));
 const overview = ref<{ enabled: boolean; ankiConfig: { decks_query: string }; frequencyBootstrapRank: number | null }>({
   enabled: true,
   ankiConfig: { decks_query: 'deck:Mining' },
@@ -226,7 +227,7 @@ describe('a new deck', () => {
       .findAll('.ways section')
       .map((group) => [group.get('h3').text(), ...group.findAll('.way b').map((name) => name.text())]);
     expect(groups).toEqual([
-      ['Words', 'Show or film', 'Word list', 'Your own text'],
+      ['Words', 'Anime, shows and more', 'Word list', 'Your own text'],
       ['Characters', 'Kana', 'Kanji'],
       ['Other ways to start', 'Anki', 'Empty deck'],
     ]);
@@ -585,7 +586,7 @@ describe('a new deck', () => {
 
   test('can be empty', async () => {
     const it = await open({ way: 'empty' });
-    expect(it.text('study-new')).toContain('Save words to it from any sentence, or add a show later');
+    expect(it.text('study-new')).toContain('Save words to it from any sentence, or add a title later');
     expect(it.at('study-new-create').attributes('disabled')).toBeDefined();
     await it.at('study-new-name').setValue('Mine');
     await it.finish();
@@ -689,12 +690,12 @@ test('from the page of an episode its words go to a deck of theirs, or to a new 
 
 test('the places of the shows are there until they come, and until it is known what the reader has', async () => {
   const [found, has] = [ideas.value, study.summary.value];
-  ideas.value = [];
+  [ideas.value, ideasLoaded.value] = [[], false];
   const it = await open({ way: 'show' });
   expect(it.at('study-shows-loading').findAll('.place')).toHaveLength(12);
   expect(it.page.find('.nd-spinner').exists()).toBe(false);
   study.summary.value = null;
-  ideas.value = found;
+  [ideas.value, ideasLoaded.value] = [found, true];
   await flushPromises();
   expect(it.at('study-shows-loading').exists()).toBe(true);
   expect(it.page.find('.nd-spinner').exists()).toBe(false);
@@ -778,10 +779,39 @@ describe('with Anki', () => {
 test('what they look for takes the place of the ideas, and says when there is none', async () => {
   const it = await open({ way: 'show' });
   query.value = 'note';
-  [results.value, searched.value] = [[DEATH_NOTE, show('tube', 'A channel', { category: 'YOUTUBE' })], 'note'];
+  [results.value, searched.value] = [[DEATH_NOTE], 'note'];
   await flushPromises();
   expect(it.page.findAll('.show b').map((one) => one.text())).toEqual(['Death Note: The Beginning']);
   [results.value, searched.value, query.value] = [[], 'nothing', 'nothing'];
   await flushPromises();
-  expect(it.page.find('.shows__none').text()).toBe('No shows found');
+  expect(it.page.find('.shows__none').text()).toBe('No titles found');
+});
+
+test('there is a title of every kind, each counted by its own parts', async () => {
+  const BOOK = show('book', 'Kokoro', { category: 'AUDIOBOOK', episodeCount: 9 });
+  const TUBE = show('tube', 'A channel', { category: 'YOUTUBE', episodeCount: 1 });
+  ideas.value = [BOCCHI, SUZUME, BOOK, TUBE];
+  const it = await open({ way: 'show' });
+  expect(it.page.findAll('.show small span').map((one) => one.text())).toEqual([
+    '12 episodes',
+    'Film',
+    '9 chapters',
+    '1 video',
+  ]);
+  const kinds = it.page.findAll('.shows__kinds label').map((one) => one.text());
+  expect(kinds).toEqual(['All', 'Anime', 'Live Action', 'YouTube', 'Audiobooks']);
+  await it.at('study-show-kind-AUDIOBOOK').setValue();
+  expect(loadIdeas).toHaveBeenLastCalledWith('AUDIOBOOK');
+  await it.press('study-show-book', 'study-new-next', 'study-new-next');
+  await it.finish();
+  expect(created().sources).toEqual([expect.objectContaining({ kind: 'media', media: 'book' })]);
+});
+
+test('a kind with nothing yet says so, once it is known', async () => {
+  [ideas.value, ideasLoaded.value] = [[], false];
+  const it = await open({ way: 'show' });
+  expect(it.at('study-shows-loading').exists()).toBe(true);
+  ideasLoaded.value = true;
+  await nextTick();
+  expect(it.page.find('.shows__none').text()).toBe('There are no titles of this kind yet');
 });

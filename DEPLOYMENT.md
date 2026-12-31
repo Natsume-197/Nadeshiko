@@ -358,11 +358,15 @@ out-of-memory kill there never touches the API.
   (`episode_figures`, `npm run media:episode-figures`; `-- --all` rebuilds
   every title).
 - **Memory of each reader (`/study`):** once an hour the web schedules a look at
-  who has enough new answers for their own scheduling weights. If anybody does, a
-  child process (`npm run study:fit`, up to about 300 MB beside whatever else runs
-  here, 45 minutes at most) works them out one reader at a time. It uses a native
-  library of the backend's own dependencies: an image installed without optional
-  packages would not have it, and the job would fail with a clear error.
+  who has enough new answers for their own scheduling weights, and sends one job
+  more when a reader asks for it in their settings («Work it out now»). If there is
+  anybody, a child process (`npm run study:fit`, up to about 420 MB beside whatever
+  else runs here, 45 minutes at most) works them out one reader at a time, first
+  whoever is waiting: a few seconds each. With this role stopped nobody does it, and
+  the page tells them after 15 minutes. It uses a native library of the backend's
+  own dependencies: an image installed without optional packages would not have it,
+  and the job would fail with a clear error. On the computer of a developer
+  (`ENVIRONMENT=local`), where there is no such role, the web works it itself.
 - **Other stored figures:** a title's grammar counts and distinct kanji, its
   vocabulary charts for the reference reader (the anonymous insights), and, per
   episode someone opened, its minute chart and its word list (per language),

@@ -1,3 +1,4 @@
+import type { FsrsVersion } from './fsrs';
 import { DAY_MS } from './studyDay';
 
 /**
@@ -168,6 +169,9 @@ export interface ImportedCard {
 
 /** The way the other app was set up, for a reader who wants to go on with the same dates. */
 export interface ImportedSettings {
+  /** The version of FSRS that worked out its dates, in an app that says so. */
+  fsrs?: FsrsVersion;
+  /** Of that version. Without them it went by the usual ones. */
   weights?: number[];
   retention?: number;
   dayStartHour?: number;

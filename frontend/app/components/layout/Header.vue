@@ -5,6 +5,7 @@ import {
   mdiAccountCircleOutline,
   mdiBookCheckOutline,
   mdiBookOpenPageVariantOutline,
+  mdiCardsOutline,
   mdiChevronLeft,
   mdiChevronRight,
   mdiCodeTags,
@@ -97,17 +98,12 @@ watch(isAuth, () => void vocabularyMoved.check());
                     <NuxtLink :to="localePath('/')"
                         class="text-lg inline-flex items-center text-center align-middle font-semibold text-white">
                         <img src="/logo-38d6e06a.webp" class="h-8 mr-3 rounded-semi" :alt="$t('common.logoAlt')" />
-                        <span class="max-[380px]:sr-only">Nadeshiko</span>
+                        <span>Nadeshiko</span>
+                        <LayoutPlusSign v-if="store.hasPlus" />
                     </NuxtLink>
                 </div>
 
                 <div class="xl:hidden flex items-center gap-2">
-                    <NuxtLink :to="localePath('/reader')" data-testid="nav-reader-mobile"
-                        :aria-label="$t('navbar.buttons.readerShort')" :title="$t('navbar.buttons.readerShort')"
-                        class="inline-flex size-9 items-center justify-center rounded-lg text-white hover:bg-white/10 focus-visible:bg-white/10">
-                        <UiBaseIcon :path="mdiBookOpenPageVariantOutline" size="20" />
-                    </NuxtLink>
-                    <StudyHeaderLink />
                     <ClientOnly>
                         <NotificationsNotificationBell v-if="isAuth" variant="mobile" />
                     </ClientOnly>
@@ -212,6 +208,7 @@ watch(isAuth, () => void vocabularyMoved.check());
             <NuxtLink :to="localePath('/')" class="inline-flex items-center font-semibold text-gray-800 dark:text-white">
                 <img src="/logo-38d6e06a.webp" class="h-7 mr-2.5 rounded-semi" :alt="$t('common.logoAlt')" />
                 Nadeshiko
+                <LayoutPlusSign v-if="store.hasPlus" />
             </NuxtLink>
             <button type="button"
                 class="size-8 inline-flex justify-center items-center rounded-full border border-transparent bg-gray-100 text-gray-800 hover:bg-gray-200 focus:outline-none focus:bg-gray-200 dark:bg-neutral-700 dark:hover:bg-neutral-600 dark:text-neutral-400 dark:focus:bg-neutral-600"
@@ -287,6 +284,11 @@ watch(isAuth, () => void vocabularyMoved.check());
                 </div>
 
                 <div class="flex flex-col py-2">
+                    <NuxtLink :to="localePath('/study')" data-testid="nav-study-mobile"
+                        class="nd-sidebar-link flex items-center gap-3 px-5 py-3 text-sm font-semibold text-gray-800 hover:bg-gray-100 dark:text-neutral-200 dark:hover:bg-neutral-700">
+                        <UiBaseIcon :path="mdiCardsOutline" :size="18" class="shrink-0 text-ink-muted" />
+                        {{ $t("navbar.buttons.study") }}
+                    </NuxtLink>
                     <template v-for="group in groups" :key="group.key">
                         <NuxtLink v-if="group.to" :to="localePath(group.to)" :data-testid="`nav-${group.key}-mobile`" :prefetch="false"
                             class="nd-sidebar-link flex items-center gap-3 px-5 py-3 text-sm font-medium text-ink">
@@ -307,6 +309,11 @@ watch(isAuth, () => void vocabularyMoved.check());
                         </button>
                     </template>
                     <div class="nd-menu-divider my-2" />
+                    <NuxtLink :to="localePath('/reader')" data-testid="nav-reader-mobile"
+                        class="nd-sidebar-link flex items-center gap-3 px-5 py-3 text-sm font-medium text-gray-700 hover:bg-gray-100 dark:text-neutral-300 dark:hover:bg-neutral-700">
+                        <UiBaseIcon :path="mdiBookOpenPageVariantOutline" :size="18" class="shrink-0 text-ink-muted" />
+                        {{ $t("navbar.buttons.readerShort") }}
+                    </NuxtLink>
                     <NuxtLink to="/docs/api/index.html" external data-testid="nav-api-mobile"
                         class="nd-sidebar-link flex items-center gap-3 px-5 py-3 text-sm font-medium text-gray-700 hover:bg-gray-100 dark:text-neutral-300 dark:hover:bg-neutral-700">
                         <UiBaseIcon :path="mdiCodeTags" :size="18" class="shrink-0 text-ink-muted" />

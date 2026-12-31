@@ -1,6 +1,14 @@
-import { type Memory, nextMemory, recallAfter, usualWeights, versionOf } from '@brigadasos/nadeshiko-shared/fsrs';
+import {
+  type FsrsVersion,
+  type Memory,
+  nextMemory,
+  recallAfter,
+  usualWeights,
+  versionOf,
+} from '@brigadasos/nadeshiko-shared/fsrs';
 import {
   applyReview,
+  DEFAULT_FSRS,
   DEFAULT_RULES,
   givenInterval,
   newSchedule,
@@ -47,10 +55,19 @@ interface Person {
   mind?: readonly number[];
   /** For somebody who does not answer from memory: whether answer number `nth` is right. */
   knows?: (random: () => number, nth: number) => boolean;
+  /** The FSRS that gives them their dates. */
+  fsrs?: FsrsVersion;
 }
 
 /** Somebody who learns 12 words a day with the usual weights and answers every review on its day, from January 2025 on. */
-export function simulateReader({ answers, seed = 1, mind = usualWeights(6), knows }: Person): SimulatedReader {
+export function simulateReader({
+  answers,
+  seed = 1,
+  mind = usualWeights(6),
+  knows,
+  fsrs = DEFAULT_FSRS,
+}: Person): SimulatedReader {
+  const rules = { ...RULES, weights: usualWeights(fsrs) };
   const random = dice(seed);
   const cards: Array<{ schedule: StudySchedule; memory: Memory | null }> = [];
   const given: SimulatedAnswer[] = [];
@@ -65,7 +82,7 @@ export function simulateReader({ answers, seed = 1, mind = usualWeights(6), know
     const elapsed = last === null ? 0 : (at - last) / DAY;
     const chance = was.memory ? recallAfter(mind, was.memory, elapsed) : 0.6;
     const rating = (knows ? knows(random, given.length) : random() < chance) ? 3 : 1;
-    const schedule = applyReview(was.schedule, rating, at, { rules: RULES, seed: `${card}` });
+    const schedule = applyReview(was.schedule, rating, at, { rules, seed: `${card}` });
     cards[card] = { schedule, memory: nextMemory(mind, was.memory, versionOf(mind) === 7 ? elapsed : days, rating) };
     const interval = givenInterval(schedule);
     given.push({ card, at, days, elapsed, rating, interval, stateBefore: stateCode(was.schedule.state) });

@@ -29,7 +29,7 @@ const episodes = computed(() => episodesOf(props.source, props.plus));
 <template>
   <StudyMoreMenu :id="`nd-study-source-${source.id}`" :label="t('study.decks.options', { name })" :test-id="`study-source-menu-${source.id}`" :disabled="busy">
     <template v-if="episodes">
-      <StudySourceEpisode :episodes="episodes" :options="source.options" class="source-menu__episode" @choose="emit('episode', $event)" />
+      <StudySourceEpisode :media="source.media" :episodes="episodes" :options="source.options" class="source-menu__episode" @choose="emit('episode', $event)" />
       <hr class="nd-menu-divider" />
     </template>
     <StudyMenuItem :icon="mdiCogOutline" :text="t('study.source.settings')" data-testid="study-source-settings" @click="emit('settings')" />

@@ -1,5 +1,5 @@
 import { commonWordsOf, type SourceName, type StudySource } from '@brigadasos/nadeshiko-shared/studyApi';
-import { sourceKind } from '~/utils/studyDecks';
+import { partTexts, sourceKind } from '~/utils/studyDecks';
 
 /** What a source of study is called on screen. */
 export function useStudySourceName() {
@@ -20,7 +20,7 @@ export function useStudySourceName() {
   const sourcePart = ({ kanji, media, episode }: SourceName): string => {
     if (kanji?.unit === 'kana') return '';
     if (kanji) return [t(`study.kanji.${kanji.unit ?? 'character'}`), t(`study.kanji.${kanji.skill}`)].join(' · ');
-    return episode === undefined || !media || media.film ? '' : t('study.source.episode', { number: episode });
+    return episode === undefined || !media || media.film ? '' : t(partTexts(media).one, { number: episode });
   };
   const sourceName = (source: SourceName): string =>
     [sourceTitle(source), sourcePart(source)].filter(Boolean).join(' · ');
@@ -29,7 +29,7 @@ export function useStudySourceName() {
   const sourceFacts = (source: SourceName): string[] => {
     const { media, episode } = source;
     const count = episode === undefined && media && !media.film ? media.episodes : 0;
-    return [t(sourceKind(source)), ...(count > 1 ? [t('study.source.episodes', { count }, count)] : [])];
+    return [t(sourceKind(source)), ...(count > 1 ? [t(partTexts(media).all, { count }, count)] : [])];
   };
 
   /** "12 of 104 kana", for a course of them. */

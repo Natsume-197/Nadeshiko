@@ -13,6 +13,8 @@ export interface AnkiCardSpec {
   queue?: number;
   due?: number;
   interval?: number;
+  /** What it remembers of the card, by its name there. */
+  memory?: Record<string, number>;
   /** The deck and the date it has at home, while a filtered deck has it. */
   home?: { deck: number; due: number };
   log?: Array<Pick<AnkiAnswer, 'at' | 'ease'> & Partial<AnkiAnswer>>;
@@ -23,12 +25,16 @@ export interface AnkiSpec {
   created: number;
   minutesWest?: number;
   dayStartHour?: number;
+  /** Whether it has FSRS on. An exported deck does not say it. */
+  fsrs?: boolean;
   presets?: Array<{
     id: number;
     /** Zero in one that nobody ever changed. */
     changed?: number;
     retention?: number;
     weights?: number[];
+    /** The 34 of FSRS-7. */
+    newWeights?: number[];
     /** The 17 of FSRS-4.5, where an older Anki kept them. */
     oldWeights?: number[];
     learningSteps?: number[];
@@ -73,15 +79,15 @@ const floats = (field: number, values: number[] = []) => bytes(field, new Uint8A
 
 export function ankiFile(SQL: SqlJsStatic, spec: AnkiSpec, layout: 'old' | 'new'): Blob {
   const db = new SQL.Database();
-  const { created, minutesWest, dayStartHour, presets = [], decks, kinds, notes } = spec;
+  const { created, minutesWest, dayStartHour, fsrs, presets = [], decks, kinds, notes } = spec;
   const media = (spec.media ?? [{ name: 'scene.webp', data: 'picture' }]).map(({ name, data }) => ({
     name,
     data: typeof data === 'string' ? encoder.encode(data) : new Uint8Array(data),
   }));
-  const config = { creationOffset: minutesWest, rollover: dayStartHour };
+  const config = { creationOffset: minutesWest, rollover: dayStartHour, fsrs };
   db.run(`
     CREATE TABLE cards (id integer PRIMARY KEY, nid integer, did integer, ord integer, type integer, queue integer,
-      due integer, ivl integer, odue integer, odid integer);
+      due integer, ivl integer, odue integer, odid integer, data text);
     CREATE TABLE notes (id integer PRIMARY KEY, guid text, mid integer, flds text, tags text);
     CREATE TABLE revlog (id integer PRIMARY KEY, cid integer, ease integer, ivl integer, lastIvl integer,
       factor integer, time integer, type integer);`);
@@ -125,6 +131,7 @@ export function ankiFile(SQL: SqlJsStatic, spec: AnkiSpec, layout: 'old' | 'new'
             {
               id: preset.id,
               mod: preset.changed ?? created,
+              fsrsParams7: preset.newWeights,
               fsrsParams6: preset.weights,
               fsrsWeights: preset.oldWeights,
               desiredRetention: preset.retention,
@@ -161,6 +168,7 @@ export function ankiFile(SQL: SqlJsStatic, spec: AnkiSpec, layout: 'old' | 'new'
         ...floats(3, preset.oldWeights),
         ...floats(4, preset.easyDays),
         ...floats(6, preset.weights),
+        ...floats(7, preset.newWeights),
         ...whole(9, preset.newPerDay ?? 0),
         ...whole(16, preset.longest ?? 36_500),
         ...float(37, preset.retention ?? 0),
@@ -183,9 +191,11 @@ export function ankiFile(SQL: SqlJsStatic, spec: AnkiSpec, layout: 'old' | 'new'
     // Anki leaves a space at both ends of them.
     const marks = tags.length > 0 ? ` ${tags.join(' ')} ` : '';
     db.run('INSERT INTO notes VALUES (?, ?, ?, ?, ?)', [id, guid ?? `guid${id}`, kind, values.join('\x1f'), marks]);
-    for (const { id: card, deck, ord = 0, type = 0, queue = type, due = 0, interval = 0, home, log = [] } of cards) {
-      const row = [card, id, deck, ord, type, queue, due, interval, home?.due ?? 0, home?.deck ?? 0];
-      db.run('INSERT INTO cards VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', row);
+    for (const one of cards) {
+      const { id: card, deck, ord = 0, type = 0, queue = type, due = 0, interval = 0, home, log = [], memory } = one;
+      const data = memory ? JSON.stringify(memory) : '';
+      const row = [card, id, deck, ord, type, queue, due, interval, home?.due ?? 0, home?.deck ?? 0, data];
+      db.run('INSERT INTO cards VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', row);
       for (const { at, ease, interval: gave = 0, lastInterval = 0, factor = 0, ms = 0, kind: type = 0 } of log)
         db.run('INSERT INTO revlog VALUES (?, ?, ?, ?, ?, ?, ?, ?)', [
           at,

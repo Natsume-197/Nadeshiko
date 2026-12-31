@@ -1,45 +1,52 @@
-import type { MediaSummary } from '@brigadasos/nadeshiko-sdk';
+import type { Category, MediaSummary } from '@brigadasos/nadeshiko-sdk';
 import { handleApiError } from '~/utils/apiError';
+import { SHOW_CATEGORIES } from '~/utils/categories';
 
-/** Shows looked at: the easiest of the catalog, as many as one request can bring. */
+/** Titles looked at: the easiest of the catalog, as many as one request can bring. */
 const LOOKED_AT = 40;
 
-/** The shows to begin with: the ones whose words the reader knows best, without those they have watched. For who knows
- * nothing yet, the easiest. */
-export function useShowIdeas() {
+/** The titles of these kinds to begin with: the ones whose words the reader knows best, without those they have watched.
+ * For who knows nothing yet, the easiest. */
+export function useShowIdeas(kinds: readonly Category[] = SHOW_CATEGORIES) {
   const sdk = useNadeshikoSdk();
   const { loadOverview, loadMediaComprehension, mediaComprehension } = useVocabulary();
   const { titleStatus, load: loadTracker } = useTrackerSync();
-  const shows = shallowRef<MediaSummary[]>([]);
+  /** The ones of each kind that was asked for, and of all of them under null. */
+  const found = shallowRef<ReadonlyMap<Category | null, MediaSummary[]>>(new Map());
+  const kind = ref<Category | null>(null);
   const failed = ref(false);
 
   /** How much of the words of a show they know, in the hundred. Null while it is not known. */
   const percentOf = ({ publicId }: Pick<MediaSummary, 'publicId'>): number | null =>
     mediaComprehension.value[publicId]?.knownWordPct ?? null;
   const ideas = computed(() =>
-    shows.value
+    (found.value.get(kind.value) ?? [])
       .filter(({ publicId }) => titleStatus(publicId)?.status !== 'COMPLETED')
       // The ones that are as easy stay as they came.
       .sort((a, b) => (percentOf(b) ?? 0) - (percentOf(a) ?? 0)),
   );
 
-  async function load(): Promise<void> {
+  const loaded = computed(() => found.value.has(kind.value));
+
+  /** One kind has its own easiest ones: few of them are among the easiest of all. */
+  async function load(wanted: Category | null = null): Promise<void> {
+    kind.value = wanted;
     failed.value = false;
+    if (loaded.value) return;
     try {
       const [{ media }] = await Promise.all([
-        sdk.listMedia({ sort: 'EASIEST', take: LOOKED_AT }),
+        sdk.listMedia({ sort: 'EASIEST', take: LOOKED_AT, ...(wanted && { category: wanted }) }),
         loadOverview(),
         loadTracker(),
       ]);
-      // Nothing from YouTube is studied.
-      const some = media.filter(({ category }) => category !== 'YOUTUBE');
+      const some = media.filter(({ category }) => kinds.includes(category));
       await loadMediaComprehension(some.map(({ publicId }) => publicId));
-      shows.value = some;
+      found.value = new Map(found.value).set(wanted, some);
     } catch (error) {
-      failed.value = true;
+      if (kind.value === wanted) failed.value = true;
       handleApiError('study:show-ideas-failed', error, { toastKey: false });
     }
   }
 
-  return { ideas, percentOf, failed, load };
+  return { ideas, percentOf, loaded, failed, load };
 }

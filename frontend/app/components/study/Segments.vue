@@ -5,6 +5,8 @@ defineProps<{
   label: string;
   /** For the head of a box. */
   small?: boolean;
+  /** Too many for the width of a phone: there they go on in another line. */
+  wraps?: boolean;
   disabled?: boolean;
   testId?: string;
 }>();
@@ -13,7 +15,7 @@ const group = useId();
 </script>
 
 <template>
-  <div class="segments" :class="{ 'is-small': small }" role="radiogroup" :aria-label="label" :data-testid="testId">
+  <div class="segments" :class="{ 'is-small': small, 'is-wrapping': wraps }" role="radiogroup" :aria-label="label" :data-testid="testId">
     <label v-for="option in options" :key="option.value" :class="{ 'is-chosen': option.value === model }">
       <input v-model="model" type="radio" :name="group" :disabled="disabled" :value="option.value" class="sr-only" :data-testid="testId ? `${testId}-${option.value}` : undefined" />
       {{ option.label }}
@@ -83,6 +85,19 @@ const group = useId();
     padding-inline: 6px;
     border-radius: 9px;
     font-size: 14px;
+  }
+
+  .segments.is-wrapping {
+    flex-wrap: wrap;
+    gap: 6px;
+    padding: 0;
+    background: none;
+  }
+
+  .is-wrapping label {
+    flex: 0 1 auto;
+    padding-inline: 12px;
+    background: var(--study-panel);
   }
 
   .segments.is-small {

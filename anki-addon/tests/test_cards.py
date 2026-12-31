@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import time
 from datetime import datetime
+from unittest import mock
 
 from support import DAY, Case
 from nadeshiko import cards
@@ -167,6 +168,16 @@ class Around(Case):
         self.assertAlmostEqual(found['preset']['desiredRetention'], 0.85, places=5)
         self.assertEqual((found['preset']['new']['perDay'], found['dayStartHour']), (12, 5))
         self.assertIsNone(cards.setup(self.col, [other])['preset'])
+
+    def test_the_fsrs_that_gives_their_dates(self) -> None:
+        card = self.add('猫').cards()[0].id
+        self.assertIs(cards.setup(self.col, [card])['fsrs'], False)
+        self.col.set_config('fsrs', True)
+        self.assertEqual(cards.setup(self.col, [card])['fsrs'], 6)
+        # One that has a place for the parameters of the next one, full or not.
+        preset = self.col.decks.config_dict_for_deck_id
+        with mock.patch.object(self.col.decks, 'config_dict_for_deck_id', lambda deck: {**preset(deck), 'fsrsParams7': []}):
+            self.assertEqual(cards.setup(self.col, [card])['fsrs'], 7)
 
     def test_the_names_to_choose_from(self) -> None:
         self.add('猫')

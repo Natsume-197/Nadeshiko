@@ -1,7 +1,7 @@
 import { parseStudyCardKey, targetCharacter, writingCue } from '@brigadasos/nadeshiko-shared/study';
 import type { estypes } from '@elastic/elasticsearch';
 import { client, INDEX_NAME } from '@config/elasticsearch';
-import { CategoryType, Media, type User } from '@app/models';
+import { Media, type User } from '@app/models';
 import type { SlimToken } from '@app/models/Segment';
 import { hasKanji, toHiragana, toKatakana } from '@app/services/dictionary/import/entries';
 import { UNUSUAL } from '@app/services/dictionary/jmdictTags';
@@ -319,13 +319,7 @@ async function scenesFor(
   const common = SegmentQuery.buildCommonFilters(filters);
   return {
     filter: common.filter,
-    must_not: [
-      ...common.must_not,
-      ...(await readerViewExclusions(filters)),
-      ...watched.spoilerMustNot,
-      // Their clips are YouTube's player, not a file of ours: too slow for a card and impossible to take away.
-      { term: { category: CategoryType.YOUTUBE } },
-    ],
+    must_not: [...common.must_not, ...(await readerViewExclusions(filters)), ...watched.spoilerMustNot],
   };
 }
 

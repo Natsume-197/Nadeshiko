@@ -1,12 +1,15 @@
 <script setup lang="ts">
 import { mdiChevronLeft, mdiChevronRight } from '@mdi/js';
+import { historyOf } from '~/utils/studyHistory';
 import { mondayOf, newYear, type StudyHistory, yearOf } from '~/utils/studyStats';
 
 /** The days that the reader studied, year by year. */
-const props = defineProps<{ history: StudyHistory }>();
+const props = defineProps<{ history: StudyHistory; deck: number | null }>();
 
 const { t } = useI18n();
 const { formatNumber } = useFormat();
+const router = useRouter();
+const localePath = useLocalePath();
 const { when, cards } = useDayTexts(() => props.history.day);
 
 const last = computed(() => yearOf(props.history.day));
@@ -63,6 +66,7 @@ watch(year, showLast, { flush: 'post' });
         :today="history.day"
         :from="from"
         :until="until"
+        @open="router.push(localePath(historyOf({ day: $event, deck })))"
       />
     </div>
   </StudyStatsCard>

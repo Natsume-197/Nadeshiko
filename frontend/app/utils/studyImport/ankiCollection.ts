@@ -1,4 +1,4 @@
-import { type AnkiAnswer, ankiSettings } from '@brigadasos/nadeshiko-shared/ankiCards';
+import { type AnkiAnswer, type AnkiOwn, ankiSettings } from '@brigadasos/nadeshiko-shared/ankiCards';
 import type { Database, SqlValue } from 'sql.js';
 import type { ImportedSettings } from '@brigadasos/nadeshiko-shared/studyImport';
 import { studyDayOf, studyDayStart } from '@brigadasos/nadeshiko-shared/studyDay';
@@ -40,13 +40,17 @@ function* each(db: Database, sql: string): Generator<SqlValue[]> {
   }
 }
 
-function jsonOf(text: SqlValue | undefined): Record<string, unknown> {
+function parsed(text: SqlValue | undefined): unknown {
   try {
-    const value: unknown = JSON.parse(text instanceof Uint8Array ? new TextDecoder().decode(text) : String(text));
-    return isRecord(value) ? value : {};
+    return JSON.parse(text instanceof Uint8Array ? new TextDecoder().decode(text) : String(text));
   } catch {
-    return {};
+    return undefined;
   }
+}
+
+function jsonOf(text: SqlValue | undefined): Record<string, unknown> {
+  const value = parsed(text);
+  return isRecord(value) ? value : {};
 }
 
 interface DeckRow {
@@ -60,9 +64,8 @@ interface Setup {
   decks: Map<string, DeckRow>;
   /** The ones somebody changed, by number and in the shape of the older JSON. */
   presets: Map<number, unknown>;
-  dayStartHour?: number;
-  /** Minutes west of UTC where the collection was made. */
-  minutesWest?: number;
+  /** What is set for all of them. `creationOffset` is how many minutes west of UTC the collection was made. */
+  all: Partial<Record<'rollover' | 'creationOffset' | 'fsrs', unknown>>;
 }
 
 function olderSetup(db: Database): Setup {
@@ -80,8 +83,7 @@ function olderSetup(db: Database): Setup {
         isRecord(preset) && preset.mod ? [[Number(id), preset]] : [],
       ),
     ),
-    dayStartHour: numberOf(conf?.rollover),
-    minutesWest: numberOf(conf?.creationOffset),
+    all: conf ?? {},
   };
 }
 
@@ -99,6 +101,7 @@ const EASY_DAYS = 4;
 const FSRS_4 = 3;
 const FSRS_5 = 5;
 const FSRS_6 = 6;
+const FSRS_7 = 7;
 const NEW_PER_DAY = 9;
 const LONGEST_INTERVAL = 16;
 const RETENTION = 37;
@@ -107,12 +110,7 @@ const PRESET = 1;
 const OWN_RETENTION = 10;
 
 function newerSetup(db: Database): Setup {
-  const settings = new Map(
-    rowsOf(db, `SELECT "KEY", val FROM config WHERE "KEY" IN ('rollover', 'creationOffset')`).map(([key, value]) => [
-      String(key),
-      Number(value instanceof Uint8Array ? new TextDecoder().decode(value) : value),
-    ]),
-  );
+  const all = rowsOf(db, `SELECT "KEY", val FROM config WHERE "KEY" IN ('rollover', 'creationOffset', 'fsrs')`);
   return {
     decks: new Map(
       rowsOf(db, 'SELECT id, name, kind FROM decks').map(([id, name, kind]) => {
@@ -137,6 +135,7 @@ function newerSetup(db: Database): Setup {
         return [
           Number(id),
           {
+            fsrsParams7: list(FSRS_7),
             fsrsParams6: list(FSRS_6),
             fsrsParams5: list(FSRS_5),
             fsrsWeights: list(FSRS_4),
@@ -149,8 +148,7 @@ function newerSetup(db: Database): Setup {
         ];
       }),
     ),
-    dayStartHour: settings.get('rollover'),
-    minutesWest: settings.get('creationOffset'),
+    all: Object.fromEntries(all.map(([key, value]) => [String(key), parsed(value)])),
   };
 }
 
@@ -162,7 +160,7 @@ export interface AnkiCollection {
 /** `timeZone` is the reader's: Anki counts days by the clock of the computer. */
 export function readCollection({ db, schema, media }: Omit<AnkiFile, 'close'>, timeZone: string): AnkiCollection {
   const sizeOf = (name: string) => media.get(name)?.size;
-  const { decks, presets, dayStartHour, minutesWest } = schema < HAS_TABLES ? olderSetup(db) : newerSetup(db);
+  const { decks, presets, all } = schema < HAS_TABLES ? olderSetup(db) : newerSetup(db);
 
   const groups = [
     ...each(
@@ -203,6 +201,7 @@ export function readCollection({ db, schema, media }: Omit<AnkiFile, 'close'>, t
   };
 
   const created = Number(rowsOf(db, 'SELECT crt FROM col')[0]?.[0] ?? 0);
+  const minutesWest = numberOf(all.creationOffset);
   const firstDay =
     minutesWest === undefined
       ? studyDayOf(created * 1000, timeZone, 0)
@@ -210,10 +209,21 @@ export function readCollection({ db, schema, media }: Omit<AnkiFile, 'close'>, t
   // At noon it is the same day wherever the reader makes their day begin.
   const dayAt = (day: number) => studyDayStart(firstDay + day, timeZone, 12);
 
+  /** The FSRS that gives their dates. Exported decks do not say it, but with it on, each card has its memory with it. */
+  function fsrsThere(): AnkiOwn['fsrs'] {
+    if (all.fsrs === false) return false;
+    const has = (key: string) =>
+      rowsOf(db, `SELECT EXISTS (SELECT 1 FROM cards WHERE instr(data, '"${key}":') > 0)`)[0]?.[0] === 1;
+    if (has('s_fast')) return 7;
+    if (has('s') || all.fsrs) return 6;
+    return overview.noHistory ? undefined : false;
+  }
+
   /** As the deck they study most is set up. A deck saved without its preset comes with Anki's own, which says nothing. */
   function settingsFor(choice: AnkiChoice): ImportedSettings | null {
-    const deck = decks.get(mainDeck(overview, choice)?.id ?? '');
-    return ankiSettings(deck && presets.get(deck.preset), { retention: deck?.retention, dayStartHour });
+    const { preset, retention } = decks.get(mainDeck(overview, choice)?.id ?? '') ?? {};
+    const own = { retention, dayStartHour: numberOf(all.rollover), fsrs: fsrsThere() };
+    return ankiSettings(preset && presets.get(preset), own);
   }
 
   return {

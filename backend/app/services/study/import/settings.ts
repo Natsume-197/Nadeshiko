@@ -1,8 +1,15 @@
 import { isDeepStrictEqual } from 'node:util';
-import { versionOf } from '@brigadasos/nadeshiko-shared/fsrs';
+import { FSRS_VERSIONS } from '@brigadasos/nadeshiko-shared/fsrs';
 import type { ImportedSettings } from '@brigadasos/nadeshiko-shared/studyImport';
 import type { Db } from '../db';
-import { loadStudySettings, saveStudySettings, type StudySettings, type StudySettingsPatch } from '../settings';
+import {
+  loadStudySettings,
+  saveStudySettings,
+  type StudySettings,
+  type StudySettingsPatch,
+  weightsByVersion,
+  weightsIn,
+} from '../settings';
 
 /** The reader's settings before and after an import. */
 export interface SettingsMove {
@@ -13,20 +20,17 @@ export interface SettingsMove {
 /** The options that an import can change. */
 const OPTIONS = ['learningSteps', 'relearningSteps', 'longestWait', 'weekdayLoad', 'fsrs'] as const;
 
-function patchOf(
-  { learningSteps, relearningSteps, longestWait, weekdayLoad, weights, ...rest }: ImportedSettings,
-  { options }: StudySettings,
-): StudySettingsPatch {
-  // Anki keeps weights for FSRS-6. They do not take a reader off the newer one they chose here.
-  const fits = weights && versionOf(weights) >= options.fsrs;
+function patchOf(settings: ImportedSettings): StudySettingsPatch {
+  const { learningSteps, relearningSteps, longestWait, weekdayLoad, fsrs, weights, ...rest } = settings;
   return {
     ...rest,
-    ...(fits ? { weights, weightsFrom: 'import' } : {}),
+    ...(weights ? { weights, weightsFrom: 'import' } : {}),
     options: {
       ...(learningSteps ? { learningSteps } : {}),
       ...(relearningSteps ? { relearningSteps } : {}),
       ...(longestWait ? { longestWait } : {}),
       ...(weekdayLoad ? { weekdayLoad } : {}),
+      ...(fsrs ? { fsrs } : {}),
     },
   };
 }
@@ -44,7 +48,10 @@ export async function bringSettings(
   const was = await loadStudySettings(db, userId);
   if (was.started && !settings) return { was, now: was };
   const clock = !was.started && timeZone ? { timeZone } : {};
-  return { was, now: await saveStudySettings(db, userId, { ...(settings ? patchOf(settings, was) : {}), ...clock }) };
+  return {
+    was,
+    now: await saveStudySettings(db, userId, { ...(settings ? patchOf(settings) : {}), ...clock }),
+  };
 }
 
 /** Whether the reader has chosen nothing since. The rest changes without them: the clock follows their device, and the
@@ -62,6 +69,18 @@ const back = <T extends object>(before: T, set: T, is: T, keys: ReadonlyArray<ke
     ),
   ) as Partial<T>;
 
+/** What there is for each version of FSRS without the weights that the import brought, which can be of the one that is
+ * not in use by now. Another look may have found them good meanwhile, and they are the same ones. */
+function weightsBack({ was, now }: SettingsMove, current: StudySettings) {
+  const [before, set, is] = [weightsByVersion(was), weightsByVersion(now), weightsByVersion(current)];
+  const left = { ...is };
+  for (const version of FSRS_VERSIONS) {
+    const [old, brought, here] = [before, set, is].map((byVersion) => byVersion[version]?.weights ?? null);
+    if (!isDeepStrictEqual(old, brought) && isDeepStrictEqual(here, brought)) left[version] = before[version];
+  }
+  return left;
+}
+
 /**
  * The settings undo will leave. Remaining cards have to be rebuilt with these, not with the imported clock still
  * stored: a last answer at 03:01 in America/Bogota is still yesterday when the day starts at 4, and already today
@@ -71,14 +90,12 @@ export function settingsAfterImportUndo(current: StudySettings, move: SettingsMo
   if (!move) return current;
   const { was, now } = move;
   if (!was.started && isAsLeft(now, current)) return was;
-  const patch = back(was, now, current, ['newPerDay', 'retention', 'dayStartHour', 'weights']);
-  const options = back(was.options, now.options, current.options, OPTIONS);
-  if (Object.keys({ ...patch, ...options }).length === 0) return current;
+  const options = { ...current.options, ...back(was.options, now.options, current.options, OPTIONS) };
   return {
     ...current,
-    ...patch,
-    ...(patch.weights ? { weightsFrom: was.weightsFrom } : {}),
-    options: { ...current.options, ...options },
+    ...back(was, now, current, ['newPerDay', 'retention', 'dayStartHour']),
+    ...weightsIn(options.fsrs, weightsBack(move, current)),
+    options,
   };
 }
 
@@ -97,13 +114,12 @@ export async function takeBackSettings(db: Db, userId: number, move: SettingsMov
     if (!(await loadStudySettings(db, userId)).started) return;
   }
   const restored = settingsAfterImportUndo(current, move);
-  if (restored === current) return;
+  if (isDeepStrictEqual(restored, current)) return;
   await saveStudySettings(db, userId, {
     newPerDay: restored.newPerDay,
     retention: restored.retention,
     dayStartHour: restored.dayStartHour,
-    weights: restored.weights,
-    ...(restored.weights !== current.weights ? { weightsFrom: restored.weightsFrom } : {}),
+    byVersion: weightsByVersion(restored),
     options: back(restored.options, current.options, current.options, OPTIONS),
   });
 }

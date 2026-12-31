@@ -3,6 +3,7 @@ import { mdiClose, mdiTune } from '@mdi/js';
 import type { DraftSource } from '~/composables/useDeckDraft';
 import type { NewWordOrder } from '~/composables/useSourceChoices';
 import type { SourceCounts } from '~/composables/useSourceCount';
+import { partTexts } from '~/utils/studyDecks';
 
 /** The sources that are chosen, each with what is learned from it, in the order that they come. */
 const props = defineProps<{
@@ -23,7 +24,7 @@ const rows = computed(() =>
   props.sources.map(({ key, source, options }) => {
     const count = props.counted?.of.get(key);
     const about: string[] = [];
-    if (options.byEpisode && count?.episodes) about.push(t('study.source.episode', { number: count.episodes.now }));
+    if (options.byEpisode && count?.episodes) about.push(t(partTexts(source.media).one, { number: count.episodes.now }));
     if (count && count.total === 0) about.push(t('study.source.noWords'));
     else if (count) {
       const [some, all] = [formatNumber(count.total), formatNumber(count.all)];

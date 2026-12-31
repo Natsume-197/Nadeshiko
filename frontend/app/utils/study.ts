@@ -24,6 +24,7 @@ import type {
   StudyCounts,
   StudyGlance,
   StudyLook,
+  StudyMemory,
   StudyOptions,
   StudySettings,
   StudySettingsPatch,
@@ -47,6 +48,7 @@ export type {
   StudyDeck,
   StudyGlance,
   StudyKey,
+  StudyMemory,
   StudyOptions,
   StudySettings,
   StudySettingsPatch,
@@ -365,6 +367,10 @@ export const studyApi = {
     }),
   settings: (patch: StudySettingsPatch, reader: number) =>
     $fetch<{ settings: StudySettings }>(`${STUDY_API}/settings`, { method: 'PATCH', body: { ...patch, reader } }),
+  memory: () => $fetch<StudyMemory>(`${STUDY_API}/memory`, { timeout: TIMEOUT_MS }),
+  /** Looks for weights that suit them better, without waiting for the next round. */
+  fit: (reader: number) =>
+    $fetch<StudyMemory>(`${STUDY_API}/memory`, { method: 'POST', body: { reader }, retry: 0, timeout: TIMEOUT_MS }),
   /** Lets more new words in today, from the first decks that have them. Asking twice would let in twice as many. */
   moreWords: (count: number, reader: number) =>
     $fetch<{ settings: StudySettings }>(`${STUDY_API}/more`, {

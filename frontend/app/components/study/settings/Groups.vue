@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { mdiChevronDown } from '@mdi/js';
+import { FSRS_VERSIONS } from '@brigadasos/nadeshiko-shared/fsrs';
 import { MAX_NEW_PER_DAY, MAX_RETENTION, MIN_RETENTION } from '@brigadasos/nadeshiko-shared/study';
 import { type DragAnswer, OPTION_LIMITS } from '@brigadasos/nadeshiko-shared/studyApi';
 import { reviewsAhead, type StudyPace, USUAL_PACE } from '@brigadasos/nadeshiko-shared/studyPace';
@@ -18,6 +19,7 @@ const props = withDefaults(
     settings: StudySettings;
     decks: readonly Deck[];
     files: ReturnType<typeof useStudyExport>;
+    memory: ReturnType<typeof useStudyMemory>;
     /** How fast they answer. */
     pace?: StudyPace;
   }>(),
@@ -70,7 +72,8 @@ const retention = ref(savedRetention.value);
 watch(savedRetention, (value) => {
   retention.value = value;
 });
-const autoFit = option('autoFit');
+const fsrs = option('fsrs');
+const versions = [...FSRS_VERSIONS].sort((a, b) => b - a).map((version) => ({ value: version, label: `FSRS-${version}` }));
 const ahead = computed(() =>
   reviewsAhead(decksAhead({ ...props.settings, retention: retention.value / 100 }, props.decks)),
 );
@@ -214,9 +217,10 @@ const anki = computed(() => {
           <StudySettingsGoals v-if="isComparing" :id="goals" v-model="retention" :settings="settings" :decks="decks" :pace="pace" @save="save({ retention: retention / 100 })" />
         </template>
       </StudySettingsRow>
-      <StudySettingsRow :name="t('study.memory.name')">
-        <StudySwitch v-model="autoFit" :label="t('study.memory.name')" data-testid="study-set-memory" />
+      <StudySettingsRow :name="t('study.settings.fsrs')">
+        <StudySelect v-model="fsrs" :options="versions" :name="t('study.settings.fsrs')" test-id="study-set-fsrs" />
       </StudySettingsRow>
+      <StudySettingsMemory :settings="settings" :memory="memory" @save="save" />
       <StudySettingsDoor :name="t('study.settings.advanced')" data-testid="study-open-advanced" @click="emit('open', 'advanced')" />
     </StudyGroup>
 

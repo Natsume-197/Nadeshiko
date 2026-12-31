@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { mdiArrowRight } from '@mdi/js';
 import type { SourceName } from '@brigadasos/nadeshiko-shared/studyApi';
-import { CATEGORY_LABEL_KEYS } from '~/utils/categories';
+import { SHOW_CATEGORIES } from '~/utils/categories';
 
 /** For whoever learns for anime: what they like to watch, from the same shows and search as a new deck in Review. The
  * words of the shows they choose come first; with none, the easiest one for them. */
@@ -9,12 +9,6 @@ const props = defineProps<{ shows: readonly SourceName[]; busy: boolean }>();
 const emit = defineEmits<{ toggle: [source: SourceName]; next: [] }>();
 const { t } = useI18n();
 
-const kind = ref<'all' | 'ANIME' | 'JDRAMA'>('all');
-const kinds = computed(() => [
-  { value: 'all' as const, label: t('welcome.shows.all') },
-  { value: 'ANIME' as const, label: t(CATEGORY_LABEL_KEYS.ANIME) },
-  { value: 'JDRAMA' as const, label: t(CATEGORY_LABEL_KEYS.JDRAMA) },
-]);
 const has = (source: SourceName) => props.shows.some(({ media }) => media?.publicId === source.media?.publicId);
 </script>
 
@@ -23,12 +17,11 @@ const has = (source: SourceName) => props.shows.some(({ media }) => media?.publi
     <h1 data-next tabindex="-1">{{ t('welcome.shows.title') }}</h1>
     <p>{{ t('welcome.shows.subtitle') }}</p>
     <div class="nd-study-box picker">
-      <StudySegments v-model="kind" :options="kinds" :label="t('welcome.shows.kind')" class="kinds" />
       <StudyNewShows
         :has="has"
         :is-here="() => false"
         :from-zero="true"
-        :category="kind === 'all' ? null : kind"
+        :kinds="SHOW_CATEGORIES"
         @toggle="emit('toggle', $event)"
       />
     </div>
@@ -54,9 +47,6 @@ const has = (source: SourceName) => props.shows.some(({ media }) => media?.publi
   margin-block: 22px 18px;
   padding: 16px;
   text-align: start;
-}
-.kinds {
-  margin-bottom: 14px;
 }
 footer {
   display: grid;

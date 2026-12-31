@@ -1,3 +1,4 @@
+import { FSRS_VERSIONS } from '@brigadasos/nadeshiko-shared/fsrs';
 import { isPacked } from '@brigadasos/nadeshiko-shared/packText';
 import { isNoteNumber, parseStudyCardKey } from '@brigadasos/nadeshiko-shared/study';
 import { DECK_NAME_LENGTH } from '@brigadasos/nadeshiko-shared/studyApi';
@@ -47,6 +48,7 @@ function settingsOf(raw: unknown): ImportedSettings | null {
   if (!isRecord(raw)) return null;
   const options = isRecord(raw.options) ? raw.options : {};
   return {
+    fsrs: FSRS_VERSIONS.find((version) => version === options.fsrs),
     weights: numbersOf(raw.weights),
     retention: numberOf(raw.retention),
     dayStartHour: numberOf(raw.dayStartHour),

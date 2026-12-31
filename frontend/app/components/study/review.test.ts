@@ -176,7 +176,7 @@ describe('GradeBar', () => {
     const bar = render({ revealed: true, buttons: 2 });
     expect(bar.findAll('button').map((button) => plain(button.text()))).toEqual([
       "Didn't know10 min",
-      'Knew it18 days',
+      'Knew it23 days',
     ]);
     await bar.find('[data-testid="study-answer-3"]').trigger('click');
     await bar.find('[data-testid="study-answer-1"]').trigger('click');

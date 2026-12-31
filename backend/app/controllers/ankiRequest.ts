@@ -12,11 +12,13 @@ import {
 } from '@brigadasos/nadeshiko-shared/ankiAddon';
 import {
   type AnkiAnswer,
+  type AnkiOwn,
   ankiSettings,
   type FieldWord,
   studiedOf,
   wordOf,
 } from '@brigadasos/nadeshiko-shared/ankiCards';
+import { FSRS_VERSIONS } from '@brigadasos/nadeshiko-shared/fsrs';
 import { IMPORT_CHUNK_CARDS, type ImportedCard, type ImportStart } from '@brigadasos/nadeshiko-shared/studyImport';
 import { InvalidRequestError } from '@app/errors';
 import { readImportCards, readImportStart } from '@app/controllers/studyImportRequest';
@@ -129,9 +131,13 @@ export function readAnkiCards(body: Body): { from: number; cards: ImportedCard[]
   return readImportCards({ from: body.from ?? 0, cards });
 }
 
-export function readHistoryStart({ cards, timeZone, preset, retention, dayStartHour }: Body): ImportStart {
-  // Anki writes a deck's own retention as a percentage.
-  const own = { retention: (numberOf(retention) ?? 0) / 100 || undefined, dayStartHour: numberOf(dayStartHour) };
+export function readHistoryStart({ cards, timeZone, preset, retention, dayStartHour, fsrs }: Body): ImportStart {
+  const own: AnkiOwn = {
+    // Anki writes a deck's own retention as a percentage.
+    retention: (numberOf(retention) ?? 0) / 100 || undefined,
+    dayStartHour: numberOf(dayStartHour),
+    fsrs: fsrs === false ? false : FSRS_VERSIONS.find((version) => version === fsrs),
+  };
   return readImportStart({ source: 'anki', cards, timeZone, settings: ankiSettings(preset, own) }, 0);
 }
 

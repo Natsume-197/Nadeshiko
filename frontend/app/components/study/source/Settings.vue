@@ -3,6 +3,7 @@ import { mdiCheck } from '@mdi/js';
 import { SOURCE_AMOUNTS, withoutPlus, WORD_KINDS, type KanjiSelection } from '@brigadasos/nadeshiko-shared/studyApi';
 import { isShow } from '~/composables/useSourceChoices';
 import type { CountedSource, SourceName, SourceOptions, StudySource, WordKind } from '~/utils/study';
+import { partTexts } from '~/utils/studyDecks';
 
 /** Which words of a source come, and which of them go first. */
 const props = defineProps<{
@@ -55,6 +56,7 @@ const order = computed({
 });
 /** Of a show with more than one. A new source has them once it is counted. */
 const episodes = computed(() => props.counted?.episodes ?? props.source.episodes);
+const parts = computed(() => partTexts(props.source.media));
 const isEpisodeLocked = ref(false);
 const byEpisode = computed({
   get: () => does.value.byEpisode,
@@ -209,16 +211,16 @@ function toggle(kind: WordKind) {
       </div>
     </StudyGroup>
     <StudyGroup v-else :title="t('study.source.group')">
-      <StudyLine v-if="episodes" :name="t('study.source.byEpisode')" :about="t('study.source.byEpisodeAbout')">
+      <StudyLine v-if="episodes" :name="t(parts.by)" :about="t(parts.byAbout)">
         <span class="source-settings__switch">
           <StudyPlusMark v-if="!plus" />
-          <StudySwitch v-model="byEpisode" :label="t('study.source.byEpisode')" data-testid="study-source-by-episode" />
+          <StudySwitch v-model="byEpisode" :label="t(parts.by)" data-testid="study-source-by-episode" />
         </span>
         <template v-if="isEpisodeLocked" #under>
-          <StudyPlusNote :title="t('study.plus.option', { name: t('study.source.byEpisode') })" :text="t('study.plus.trial')" feature="study_episode" placement="study_source_episode" apart class="source-settings__plus" />
+          <StudyPlusNote :title="t('study.plus.option', { name: t(parts.by) })" :text="t('study.plus.trial')" feature="study_episode" placement="study_source_episode" apart class="source-settings__plus" />
         </template>
       </StudyLine>
-      <StudySourceEpisode v-if="episodes && byEpisode" :episodes="episodes" :options="model" class="source-settings__episode" @choose="set" />
+      <StudySourceEpisode v-if="episodes && byEpisode" :media="source.media" :episodes="episodes" :options="model" class="source-settings__episode" @choose="set" />
       <StudyLine :name="t('study.source.what.label')">
         <StudySelect v-model="what" :options="whats" :name="t('study.source.what.label')" test-id="study-source-what" />
       </StudyLine>

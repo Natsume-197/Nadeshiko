@@ -1,4 +1,4 @@
-import { readWeights } from '@brigadasos/nadeshiko-shared/fsrs';
+import { FSRS_VERSIONS, readWeights, versionOf } from '@brigadasos/nadeshiko-shared/fsrs';
 import { isPacked } from '@brigadasos/nadeshiko-shared/packText';
 import {
   isNoteNumber,
@@ -182,8 +182,10 @@ function settingsOf(raw: unknown): ImportedSettings | null {
   if (!isRecord(raw)) return null;
   const retention = numberIn(raw.retention, 0.5, 1);
   const newPerDay = integerIn(raw.newPerDay, 0, Number.MAX_VALUE);
+  const weights = readWeights(raw.weights) ?? undefined;
   const settings: ImportedSettings = {
-    weights: readWeights(raw.weights) ?? undefined,
+    fsrs: weights ? versionOf(weights) : FSRS_VERSIONS.find((version) => version === raw.fsrs),
+    weights,
     retention: retention && Math.min(MAX_RETENTION, Math.max(MIN_RETENTION, retention)),
     dayStartHour: integerIn(raw.dayStartHour, 0, 23),
     newPerDay: newPerDay && Math.min(MAX_NEW_PER_DAY, newPerDay),

@@ -134,13 +134,14 @@ describe('dealing the cards kept here', () => {
     const kept = plan([review(1), review(2), fresh(3), fresh(4), fresh(5, 1)], [{ fresh: 2 }, { fresh: 2 }]);
     const answers = [said(1, 3), said(2, 1), said(3, 3, NOON + MINUTE)];
 
-    // The failed one comes back in ten minutes, the new one in two days.
+    // The failed one comes back in ten minutes, the new one in six days.
     expect(deal(kept, answers, NOON + 2 * MINUTE)).toEqual([2, 4]);
     expect(dealPlan(kept, answers, NOON + 2 * MINUTE).cards[0]?.schedule).toEqual(
       applyReview(review(2).schedule, 1, NOON, { rules: RULES, seed: key(2) }),
     );
     expect(deal(kept, [...answers, said(2, 3, NOON + 11 * MINUTE)], NOON + DAY)).toEqual([2, 4, 5]);
-    expect(deal(kept, answers, NOON + 2 * DAY)).toContain(3);
+    expect(deal(kept, answers, NOON + 5 * DAY)).not.toContain(3);
+    expect(deal(kept, answers, NOON + 6 * DAY)).toContain(3);
   });
 
   test('an answer the kept card has behind it does not count twice', () => {
@@ -285,7 +286,7 @@ describe('dealing the cards kept here', () => {
       const decks = [{ id: 2, settings: { retention: 0.7, slipPause: true } }];
       const days = [{ day: TODAY, rooms: {}, fresh: {} }];
       const schedules = (n: number) => {
-        const after = dealPlan(kept(days, decks), [said(n, 3)], NOON + 400 * DAY).cards;
+        const after = dealPlan(kept(days, decks), [said(n, 3)], NOON + 4000 * DAY).cards;
         return after.find((card) => card.key === key(n))?.schedule.intervalDays ?? 0;
       };
       expect(schedules(3)).toBeGreaterThan(schedules(1));

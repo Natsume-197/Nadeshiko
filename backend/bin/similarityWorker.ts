@@ -15,8 +15,8 @@ import type { MediaNamesJobData } from '@app/workers/mediaNamesQueue';
  *   Elasticsearch queries, run in this process;
  * - a title's names (`app/services/mediaNames/refresh.ts`), which the web fills when its sentences are parsed, plus a
  *   nightly pass over the titles that changed. The sentences they correct go back to the web's search queue;
- * - the study weights of the readers with enough new answers (`app/services/study/memoryFit.ts`), once an hour. When
- *   there is anybody, one child process looks at them all: it trains with native code.
+ * - the study weights of the readers with enough new answers (`app/services/study/memoryFit.ts`), once an hour and
+ *   when one of them asks for it. When there is anybody, one child process looks at them all: it trains with native code.
  *
  * `/up` answers the image's Docker HEALTHCHECK, and starts before anything else loads.
  *
@@ -59,15 +59,9 @@ const { MEDIA_NAMES_QUEUE } = await import('@app/workers/queueNames');
 const { MEDIA_NAMES_QUEUE_OPTIONS } = await import('@app/workers/mediaNamesQueue');
 const { sendBulkEsSyncJobs } = await import('@app/workers/esSyncQueue');
 const { setBossInstance } = await import('@app/workers/pgBossClient');
-const { readersToFit } = await import('@app/services/study/memoryFit');
 const { STUDY_MEMORY_QUEUE } = await import('@app/workers/queueNames');
-const { STUDY_MEMORY_QUEUE_OPTIONS } = await import('@app/workers/studyMemoryQueue');
-const { runNode } = await import('./lib/runNode');
+const { runStudyFit, STUDY_MEMORY_QUEUE_OPTIONS } = await import('@app/workers/studyMemoryQueue');
 
-/** What `npm run study:fit` runs. */
-const FIT_STUDY_MEMORY = ['--max-old-space-size=512', '--import', 'tsx', 'bin/fitStudyMemory.ts'];
-/** Less than the time its job has (`STUDY_MEMORY_QUEUE_OPTIONS`), so that there are never two. */
-const FIT_LIMIT_MS = 45 * 60_000;
 const stopping = new AbortController();
 
 let child: ReturnType<typeof spawn> | null = null;
@@ -158,9 +152,7 @@ await boss.work<MediaNamesJobData>(MEDIA_NAMES_QUEUE, { batchSize: 1 }, async ([
 await boss.createQueue(STUDY_MEMORY_QUEUE, STUDY_MEMORY_QUEUE_OPTIONS);
 await boss.work(STUDY_MEMORY_QUEUE, { batchSize: 1 }, async () => {
   try {
-    if ((await readersToFit(AppDataSource)).length === 0) return;
-    await runNode(FIT_STUDY_MEMORY, { timeoutMs: FIT_LIMIT_MS, signal: stopping.signal });
-    lastFitJob = { at: new Date().toISOString(), outcome: 'fitted' };
+    if (await runStudyFit(stopping.signal)) lastFitJob = { at: new Date().toISOString(), outcome: 'fitted' };
   } catch (error) {
     lastFitJob = { at: new Date().toISOString(), outcome: 'failed' };
     logger.error({ err: error }, 'study weights could not be fitted');

@@ -43,6 +43,7 @@ import {
   ROUND_LIMITS,
   STUDY_KEYS,
   STUDY_ORDERS,
+  type OwnWeights,
   type StudyOptions as SharedOptions,
   type StudySettings as SharedSettings,
   type StudySettingsPatch as SharedPatch,
@@ -59,8 +60,12 @@ export interface StudyOptions extends SharedOptions {
   reminded: { at: number; inRow: number } | null;
 }
 
+type WeightsByVersion = Partial<Record<FsrsVersion, OwnWeights>>;
+
 export interface StudySettings extends SharedSettings {
   options: StudyOptions;
+  /** What there is for the version of FSRS that they do not use, which is theirs again when they go back to it. */
+  kept: WeightsByVersion;
 }
 
 const DEFAULT_OPTIONS: StudyOptions = {
@@ -282,7 +287,8 @@ const readStored = (raw: unknown): Partial<StudyOptions> => ({
   ...(isRecord(raw) && raw.profiles ? { profiles: readProfiles(raw.profiles) } : {}),
 });
 
-export type StudySettingsPatch = SharedPatch<StudySettings>;
+/** `byVersion` is what there is for each version from now on, the one in use among them. */
+export type StudySettingsPatch = SharedPatch<Omit<StudySettings, 'kept'>> & { byVersion?: WeightsByVersion };
 
 /** A settings change from the site, or null when any part of it is not valid. */
 export function readSettingsPatch(raw: unknown): StudySettingsPatch | null {
@@ -344,6 +350,8 @@ interface SettingsRow {
   weights_from: string | null;
   weights_at: Date | null;
   weights_reviews: number | null;
+  weights_looked_at: Date | null;
+  weights_kept: WeightsByVersion | null;
   options: unknown;
   anki_buttons: number | null;
 }
@@ -351,7 +359,7 @@ interface SettingsRow {
 async function loadRow(db: Db, userId: number): Promise<SettingsRow | undefined> {
   const [row]: SettingsRow[] = await db.query(
     `SELECT s.user_id IS NOT NULL AS started, s.new_per_day, s.retention, s.time_zone, s.day_start_hour, s.weights,
-            s.weights_from, s.weights_at, s.weights_reviews, s.options,
+            s.weights_from, s.weights_at, s.weights_reviews, s.weights_looked_at, s.weights_kept, s.options,
             (SELECT max((rules->>'buttons')::int) FROM "AnkiDeck" WHERE user_id = reader.id) AS anki_buttons
        FROM (SELECT $1::int AS id) reader
        LEFT JOIN "StudySettings" s ON s.user_id = reader.id`,
@@ -371,6 +379,8 @@ function settingsOf(row: SettingsRow | undefined): StudySettings {
     weightsFrom: weights ? (WEIGHT_ORIGINS.find((origin) => origin === row?.weights_from) ?? 'hand') : null,
     weightsAt: weights ? (row?.weights_at?.getTime() ?? null) : null,
     weightsReviews: row?.weights_reviews ?? 0,
+    weightsLookedAt: row?.weights_looked_at?.getTime() ?? null,
+    kept: row?.weights_kept ?? {},
     options: {
       ...DEFAULT_OPTIONS,
       // One session has the cards of both, and the same buttons for all of them.
@@ -422,21 +432,39 @@ export async function updateStudySettings(
   return changeStudy(dataSource, userId, (db) => saveStudySettings(db, userId, change));
 }
 
-type Weights = Pick<StudySettings, 'weights' | 'weightsFrom' | 'weightsAt'>;
+const NO_WEIGHTS: OwnWeights = {
+  weights: null,
+  weightsFrom: null,
+  weightsAt: null,
+  weightsReviews: 0,
+  weightsLookedAt: null,
+};
 
-/** The weights after a change, and the version of FSRS they are of. New ones choose it, and with another version the
- * reader starts from its usual ones. */
-function weightsAfter(before: StudySettings, patch: StudySettingsPatch): Weights & { fsrs: FsrsVersion } {
-  if (patch.weights) {
-    const weightsFrom = patch.weightsFrom ?? 'hand';
-    return { fsrs: versionOf(patch.weights), weights: patch.weights, weightsFrom, weightsAt: Date.now() };
+/** What there is for each version of FSRS, the one in use among them. */
+export function weightsByVersion(settings: StudySettings): WeightsByVersion {
+  // The settings that an older import wrote down to go back to them say nothing of the last two.
+  const { weights, weightsFrom, weightsAt, weightsReviews, options, weightsLookedAt = null, kept = {} } = settings;
+  return { ...kept, [options.fsrs]: { weights, weightsFrom, weightsAt, weightsReviews, weightsLookedAt } };
+}
+
+/** What there is for this version, in use from now on, and what is kept for the other one. */
+export function weightsIn(fsrs: FsrsVersion, byVersion: WeightsByVersion): OwnWeights & Pick<StudySettings, 'kept'> {
+  const kept: WeightsByVersion = {};
+  for (const version of FSRS_VERSIONS) {
+    const own = byVersion[version];
+    if (version !== fsrs && own && (own.weights || own.weightsReviews > 0)) kept[version] = own;
   }
-  const fsrs = patch.options?.fsrs ?? before.options.fsrs;
-  if (patch.weights === null || fsrs !== before.options.fsrs) {
-    return { fsrs, weights: null, weightsFrom: null, weightsAt: null };
-  }
-  const { weights, weightsFrom, weightsAt } = before;
-  return { fsrs, weights, weightsFrom, weightsAt };
+  return { ...(byVersion[fsrs] ?? NO_WEIGHTS), kept };
+}
+
+/** The weights after a change, and the version of FSRS they are of. New ones choose it. With another version the reader
+ * goes on with what there is for that one, or with its usual ones. */
+function weightsAfter(before: StudySettings, patch: StudySettingsPatch) {
+  const { weights, byVersion = weightsByVersion(before) } = patch;
+  const fsrs = weights ? versionOf(weights) : (patch.options?.fsrs ?? before.options.fsrs);
+  if (weights === undefined) return { fsrs, ...weightsIn(fsrs, byVersion) };
+  const own = weights && { weights, weightsFrom: patch.weightsFrom ?? 'hand', weightsAt: Date.now() };
+  return { fsrs, ...weightsIn(fsrs, { ...byVersion, [fsrs]: { ...NO_WEIGHTS, ...own } }) };
 }
 
 /** The same as part of a change already under way. Other weights, or another FSRS, leave the last look at the reader
@@ -446,9 +474,10 @@ export async function saveStudySettings(db: Db, userId: number, change: Settings
   const before = settingsOf(row);
   const patch = typeof change === 'function' ? change(before) : change;
   const { fsrs, ...weights } = weightsAfter(before, patch);
+  const { byVersion: _, ...rest } = patch;
   const after: StudySettings = {
     ...before,
-    ...patch,
+    ...rest,
     ...weights,
     options: { ...before.options, ...patch.options, fsrs },
     started: true,
@@ -461,8 +490,9 @@ export async function saveStudySettings(db: Db, userId: number, change: Settings
     before.options.reminder?.hour === after.options.reminder?.hour && before.timeZone === after.timeZone;
   await db.query(
     `INSERT INTO "StudySettings" (user_id, new_per_day, retention, time_zone, day_start_hour, weights, options,
-                                  weights_from, weights_at, remind_at, weights_checked_at)
-     VALUES ($1, $2, $3, $4, $5, $6::double precision[], $7::jsonb, $8, $9, $10, now())
+                                  weights_from, weights_at, remind_at, weights_checked_at, weights_reviews,
+                                  weights_looked_at, weights_kept)
+     VALUES ($1, $2, $3, $4, $5, $6::double precision[], $7::jsonb, $8, $9, $10, now(), $13, $14, $15::jsonb)
      ON CONFLICT (user_id) DO UPDATE SET
        new_per_day = EXCLUDED.new_per_day, retention = EXCLUDED.retention, time_zone = EXCLUDED.time_zone,
        day_start_hour = EXCLUDED.day_start_hour, weights = EXCLUDED.weights, options = EXCLUDED.options,
@@ -470,7 +500,8 @@ export async function saveStudySettings(db: Db, userId: number, change: Settings
        remind_at = CASE WHEN $11 THEN COALESCE("StudySettings".remind_at, EXCLUDED.remind_at)
                         ELSE EXCLUDED.remind_at END,
        weights_checked_at = CASE WHEN $12 THEN "StudySettings".weights_checked_at END,
-       weights_reviews = CASE WHEN $12 THEN "StudySettings".weights_reviews ELSE 0 END,
+       weights_reviews = EXCLUDED.weights_reviews, weights_looked_at = EXCLUDED.weights_looked_at,
+       weights_kept = EXCLUDED.weights_kept,
        updated_at = now()`,
     [
       userId,
@@ -485,6 +516,9 @@ export async function saveStudySettings(db: Db, userId: number, change: Settings
       sqlTime(nextReminder(after)),
       sameReminder,
       sameMemory,
+      after.weightsReviews,
+      sqlTime(after.weightsLookedAt),
+      JSON.stringify(after.kept),
     ],
   );
   if (before.timeZone !== after.timeZone || before.dayStartHour !== after.dayStartHour) {

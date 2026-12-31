@@ -14,13 +14,18 @@ const pages = computed(() =>
     ] as const
   ).map(([id, path]) => ({ id, to: localePath(path), name: t(`study.nav.${id}`) })),
 );
-/** The pages that are reached from the start page are part of it. */
-const PARTS = ['/study/import', '/study/listen'];
+/** The pages that are reached from another one are part of it. */
+const PARTS: Record<string, string> = {
+  '/study/import': '/study',
+  '/study/listen': '/study',
+  '/study/history': '/study/cards',
+};
 /** Somebody may write the language of the address any way: the router takes them all. */
 const plain = (path: string) => path.replace(/\/$/, '').toLowerCase();
 const isCurrent = (to: string) => {
   const path = plain(route.path);
-  return (PARTS.some((page) => plain(localePath(page)) === path) ? plain(localePath('/study')) : path) === plain(to);
+  const [, whole = path] = Object.entries(PARTS).find(([page]) => plain(localePath(page)) === path) ?? [];
+  return plain(whole === path ? path : localePath(whole)) === plain(to);
 };
 </script>
 

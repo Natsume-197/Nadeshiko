@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { SourceOptions, StudySource } from '~/utils/study';
 import { mediaBrowsePath } from '~/utils/routes';
-import { episodesOf, shareDone, toGo, wordsPath } from '~/utils/studyDecks';
+import { episodesOf, partTexts, shareDone, toGo, wordsPath } from '~/utils/studyDecks';
 
 /** A source of a deck: what it is, and how far its words are. */
 const props = defineProps<{
@@ -30,7 +30,7 @@ const to = computed(() => {
 /** The one they are at, when they go one at a time. Its words are the ones that are counted here. */
 const episode = computed(() => {
   const now = episodesOf(props.source, props.plus)?.now;
-  return now === undefined ? null : t('study.source.episode', { number: now });
+  return now === undefined ? null : t(partTexts(props.source.media).one, { number: now });
 });
 const facts = computed(() => {
   if (props.source.kana) return [kanaRead(props.source.kana)];

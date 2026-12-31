@@ -121,7 +121,7 @@ const isEmpty = computed(() => {
       <div class="stats" :class="{ 'is-outdated': outdated }" :aria-busy="outdated">
         <StudyStatsToday :today="history.today" />
         <StudyStatsDue :cards="cards" :range="range" />
-        <StudyStatsCalendar class="is-wide" :history="history" />
+        <StudyStatsCalendar class="is-wide" :history="history" :deck="deck" />
         <StudyStatsReviews :stats="stats" :since="history.since" />
         <StudyStatsCounts :counts="cards.counts" :deck="deck" />
         <StudyStatsLengths :title="t('study.stats.intervals')" :spread="cards.intervals" data-testid="study-stats-intervals" />
@@ -133,7 +133,6 @@ const isEmpty = computed(() => {
         <StudyStatsButtons :buttons="stats.buttons" />
         <StudyStatsAdded :cards="cards" :range="range" />
         <StudyStatsKnown class="is-wide" :words="words" :failed="uncounted" @retry="known.load" />
-        <StudyStatsAnswers class="is-wide" :deck="deck" />
       </div>
     </template>
   </StudyArea>

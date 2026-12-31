@@ -1,5 +1,4 @@
 import type { DataSource } from 'typeorm';
-import { ankiDeckNumber } from '@brigadasos/nadeshiko-shared/ankiDeck';
 import { KNOWN_INTERVAL_DAYS } from '@brigadasos/nadeshiko-shared/study';
 import { offsetAt, studyWeekday } from '@brigadasos/nadeshiko-shared/studyDay';
 import {
@@ -7,7 +6,6 @@ import {
   type AnswerKind,
   type ByKind,
   type Charted,
-  type GivenAnswer,
   MEMORY_TIMES,
   type MemoryTime,
   pointsFor,
@@ -18,13 +16,9 @@ import {
   type StudyStats,
   type WordsKnown,
 } from '@brigadasos/nadeshiko-shared/studyApi';
-import { loadDecks } from '@app/services/anki/deck/deck';
 import { type DeckDone, deckDone } from '@app/services/anki/deck/history';
-import { type LatestAnswer, latestInAnki, type LogPlace } from '@app/services/anki/deck/log';
-import { describeWords } from './browse';
 import { comesUp } from './cards';
 import { loadByDeck, type OnlyDeck } from './decks';
-import { REVIEW_ORIGIN, originName } from './reviews';
 import { mostReviews, roomForReviews, waitingCards } from './waiting';
 import { todayOf, type StudySettings, dayOf, startOfDay } from './settings';
 import { CARDS_IN_ANKI, COUNTED_IN_ANKI } from './theirAnki';
@@ -36,7 +30,7 @@ import { CARDS_IN_ANKI, COUNTED_IN_ANKI } from './theirAnki';
 const cardsIn = (only: OnlyDeck | null): string =>
   `SELECT id FROM "StudyCard" WHERE user_id = $1${only ? ` AND deck_id = ${only.id}` : ''}`;
 /** With an answer as `r`: it is of one of those. */
-const isIn = (only: OnlyDeck | null): string => (only ? `r.card_id IN (${cardsIn(only)})` : 'TRUE');
+export const isIn = (only: OnlyDeck | null): string => (only ? `r.card_id IN (${cardsIn(only)})` : 'TRUE');
 
 interface Life {
   today: number;
@@ -537,104 +531,4 @@ export async function wordsKnown(
     points.push({ day: today - (i + 1) * span, known: known.size + Math.max(0, inTheirs) });
   }
   return { range, span, points: points.reverse() };
-}
-
-/** What an answer given in their Anki is called here: its deck, and when it was given, which is its number there. */
-const loggedId = ({ deck, at }: LogPlace): string => `anki:${deck}:${at}`;
-const LOGGED_ID = /^anki:(\d{1,9}):(\d{1,15})$/;
-export const isLoggedId = (id: unknown): id is string => typeof id === 'string' && LOGGED_ID.test(id);
-
-/** The place of an answer in the list, for the ones given here and for the ones given there. Of the same moment, first come
- * the ones given here. */
-interface AnswerPlace {
-  at: string;
-  id: string;
-  inAnki: LogPlace;
-}
-
-const BEFORE_ANY_ID = '00000000-0000-0000-0000-000000000000';
-const BEGINNING: AnswerPlace = { at: 'infinity', id: BEFORE_ANY_ID, inAnki: { at: Number.POSITIVE_INFINITY, deck: 0 } };
-
-/** Null when the reader has no such answer. */
-async function placeOf(db: DataSource, userId: number, id: string): Promise<AnswerPlace | null> {
-  const [, deck, given] = LOGGED_ID.exec(id) ?? [];
-  if (deck && given) {
-    const inAnki = { at: Number(given), deck: Number(deck) };
-    return { at: new Date(inAnki.at).toISOString(), id: BEFORE_ANY_ID, inAnki };
-  }
-  const [answer]: Array<{ at: string; ms: number }> = await db.query(
-    `SELECT reviewed_at::text AS at, floor(extract(epoch FROM reviewed_at) * 1000)::float8 AS ms
-       FROM (SELECT reviewed_at FROM "StudyReview" WHERE user_id = $1 AND client_id = $2
-             UNION ALL SELECT reviewed_at FROM "AnkiReview" WHERE user_id = $1 AND client_id = $2) answer LIMIT 1`,
-    [userId, id],
-  );
-  return answer ? { at: answer.at, id, inAnki: { at: answer.ms, deck: Number.POSITIVE_INFINITY } } : null;
-}
-
-/** With the reader as `$1` and the answers as `r`: the last `$4` ones before a place. */
-const BEFORE_PLACE = `(r.reviewed_at, r.client_id) < ($2::timestamptz, $3::uuid)
-  ORDER BY r.reviewed_at DESC, r.client_id DESC LIMIT $4`;
-
-/** The reader's answers, here and in their Anki, the newest first. `before` is the id of the last one already shown. */
-export async function latestAnswers(
-  db: DataSource,
-  userId: number,
-  { before, limit, locale }: { before: string | null; limit: number; locale: 'en' | 'es' },
-  only: OnlyDeck | null = null,
-): Promise<{ answers: GivenAnswer[]; more: boolean }> {
-  const place = before === null ? BEGINNING : await placeOf(db, userId, before);
-  if (!place) return { answers: [], more: false };
-  type Row = Parameters<typeof describeWords>[1][number] & {
-    answer: string;
-    at: number;
-    rating: number;
-    origin: number;
-  };
-  const inDecks = only ? [only.anki] : (await loadDecks(db, userId)).map(({ id }) => id);
-  const [here, there]: [Array<Omit<Row, 'at'> & { reviewed_at: Date }>, LatestAnswer[]] = await Promise.all([
-    db.query(
-      `(SELECT r.client_id AS answer, r.reviewed_at, r.rating, r.origin, c.id, c.word_id, c.reading, c.kind, c.meaning, c.note,
-               c.source_id
-          FROM "StudyReview" r JOIN "StudyCard" c ON c.id = r.card_id
-         WHERE r.user_id = $1 AND r.undone_at IS NULL AND r.forgotten_at IS NULL AND r.rating > 0 AND ${isIn(only)} AND NOT ${COUNTED_IN_ANKI}
-           AND ${BEFORE_PLACE})
-       UNION ALL
-       (SELECT r.client_id, r.reviewed_at, r.rating, ${REVIEW_ORIGIN.WEB}, e.card_id, e.word_id, e.reading, 0, NULL, e.word,
-               -r.deck_id
-          FROM "AnkiReview" r JOIN "AnkiEntry" e ON e.deck_id = r.deck_id AND e.card_id = r.card_id
-         WHERE r.user_id = $1 AND r.undone_at IS NULL AND r.forgotten_at IS NULL AND r.refused IS NULL
-           AND ${only ? `r.deck_id = ${only.anki}` : 'TRUE'}
-           AND ${BEFORE_PLACE})
-       ORDER BY reviewed_at DESC, answer DESC LIMIT $4`,
-      [userId, place.at, place.id, limit + 1],
-    ),
-    latestInAnki(db, userId, inDecks, { before: place.inAnki, limit: limit + 1 }),
-  ]);
-  const rows: Row[] = [
-    ...here.map(({ reviewed_at, ...row }) => ({ ...row, at: reviewed_at.getTime() })),
-    ...there.map(({ at, rating, deck, card, word, reading, wordId }) => ({
-      ...{ answer: loggedId({ deck, at }), at, rating, origin: REVIEW_ORIGIN.ANKI },
-      ...{
-        id: card,
-        word_id: wordId ?? 0,
-        reading,
-        kind: 0,
-        meaning: null,
-        note: word,
-        source_id: ankiDeckNumber(deck),
-      },
-    })),
-  ].sort((a, b) => b.at - a.at);
-  const page = rows.slice(0, limit);
-  const words = await describeWords(db, page, locale);
-  return {
-    more: rows.length > limit,
-    answers: page.map(({ answer, at, rating, origin }, i) => ({
-      id: answer,
-      at,
-      ...(words[i] as (typeof words)[number]),
-      rating,
-      origin: originName(origin),
-    })),
-  };
 }

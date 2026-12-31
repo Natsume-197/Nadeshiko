@@ -8,6 +8,8 @@ vi.mock('~/utils/apiError', () => ({ handleApiError: (...a: unknown[]) => handle
 
 const $fetch = vi.fn();
 vi.stubGlobal('$fetch', $fetch);
+const getBasicInfo = vi.fn();
+vi.stubGlobal('userStore', () => ({ getBasicInfo }));
 vi.stubGlobal('useI18n', () => ({
   t: (key: string, params?: Record<string, unknown>) => (params ? `${key}(${params.name})` : key),
 }));
@@ -117,6 +119,7 @@ describe('connecting and disconnecting Patreon', () => {
     await nextTick();
 
     expect($fetch).toHaveBeenLastCalledWith('/v1/user/connections/patreon', { method: 'DELETE' });
+    expect(getBasicInfo).toHaveBeenCalledOnce();
     expect(toggle(wrapper).text()).toBe('connections.patreon.connect');
   });
 

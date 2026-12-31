@@ -45,6 +45,7 @@ export interface SessionUser {
     count?: number;
     stackFingerprint?: string | null;
   } | null;
+  hasPlus?: boolean;
 }
 
 export interface SessionInfo {
@@ -82,6 +83,8 @@ function defaultAuthState() {
     customDictionariesCount: 0,
     /** True when the session includes a custom-dictionary summary. Anonymous sessions omit it. */
     customDictionariesAvailable: false,
+    /** What the server says of the account, for the logo. What is part of Plus is decided there, never with this. */
+    hasPlus: false,
     activeSessions: [] as UserSession[],
     preferences: {} as UserPreferences,
     isImpersonating: false,
@@ -185,6 +188,7 @@ export const userStore = defineStore('user', {
         customDictionariesFingerprint: sessionUser?.customDictionaries?.stackFingerprint ?? null,
         customDictionariesCount: sessionUser?.customDictionaries?.count ?? 0,
         customDictionariesAvailable: sessionUser?.customDictionaries != null,
+        hasPlus: sessionUser?.hasPlus === true,
         isImpersonating: impersonating,
         impersonatedUsername: impersonating ? (sessionUser?.name ?? null) : null,
       });

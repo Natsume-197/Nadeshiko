@@ -1,8 +1,7 @@
 <script setup lang="ts">
-import { mdiCardsOutline } from '@mdi/js';
 import { isStudyPage } from '~/utils/studyDevice';
 
-/** The way to the study area from any page, with how long today's cards take. */
+/** The way to the study area in the header of a wide screen, with how long today's cards take. */
 const { t } = useI18n();
 const { formatNumber } = useFormat();
 const localePath = useLocalePath();
@@ -39,8 +38,7 @@ const title = computed(() => {
     :class="{ 'is-done': count === 0 }"
     data-testid="nav-study"
   >
-    <UiBaseIcon class="study-header__icon" :path="mdiCardsOutline" size="18" w="w-[18px]" h="h-[18px]" />
-    <span class="study-header__name">{{ t('navbar.buttons.study') }}</span>
+    <span>{{ t('navbar.buttons.study') }}</span>
     <span v-if="count" class="study-header__count">{{ count > 99 ? '99+' : formatNumber(count) }}</span>
   </NuxtLink>
 </template>
@@ -76,30 +74,5 @@ const title = computed(() => {
   line-height: 18px;
   font-variant-numeric: tabular-nums;
   text-align: center;
-}
-
-.study-header__icon {
-  display: none;
-}
-
-/* A phone has no room for the name: there it is a round icon button like the others of its header. */
-@media (max-width: 640px) {
-  .study-header {
-    gap: 4px;
-    height: 36px;
-    padding-inline: 8px;
-    border-radius: 8px;
-  }
-  .study-header:hover,
-  .study-header:focus-visible {
-    color: #fff;
-    background: rgb(255 255 255 / 0.1);
-  }
-  .study-header__icon {
-    display: inline-flex;
-  }
-  .study-header__name {
-    display: none;
-  }
 }
 </style>

@@ -13,6 +13,9 @@ const PREFERENCE_WRITE_PATHS = [
   // Custom Yomitan dictionary uploads, reorders, toggles and deletes change the reader's session stack fingerprint.
   /^\/v1\/user\/dictionaries(?:\/|$)/,
   /^\/v1\/user\/connections\/tracker(?:\/|$)/,
+  // The session says whether the reader has Plus.
+  /^\/v1\/user\/connections\/patreon(?:\/|$)/,
+  /^\/v1\/admin\/tier-preview\/?$/,
 ];
 
 export function writesPreferences(method: string, pathname: string): boolean {

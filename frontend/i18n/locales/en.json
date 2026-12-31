@@ -7,8 +7,6 @@
     "shows": {
       "title": "What do you like to watch?",
       "subtitle": "Pick the shows you want to understand. Their words go in your deck.",
-      "kind": "Kind of content",
-      "all": "All",
       "chosen": "Continue with {count} show | Continue with {count} shows",
       "easiest": "Start with the easiest one for me"
     },
@@ -4443,7 +4441,7 @@
         "schoolAbout": "Grades 1–6, secondary and all 2,136 jōyō",
         "more": "Courses & other lists",
         "moreAbout": "WaniKani, RTK, KLC, JPDB, frequency and strokes",
-        "mediaAbout": "Kanji from an anime, drama or film",
+        "mediaAbout": "Kanji from an anime, a film, an audiobook…",
         "customAbout": "Paste or type any kanji you want"
       }
     },
@@ -4769,7 +4767,9 @@
       "sourceEpisode": "Study these words",
       "sourceTitle": "Study the whole show",
       "open": "Open",
-      "resumed": "{word} is back in your reviews"
+      "resumed": "{word} is back in your reviews",
+      "sourceBook": "Study the whole audiobook",
+      "sourceChannel": "Study the whole channel"
     },
     "history": {
       "title": "Review history",
@@ -4999,6 +4999,28 @@
       "remove": "Delete card | Delete cards",
       "without": "Take off “{name}”"
     },
+    "answers": {
+      "show": "Cards or history",
+      "cards": "Cards",
+      "title": "History",
+      "search": "Search your history",
+      "which": "Which answers",
+      "all": "All",
+      "failed": "Missed",
+      "day": "Date",
+      "anyDay": "Back to today",
+      "answers": "{count} answer | {count} answers",
+      "missed": "{count} missed | {count} missed",
+      "more": "Show more",
+      "empty": {
+        "title": "No answers yet",
+        "about": "Review your first card and it will show up here."
+      },
+      "none": {
+        "title": "No answers match",
+        "clear": "Show all answers"
+      }
+    },
     "stats": {
       "range": {
         "label": "Period",
@@ -5007,10 +5029,6 @@
       "empty": {
         "title": "Nothing to show yet",
         "about": "Once you have reviewed your first words, you will see here how much you remember and what comes back next."
-      },
-      "latest": {
-        "title": "Latest answers",
-        "more": "Show more"
       },
       "failed": "This could not be loaded",
       "deck": "Deck",
@@ -5311,7 +5329,12 @@
       "fit": "Worked out on {date} from {count} answers",
       "import": "From the other app, since {date}",
       "hand": "You set it on {date}",
-      "usual": "Checked with {count} answers: the usual one suits you best",
+      "checked": "Checked with {count} answers: the one you have suits you best",
+      "few": "{count} of {needed} answers so far",
+      "answers": "{count} answers so far",
+      "now": "Work it out now",
+      "working": "Working it out…",
+      "failed": "It could not be worked out. Try again in a while.",
       "back": "Go back to the usual pace",
       "numbers": "A pace of your own",
       "numbersAbout": "Paste here the FSRS parameters that Anki or another app gives you: 21 numbers for FSRS-6, or 34 for FSRS-7.",
@@ -5464,6 +5487,8 @@
       "pause": "Pause",
       "resume": "Resume",
       "episode": "Episode {number}",
+      "chapter": "Chapter {number}",
+      "video": "Video {number}",
       "paused": "Paused",
       "up": "Move up",
       "down": "Move down",
@@ -5498,9 +5523,17 @@
       },
       "cover": "You will understand",
       "coverOf": "{share} of its sentences",
-      "byEpisode": "Study by episode",
-      "byEpisodeAbout": "Learn the words of the episode you are about to watch first",
+      "by": {
+        "episode": "Study by episode",
+        "episodeAbout": "Learn the words of the episode you are about to watch first",
+        "chapter": "Study by chapter",
+        "chapterAbout": "Learn the words of the chapter you are about to listen to first",
+        "video": "Study by video",
+        "videoAbout": "Learn the words of the video you are about to watch first"
+      },
       "episodeNow": "Episode",
+      "chapterNow": "Chapter",
+      "videoNow": "Video",
       "byAniList": "From your AniList",
       "byMal": "From your MyAnimeList",
       "backTo": "{list}: {number}",
@@ -5546,19 +5579,23 @@
       "noWords": "No words like that",
       "toLearn": "{count} to learn",
       "episodes": "{count} episode | {count} episodes",
+      "chapters": "{count} chapter | {count} chapters",
+      "videos": "{count} video | {count} videos",
       "kind": {
         "list": "Word list",
         "text": "Text",
         "collection": "Collection",
         "film": "Film",
         "drama": "Drama",
-        "anime": "Anime"
+        "anime": "Anime",
+        "audiobook": "Audiobook",
+        "youtube": "YouTube"
       }
     },
     "new": {
-      "search": "Search for a show",
+      "search": "Search for a title",
       "searchFailed": "The search did not work. Try again.",
-      "noShows": "No shows found",
+      "noShows": "No titles found",
       "here": "You have it already",
       "firstTitle": "Learn the words of what you watch",
       "firstAbout": "Choose where to begin",
@@ -5568,8 +5605,8 @@
         "kanaAbout": "Hiragana and katakana",
         "kanji": "Kanji",
         "kanjiAbout": "Write them or recognize them",
-        "show": "Show or film",
-        "showAbout": "Anime or live action",
+        "show": "Anime, shows and more",
+        "showAbout": "Films, YouTube and audiobooks too",
         "list": "Word list",
         "listAbout": "First 1,500, JLPT, themes",
         "text": "Your own text",
@@ -5587,7 +5624,7 @@
       "results": "Results",
       "easiest": "Easiest first",
       "easiestForYou": "Easiest for you first",
-      "noIdeas": "Search for a show to begin",
+      "noIdeas": "Search for a title to begin",
       "starterAbout": "The words you hear the most",
       "groups": {
         "jlpt": "JLPT",
@@ -5631,7 +5668,7 @@
         "waiting": "Waiting for your Anki…"
       },
       "titles": {
-        "shows": "Shows and films",
+        "shows": "Titles",
         "lists": "Word lists",
         "text": "Text",
         "sync": "Your Anki decks",
@@ -5640,7 +5677,7 @@
         "each": "What to learn from each"
       },
       "where": "Which deck?",
-      "emptyHint": "Save words to it from any sentence, or add a show later",
+      "emptyHint": "Save words to it from any sentence, or add a title later",
       "level": {
         "label": "Your level",
         "none": "Start from zero",
@@ -5656,7 +5693,9 @@
       "ready": "{name} is ready",
       "added": "Added to {name}",
       "bringing": "Bringing {name} from Anki… | Bringing {count} decks from Anki…",
-      "remove": "Remove {name}"
+      "remove": "Remove {name}",
+      "noneOfKind": "There are no titles of this kind yet",
+      "kind": "Kind of content"
     },
     "due": {
       "title": "Future due",

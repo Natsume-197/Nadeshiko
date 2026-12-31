@@ -10,6 +10,7 @@ import {
   versionOf,
 } from '@brigadasos/nadeshiko-shared/fsrs';
 import { DEFAULT_FSRS, type StudyRating } from '@brigadasos/nadeshiko-shared/study';
+import { ANSWERS_TO_FIT, type StudyMemory } from '@brigadasos/nadeshiko-shared/studyApi';
 import { studyDayOf, DAY_MS } from '@brigadasos/nadeshiko-shared/studyDay';
 import { CARD_COLUMNS, type StudyCardRow } from './cards';
 import { changeStudy, type Db, sqlTime } from './db';
@@ -18,16 +19,17 @@ import { loadStudySettings, rulesOf, saveStudySettings, type StudySettings, upda
 
 /**
  * Dates that fit each reader. Everybody starts with the weights of an average memory, those of the version of FSRS they
- * use; with enough answers, others that describe the reader's own can be learned from them. Those are taken only when they foresee the reader's newest
- * answers better than the ones in use, and no date moves: they count from each card's next review.
+ * use; with enough answers, others that describe the reader's own can be learned from them. Those are taken only when
+ * they foresee the reader's newest answers better than the ones in use, and no date moves: they count from each card's
+ * next review.
  *
- * `StudySettings.weights_checked_at` is the last look at a reader. It is empty when they are to be looked at as soon as
- * possible: an import has ended, or their weights or their FSRS have changed, by whoever's hand, and the memory of their
- * cards is not worked out with them yet. So a fit that is cut off halfway is finished by the next one.
+ * `StudySettings.weights_checked_at` is when the last look at a reader began. It is empty when they are to be looked at
+ * as soon as possible: an import has ended, or their weights or their FSRS have changed, by whoever's hand, and the
+ * memory of their cards is not worked out with them yet. So a fit that is cut off halfway is finished by the next one.
+ *
+ * They can also ask for one, and then they wait for it in front of their screen: `fit_asked_at`, until it is over.
  */
 
-/** Answers it takes to tell a reader's memory from chance. */
-const MIN_ANSWERS = 400;
 /** They are looked at again with this many times the answers of the last look, and not before these days. */
 const GROWTH = 1.2;
 const DAYS_BETWEEN = 3;
@@ -41,6 +43,8 @@ const MAX_LENGTH = 64;
 const MAX_ANSWERS = 100_000;
 /** Cards worked out again at a time, while the reader's own answers wait. */
 const STEP_CARDS = 50;
+/** How long somebody who asks waits. By then whoever had to do it is not there. */
+const WAIT_MINUTES = 15;
 
 interface PastAnswer {
   at: number;
@@ -141,10 +145,11 @@ function clearness(gains: readonly number[]): number {
 }
 
 /**
- * Weights that suit this reader better than the ones in use, or null. They are of the same version of FSRS, learned from the older answers and put
- * to the test with the newest, which they have not seen. There they must be clearly less surprised than the ones in
- * use, and also less than somebody who only knows how many of those answers are right: whoever answers at random is
- * foreseen just as well that way, and such answers say nothing about when a word is forgotten.
+ * Weights that suit this reader better than the ones in use, or null. They are of the same version of FSRS, learned from
+ * the older answers and put to the test with the newest, which they have not seen. There they must be clearly less
+ * surprised than the ones in use, and also less than somebody who only knows how many of those answers are right:
+ * whoever answers at random is foreseen just as well that way, and such answers say nothing about when a word is
+ * forgotten.
  */
 export async function betterWeights(
   histories: readonly History[],
@@ -216,40 +221,73 @@ async function loadHistories(
 /** What a reader needs. */
 interface Visit {
   userId: number;
+  /** When the query that says all this began. Whoever asks later is not in it. */
+  since: string;
   /** Answers that count now. */
   answers: number;
+  /** They wait for it. */
+  asked: boolean;
   /** The memory of their cards has to be worked out again. */
   changed: boolean;
   /** Many of the answers of the last look are gone, because an import was taken back. What was learned from them goes. */
   fewer: boolean;
-  /** Their answers are enough, and other than at the last look, to look for better weights. */
+  /** To look for better weights: they ask for it, or their answers are enough, and other than at the last look. */
   due: boolean;
+}
+
+/** The answers of a reader that count. */
+const answersOf = (userId: string) =>
+  `(SELECT count(*)::int FROM "StudyReview" WHERE user_id = ${userId} AND undone_at IS NULL AND rating <> ${RATING_RESTART})`;
+
+const WAITS = `s.fit_asked_at > now() - interval '${WAIT_MINUTES} minutes'`;
+/** Nobody has begun with it. One that took the process down does not begin again. */
+const ASKED = `COALESCE(${WAITS} AND s.fit_asked_at > COALESCE(s.weights_checked_at, '-infinity'), FALSE)`;
+
+/** What there is to work out weights of their own from. */
+export async function loadMemory(db: Db, userId: number): Promise<StudyMemory> {
+  const [row]: StudyMemory[] = await db.query(
+    `SELECT ${answersOf('$1')} AS answers,
+            EXISTS (SELECT 1 FROM "StudySettings" s WHERE s.user_id = $1 AND ${WAITS}) AS asked`,
+    [userId],
+  );
+  return row ?? { answers: 0, asked: false };
+}
+
+export async function askForFit(db: Db, userId: number): Promise<void> {
+  await db.query('UPDATE "StudySettings" SET fit_asked_at = statement_timestamp() WHERE user_id = $1', [userId]);
+}
+
+/** Nobody waits any more for what will not come: this reader, or all of them. */
+export async function giveUp(db: Db, userId: number | null = null): Promise<void> {
+  await db.query(
+    'UPDATE "StudySettings" SET fit_asked_at = NULL WHERE fit_asked_at IS NOT NULL AND user_id = COALESCE($1, user_id)',
+    [userId],
+  );
 }
 
 /** They have not turned the fitting off, and their weights are not of their own hand. */
 const LETS_US_FIT = `s.options->'autoFit' IS DISTINCT FROM 'false' AND (s.weights IS NULL OR s.weights_from IN ('fit', 'import'))`;
 
-/** The readers who need something. Weights typed by hand are left alone. The ones whose cards have to be worked out come
- * last: whatever goes wrong there would come back every hour, before anybody else had their turn. */
-export async function readersToFit(db: Db): Promise<Visit[]> {
+/** The readers who need something, or only those who wait for it. Weights typed by hand are left alone, unless they ask.
+ * The ones whose cards have to be worked out come last: whatever goes wrong there would come back every hour, before
+ * anybody else had their turn. */
+export async function readersToFit(db: Db, onlyAsked = false): Promise<Visit[]> {
   return db.query(
     `SELECT * FROM (
-       SELECT s.user_id AS "userId", r.answers,
+       SELECT s.user_id AS "userId", statement_timestamp()::text AS since, r.answers, ${ASKED} AS asked,
               s.weights_checked_at IS NULL AS changed,
               r.answers * $2::float8 < s.weights_reviews AS fewer,
-              r.answers >= $1
+              ${ASKED} OR (r.answers >= $1
                 AND (r.answers >= s.weights_reviews * $2::float8 OR r.answers * $2::float8 < s.weights_reviews)
-                AND ${LETS_US_FIT} AS due
+                AND ${LETS_US_FIT}) AS due
          FROM "StudySettings" s
-        CROSS JOIN LATERAL (
-          SELECT count(*)::int AS answers FROM "StudyReview"
-           WHERE user_id = s.user_id AND undone_at IS NULL AND rating <> ${RATING_RESTART}
-        ) r
-        WHERE s.weights_checked_at IS NULL
-           OR (s.weights_checked_at < now() - $3 * interval '1 day' AND ${LETS_US_FIT})
+        CROSS JOIN LATERAL ${answersOf('s.user_id')} AS r(answers)
+        WHERE ${ASKED}
+           OR (NOT $4 AND (s.weights_checked_at IS NULL
+                           OR (s.weights_checked_at < now() - $3 * interval '1 day' AND ${LETS_US_FIT})))
         ORDER BY s.weights_checked_at NULLS LAST, s.user_id
      ) reader WHERE changed OR due`,
-    [MIN_ANSWERS, GROWTH, DAYS_BETWEEN],
+    [ANSWERS_TO_FIT, GROWTH, DAYS_BETWEEN, onlyAsked],
   );
 }
 
@@ -257,18 +295,23 @@ export async function readersToFit(db: Db): Promise<Visit[]> {
 const sameMemory = (one: StudySettings, other: StudySettings): boolean =>
   one.weightsAt === other.weightsAt && one.options.fsrs === other.options.fsrs;
 
-/** Notes that this reader has been looked at now. False when another process has done it, or when their weights are not
- * the ones of `settings` any more. */
-async function noteLook(db: Db, userId: number, { weightsAt, options }: StudySettings): Promise<boolean> {
+/** Notes that this reader has been looked at, and since when: whoever asks for it later has another turn. False when
+ * another process has done it, or when their weights are not the ones of `settings` any more. */
+async function noteLook(
+  db: Db,
+  userId: number,
+  { weightsAt, options }: StudySettings,
+  since: string,
+): Promise<boolean> {
   const rows: unknown[] = await db.query(
     `WITH looked AS (
-       UPDATE "StudySettings" SET weights_checked_at = now()
+       UPDATE "StudySettings" s SET weights_checked_at = $5::timestamptz
         WHERE user_id = $1 AND weights_at IS NOT DISTINCT FROM $2::timestamptz
           AND COALESCE((options->>'fsrs')::int, ${DEFAULT_FSRS}) = $4
-          AND (weights_checked_at IS NULL OR weights_checked_at < now() - $3 * interval '1 day')
+          AND (weights_checked_at IS NULL OR weights_checked_at < now() - $3 * interval '1 day' OR ${ASKED})
        RETURNING user_id
      ) SELECT user_id FROM looked`,
-    [userId, sqlTime(weightsAt), DAYS_BETWEEN, options.fsrs],
+    [userId, sqlTime(weightsAt), DAYS_BETWEEN, options.fsrs, since],
   );
   return rows.length > 0;
 }
@@ -305,7 +348,10 @@ async function refreshMemories(dataSource: DataSource, userId: number): Promise<
 }
 
 /** Looks at one reader. True when they got new weights. */
-async function visit(dataSource: DataSource, { userId, answers, changed, fewer, due }: Visit): Promise<boolean> {
+async function visit(
+  dataSource: DataSource,
+  { userId, since, answers, asked, changed, fewer, due }: Visit,
+): Promise<boolean> {
   if (fewer) {
     await updateStudySettings(dataSource, userId, ({ weightsFrom }) =>
       weightsFrom === 'fit' ? { weights: null } : {},
@@ -314,37 +360,46 @@ async function visit(dataSource: DataSource, { userId, answers, changed, fewer, 
   const settings = await loadStudySettings(dataSource, userId);
   if (changed) await refreshMemories(dataSource, userId);
   // Before training: one whose fit takes the process down does not do it again every hour.
-  if (!(await noteLook(dataSource, userId, settings)) || !due) return false;
+  if (!(await noteLook(dataSource, userId, settings, since)) || !due) return false;
 
   const histories = await loadHistories(dataSource, userId, answers, settings);
   const weights = await betterWeights(histories, rulesOf(settings).weights, settings.options.relearningSteps.length);
   const adopted = await changeStudy(dataSource, userId, async (db) => {
     const now = await loadStudySettings(db, userId);
-    // The reader may have changed their mind meanwhile.
-    if (!now.options.autoFit || !sameMemory(now, settings)) return null;
+    // The reader may have changed their mind meanwhile. One who still waits has another turn.
+    if (!(asked || now.options.autoFit) || !sameMemory(now, settings)) return null;
     const after = weights && (await saveStudySettings(db, userId, { weights, weightsFrom: 'fit' }));
-    await db.query('UPDATE "StudySettings" SET weights_reviews = $2 WHERE user_id = $1', [userId, answers]);
+    await db.query(
+      `UPDATE "StudySettings" SET weights_reviews = $2, weights_looked_at = $3, fit_asked_at = NULL WHERE user_id = $1`,
+      [userId, answers, sqlTime(after?.weightsAt ?? Date.now())],
+    );
     return after;
   });
   if (!adopted) return false;
   await refreshMemories(dataSource, userId);
-  await noteLook(dataSource, userId, adopted);
+  await noteLook(dataSource, userId, adopted, since);
   return true;
 }
 
-/** Looks at the readers who need it, one after the other, until `until`; the rest wait for the next time. */
+/** Looks at the readers who need it, one after the other, until `until`; the rest wait for the next time. Whoever asks
+ * for it meanwhile goes before them. */
 export async function fitReaders(dataSource: DataSource, until: number): Promise<void> {
   // Before anybody's turn is taken: without the library, nobody should lose it.
   await loadTrainer();
   const done = { looked: 0, adjusted: 0, failed: 0 };
-  for (const reader of await readersToFit(dataSource)) {
-    if (Date.now() > until) break;
+  let waiting = await readersToFit(dataSource);
+  while (Date.now() <= until) {
+    const [asker] = await readersToFit(dataSource, true);
+    const reader = asker ?? waiting[0];
+    if (!reader) break;
+    waiting = waiting.filter(({ userId }) => userId !== reader.userId);
     done.looked++;
     try {
       if (await visit(dataSource, reader)) done.adjusted++;
     } catch (error) {
       done.failed++;
       logger.error({ err: error, userId: reader.userId }, 'Could not fit the study weights of a reader');
+      await giveUp(dataSource, reader.userId);
     }
   }
   logger.info(done, 'study weights fitted');

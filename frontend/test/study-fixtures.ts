@@ -37,6 +37,7 @@ export function settings(overrides: Partial<StudySettings> = {}): StudySettings 
     weightsFrom: null,
     weightsAt: null,
     weightsReviews: 0,
+    weightsLookedAt: null,
     started: true,
     ...overrides,
     options: {
@@ -71,7 +72,7 @@ export function settings(overrides: Partial<StudySettings> = {}): StudySettings 
       failsToday: 0,
       longestWait: 0,
       autoTimeZone: true,
-      fsrs: 6,
+      fsrs: 7,
       extraNew: null,
       catchUp: null,
       caughtUp: null,

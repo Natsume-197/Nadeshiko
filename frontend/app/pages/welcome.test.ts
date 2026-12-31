@@ -73,10 +73,10 @@ vi.stubGlobal('useFormat', useFormat);
 vi.stubGlobal('useStudySourceName', useStudySourceName);
 /** The shows to choose from, as a new deck in Review offers them, have their own tests. */
 const showPicker = {
-  props: ['has', 'isHere', 'fromZero', 'category'],
+  props: ['has', 'isHere', 'fromZero', 'kinds'],
   emits: ['toggle'],
   setup: () => ({ shows }),
-  template: `<div class="picker-stub" :data-category="category ?? 'all'"><button v-for="show in shows.slice(0, 3)" :key="show.publicId" type="button" :aria-pressed="has({ media: show })" @click="$emit('toggle', { media: show })">{{ show.publicId }}</button></div>`,
+  template: `<div class="picker-stub" :data-kinds="kinds.join()"><button v-for="show in shows.slice(0, 3)" :key="show.publicId" type="button" :aria-pressed="has({ media: show })" @click="$emit('toggle', { media: show })">{{ show.publicId }}</button></div>`,
 };
 /** The ways of Anki, as Review offers them, have their own tests too. */
 const ankiWays = {
@@ -314,8 +314,8 @@ test('anime asks what they watch, and puts the shows they choose first', async (
   await pick('Ver anime');
   await click('Continuar');
   expect(page.text()).toContain('¿Qué te gusta ver?');
-  await click('Acción real');
-  expect(page.get('.picker-stub').attributes('data-category')).toBe('JDRAMA');
+  // What is watched: neither a channel nor an audiobook.
+  expect(page.get('.picker-stub').attributes('data-kinds')).toBe('ANIME,JDRAMA');
   await click('show-2');
   await click('show-3');
   await click('Continuar con 2 series');

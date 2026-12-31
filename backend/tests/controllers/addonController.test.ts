@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AddonState, AnkiCard, AnkiLinks } from '@brigadasos/nadeshiko-shared/ankiAddon';
+import { usualWeights } from '@brigadasos/nadeshiko-shared/fsrs';
 import type { ImportedCard, ImportedReview } from '@brigadasos/nadeshiko-shared/studyImport';
 import type { User } from '@app/models';
 import { seedCoreFixtures } from '../fixtures/core';
@@ -749,6 +750,20 @@ describe('the whole history', () => {
   const importOf = async (id: string) => (await request(app).get(`/v1/user/study/imports/${id}`)).body.import;
 
   beforeEach(() => storeWords(WORDS));
+
+  it.each([
+    ['its FSRS and its weights', 6, { fsrs: 6, weights: usualWeights(6) }],
+    // Before anybody optimises it, there are none.
+    ['its FSRS', 7, { fsrs: 7 }],
+    ['neither with FSRS off, whatever is left there', false, {}],
+    ['the FSRS of its weights with an add-on that does not say it', undefined, { fsrs: 6, weights: usualWeights(6) }],
+  ])('keeps of that Anki %s', async (_what, fsrs, expected) => {
+    const anki = await linkAnki();
+    await site.put('/history', { reader: reader.id, ...wish });
+    const preset = fsrs === 7 ? { fsrsParams7: [] } : { fsrsParams6: usualWeights(6) };
+    const { body } = await anki.post('/imports', { cards: 6, preset, retention: 88, fsrs });
+    expect(body.import.settings).toEqual({ retention: 0.88, ...expected });
+  });
 
   it('goes from the first Anki that comes for it to an import the reader confirms', async () => {
     const [desk, laptop] = [await linkAnki(), await linkAnki()];

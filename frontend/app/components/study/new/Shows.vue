@@ -1,16 +1,19 @@
 <script setup lang="ts">
 import { mdiCheck, mdiMagnify } from '@mdi/js';
+import type { Category } from '@brigadasos/nadeshiko-sdk';
+import { ALL_CATEGORIES, CATEGORY_LABEL_KEYS } from '~/utils/categories';
 import { type SourceName, sourceOfShow } from '~/utils/study';
+import { partTexts, sourceKind } from '~/utils/studyDecks';
 
-/** The shows to learn from: the easiest for the reader, or the ones they look for. */
-const props = defineProps<{
+/** The titles to learn from, of every kind or of one: the easiest for the reader, or the ones they look for. */
+const { kinds = ALL_CATEGORIES, ...props } = defineProps<{
   has: (source: SourceName) => boolean;
   /** The deck has it already. */
   isHere: (source: SourceName) => boolean;
-  /** They know no words, so how many of a show they know says nothing. */
+  /** They know no words, so how many of a title they know says nothing. */
   fromZero: boolean;
-  /** Only shows of this kind, when they said what they like to watch. */
-  category?: string | null;
+  /** The kinds to choose from. */
+  kinds?: readonly Category[];
   /** What the reader has is not here yet. */
   waiting?: boolean;
 }>();
@@ -22,18 +25,26 @@ const PLACES = 12;
 const { t } = useI18n();
 const { formatPercent } = useFormat();
 const { sourceTitle } = useStudySourceName();
-const { ideas, percentOf, failed: noIdeas, load } = useShowIdeas();
-const { query, results, searched, loading, failed } = useMediaSearch('study:title-search-failed');
+const kind = ref<Category | 'all'>('all');
+const kindOptions = computed(() => [
+  { value: 'all' as const, label: t('searchContainer.categoryAll') },
+  ...kinds.map((value) => ({ value, label: t(CATEGORY_LABEL_KEYS[value]) })),
+]);
+const { ideas, percentOf, loaded, failed: noIdeas, load } = useShowIdeas(kinds);
+const { query, results, searched, loading, failed } = useMediaSearch('study:title-search-failed', () =>
+  kind.value === 'all' ? kinds : [kind.value],
+);
 const { loadMediaComprehension } = useVocabulary();
-onMounted(load);
+const loadIdeas = () => load(kind.value === 'all' ? null : kind.value);
+onMounted(loadIdeas);
+watch(kind, loadIdeas);
 watch(results, (found) => {
   if (found.length > 0 && !props.fromZero) void loadMediaComprehension(found.map(({ publicId }) => publicId));
 });
 
 const isSearching = computed(() => searched.value !== '' || (query.value.trim() !== '' && loading.value));
 const shows = computed(() =>
-  (isSearching.value ? results.value.filter(({ category }) => category !== 'YOUTUBE') : ideas.value)
-    .filter(({ category }) => !props.category || category === props.category)
+  (isSearching.value ? results.value : ideas.value)
     .map((media) => ({ source: sourceOfShow(media), percent: percentOf(media) }))
     .filter(({ source }) => !props.isHere(source)),
 );
@@ -41,12 +52,15 @@ const label = computed(() => {
   if (isSearching.value) return t('study.new.results');
   return t(props.fromZero ? 'study.new.easiest' : 'study.new.easiestForYou');
 });
-const what = ({ media }: SourceName) =>
-  media && !media.film ? t('study.source.episodes', { count: media.episodes }, media.episodes) : t('study.source.kind.film');
+const what = (source: SourceName) => {
+  const { media } = source;
+  return media && !media.film ? t(partTexts(media).all, { count: media.episodes }, media.episodes) : t(sourceKind(source));
+};
 </script>
 
 <template>
   <div class="shows">
+    <StudySegments v-model="kind" :options="kindOptions" :label="t('study.new.kind')" test-id="study-show-kind" wraps class="shows__kinds" />
     <div class="shows__search">
       <UiBaseIcon :path="mdiMagnify" w="w-5" h="h-5" :size="20" />
       <input v-model="query" type="search" :placeholder="t('study.new.search')" :aria-label="t('study.new.search')" autocomplete="off" spellcheck="false" data-testid="study-show-search" />
@@ -56,7 +70,7 @@ const what = ({ media }: SourceName) =>
       <li v-for="{ source, percent } in shows" :key="source.media?.publicId">
         <button type="button" class="show" :aria-pressed="has(source)" :data-testid="`study-show-${source.media?.publicId}`" @click="emit('toggle', source)">
           <span class="show__cover">
-            <img :src="source.media?.coverUrl" alt="" loading="lazy" decoding="async" />
+            <MediaCover v-if="source.media" :media="source.media" alt="" />
             <i v-if="has(source)"><UiBaseIcon :path="mdiCheck" w="w-[18px]" h="h-[18px]" :size="18" /></i>
           </span>
           <b>{{ sourceTitle(source) }}</b>
@@ -69,6 +83,7 @@ const what = ({ media }: SourceName) =>
       {{ t(isSearching ? 'study.new.searchFailed' : 'study.new.noIdeas') }}
     </p>
     <p v-else-if="!waiting && searched && !loading" class="shows__none">{{ t('study.new.noShows') }}</p>
+    <p v-else-if="!waiting && loaded && !isSearching" class="shows__none">{{ t('study.new.noneOfKind') }}</p>
     <div v-else class="shows__all animate-pulse" role="status" :aria-label="t('study.loading')" data-testid="study-shows-loading">
       <div v-for="place in PLACES" :key="place" class="place" aria-hidden="true"><span class="show__cover" /><span /><span /></div>
     </div>
@@ -76,6 +91,10 @@ const what = ({ media }: SourceName) =>
 </template>
 
 <style scoped>
+.shows__kinds {
+  margin-bottom: 14px;
+}
+
 .shows__search {
   position: relative;
   display: flex;
@@ -160,13 +179,7 @@ const what = ({ media }: SourceName) =>
   background: var(--study-track);
 }
 
-.show__cover img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
-.show:hover .show__cover img {
+.show:hover .show__cover > :first-child {
   filter: brightness(1.1);
 }
 
@@ -232,6 +245,11 @@ const what = ({ media }: SourceName) =>
 }
 
 @media (max-width: 640px) {
+  /* As high with few titles as with many: the kinds stay where they were pressed. */
+  .shows {
+    min-height: calc(100dvh - 228px);
+  }
+
   .shows__search {
     border-color: transparent;
     border-radius: 12px;

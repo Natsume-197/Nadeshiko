@@ -1,3 +1,4 @@
+import { usualWeights } from '@brigadasos/nadeshiko-shared/fsrs';
 import { ankiFsrs6Weights, FSRS6_DEFAULT_WEIGHTS } from '@brigadasos/nadeshiko-shared/fsrs6';
 import { unpackText } from '@brigadasos/nadeshiko-shared/packText';
 import initSqlJs, { type SqlJsStatic } from 'sql.js';
@@ -28,6 +29,7 @@ const COLLECTION: AnkiSpec = {
   created: FIRST,
   minutesWest: 300,
   dayStartHour: 5,
+  fsrs: true,
   presets: [
     { id: 1, changed: 0, retention: 0.9, learningSteps: [1, 10], relearningSteps: [10], newPerDay: 20 },
     {
@@ -139,7 +141,7 @@ async function open(layout: 'old' | 'new', spec: Partial<AnkiSpec> = {}) {
   const file = await openAnkiFile(ankiFile(SQL, { ...COLLECTION, ...spec }, layout), { SQL, unzstd });
   return readCollection(file, 'America/Bogota');
 }
-const without = (key: 'presets' | 'dayStartHour' | 'minutesWest') => ({ [key]: undefined });
+const without = (key: 'presets' | 'dayStartHour' | 'minutesWest' | 'fsrs') => ({ [key]: undefined });
 
 describe.each(['old', 'new'] as const)('a file in the %s layout', (layout) => {
   test('says which decks and fields it has', async () => {
@@ -259,6 +261,7 @@ describe.each(['old', 'new'] as const)('a file in the %s layout', (layout) => {
   test('gives the way they had the deck they study most set up', async () => {
     const fields = { [CORE]: 'Word', [BASIC]: 'Front' };
     expect((await (await open(layout)).read({ ...EVERYTHING, fields })).settings).toEqual({
+      fsrs: 6,
       weights: FSRS6_DEFAULT_WEIGHTS.map((weight) => expect.closeTo(weight, 5)),
       retention: 0.88,
       dayStartHour: 5,
@@ -281,10 +284,56 @@ describe.each(['old', 'new'] as const)('a file in the %s layout', (layout) => {
     expect(settings?.weights).toEqual(converted);
   });
 
+  describe('gives the FSRS that worked out their dates', () => {
+    /** The weights of the preset, whether it says that FSRS is on, and what it remembers of the cards. */
+    const there = async (
+      weights: Pick<NonNullable<AnkiSpec['presets']>[number], 'weights' | 'newWeights'>,
+      { memory, ...spec }: Partial<AnkiSpec> & { memory?: Record<string, number> },
+    ) => {
+      const presets = COLLECTION.presets?.map((preset) => ({ ...preset, weights: undefined, ...weights }));
+      const notes = (spec.notes ?? COLLECTION.notes).map((note) => ({
+        ...note,
+        cards: note.cards.map((card) => (card.type ? { ...card, memory } : card)),
+      }));
+      const fields = { [CORE]: 'Word', [BASIC]: 'Front' };
+      const { settings } = await (await open(layout, { ...spec, presets, notes })).read({ ...EVERYTHING, fields });
+      return [settings?.fsrs, settings?.weights?.length];
+    };
+    const exported = { fsrs: undefined };
+    const older = { weights: [...usualWeights(6)] };
+    const newer = { newWeights: [...usualWeights(7)] };
+    const six = { s: 9.1, d: 5.2, dr: 0.9 };
+    const seven = { s: 9.1, s_int: 8, s_fast: 2.5, d: 5.2 };
+
+    test('by its weights, the newest ones', async () => {
+      expect(await there(older, { fsrs: true })).toEqual([6, 21]);
+      expect(await there({ ...older, ...newer }, { fsrs: true })).toEqual([7, 34]);
+    });
+
+    test('by the memory of its cards, when nobody has optimised it', async () => {
+      expect(await there({}, { fsrs: true })).toEqual([6, undefined]);
+      expect(await there({}, { ...exported, memory: six })).toEqual([6, undefined]);
+      expect(await there({}, { ...exported, memory: seven })).toEqual([7, undefined]);
+    });
+
+    test('and none with it off, although its old weights are still there', async () => {
+      expect(await there(older, { fsrs: false })).toEqual([undefined, undefined]);
+      expect(await there(older, exported)).toEqual([undefined, undefined]);
+    });
+
+    test('and nothing in a deck without its history, which is of whoever made it', async () => {
+      const notes = COLLECTION.notes.map((note) => ({
+        ...note,
+        cards: note.cards.map(({ id, deck, ord }) => ({ id, deck, ord, memory: { dr: 0.9, decay: 0.15 } })),
+      }));
+      expect(await there({}, { ...exported, notes })).toEqual([undefined, undefined]);
+    });
+  });
+
   test('says nothing of a deck saved without its options', async () => {
     const [ownOptions] = COLLECTION.presets ?? [];
     const decks = COLLECTION.decks.map(({ id, name }) => ({ id, name }));
-    const spec = { ...without('dayStartHour'), decks, presets: ownOptions && [ownOptions] };
+    const spec = { ...without('dayStartHour'), ...without('fsrs'), decks, presets: ownOptions && [ownOptions] };
     expect((await (await open(layout, spec)).read(EVERYTHING)).settings).toBeNull();
   });
 

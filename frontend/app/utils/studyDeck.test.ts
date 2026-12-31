@@ -93,7 +93,7 @@ describe('ankiReviews', () => {
       review(NOON - 4 * DAY, 1, -600, 2),
       review(NOON - 4 * DAY + 10 * MINUTE, 3, 1, 3),
     ];
-    const rows = ankiReviews(exportedCard({ reviews }), RULES);
+    const rows = ankiReviews(exportedCard({ reviews }), { ...RULES, weights: usualWeights(6) });
     expect(rows.map(({ ease, interval, lastInterval, kind, ms }) => [ease, interval, lastInterval, kind, ms])).toEqual([
       [1, -600, 0, 0, 4000],
       [3, 2, -600, 0, 4000],

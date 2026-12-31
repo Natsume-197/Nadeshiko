@@ -67,7 +67,7 @@ export function useAdminTierPreview() {
         body: { tierId },
       });
       activeTierId.value = res.activeTierId;
-      await vocabulary.loadOverview(true);
+      await Promise.all([vocabulary.loadOverview(true), store.getBasicInfo()]);
       if (options.reload && import.meta.client) {
         window.location.reload();
       } else {

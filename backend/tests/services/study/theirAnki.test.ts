@@ -46,7 +46,8 @@ import type { SceneRequest } from '@app/services/study/scenes';
 import { nextStudyCards } from '@app/services/study/session';
 import { loadStudySettings, saveStudySettings } from '@app/services/study/settings';
 import { describeSources, resetStudySourceCaches } from '@app/services/study/sources';
-import { latestAnswers, studyCalendar, studyHistory, studyStats, wordsKnown } from '@app/services/study/stats';
+import { answerPage } from '@app/services/study/answers';
+import { studyCalendar, studyHistory, studyStats, wordsKnown } from '@app/services/study/stats';
 import { studySummary } from '@app/services/study/summary';
 import { daysOf } from '@app/services/study/waiting';
 import { getCachedUserVocabulary } from '@app/services/vocabulary/repository';
@@ -617,8 +618,8 @@ describe('the figures', () => {
 });
 
 describe('the latest answers', () => {
-  const latest = (before: string | null = null, limit = 20) =>
-    latestAnswers(TestDataSource, reader.id, { before, limit, locale: 'en' });
+  const latest = async (before: string | null = null, limit = 20) =>
+    answerPage(TestDataSource, reader.id, await settings(), { before, limit, locale: 'en' });
   const told = ({ answers }: Awaited<ReturnType<typeof latest>>) =>
     answers.map(({ headword, origin, key, rating }) => [headword, rating, origin, key]);
   /** All of them, so many at a time. */
@@ -708,7 +709,7 @@ describe('the latest answers', () => {
     const id = await deck([{ word: TABERU, state: 2, days: 40 }]);
     await log(id, [{ at: now - DAY, card: 1 }]);
 
-    expect(await latest('00000000-0000-4000-8000-000000000001')).toEqual({ answers: [], more: false });
+    expect(await latest('00000000-0000-4000-8000-000000000001')).toMatchObject({ answers: [], more: false });
     expect(told(await latest(`anki:${id}:${now}`))).toHaveLength(1);
   });
 });

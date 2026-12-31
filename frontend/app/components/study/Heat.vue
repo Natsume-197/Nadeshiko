@@ -2,7 +2,8 @@
 import { dayNames } from '~/utils/studyStats';
 
 /** The days that the reader studied, a column a week, each one as strong as what they did in it. The one that is pointed at,
- * or reached with the arrows, goes in `picked`. */
+ * or reached with the arrows, goes in `picked`. Pressed, one with answers is opened: with a finger, once it is the one there
+ * is, since the first touch is to read what it says. */
 const props = defineProps<{
   name: string;
   /** What the one there is now says. */
@@ -18,6 +19,7 @@ const props = defineProps<{
   until?: number;
 }>();
 const picked = defineModel<number | null>('picked', { default: null });
+const emit = defineEmits<{ open: [day: number] }>();
 
 const { locale } = useI18n();
 const answers = computed(() => new Map(props.days));
@@ -57,6 +59,16 @@ const { on } = usePickedMark(picked, () => ({ first: start.value, last: last.val
   Home: Number.NEGATIVE_INFINITY,
   End: Number.POSITIVE_INFINITY,
 });
+
+let before: number | null = null;
+function hold() {
+  before = picked.value;
+}
+const open = (day: number | null) => day !== null && answers.value.get(day) && emit('open', day);
+function press(event: MouseEvent) {
+  const mark = Number((event.target as HTMLElement).closest<HTMLElement>('[data-mark]')?.dataset.mark ?? Number.NaN);
+  if (mark === before) open(mark);
+}
 </script>
 
 <template>
@@ -72,6 +84,9 @@ const { on } = usePickedMark(picked, () => ({ first: start.value, last: last.val
     :aria-valuenow="picked ?? last"
     :aria-valuetext="text"
     v-on="on"
+    @pointerdown.capture="hold"
+    @click="press"
+    @keydown.enter="open(picked)"
   >
     <div class="heat__cells" aria-hidden="true">
       <i
@@ -114,6 +129,10 @@ const { on } = usePickedMark(picked, () => ({ first: start.value, last: last.val
 .heat__cells i {
   aspect-ratio: 1;
   border-radius: 2px;
+}
+
+.heat__cells i:not([data-level='0'], .is-ahead)[data-mark] {
+  cursor: pointer;
 }
 
 .heat__cells .is-ahead {

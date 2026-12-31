@@ -85,7 +85,7 @@ const isMediaLarge = computed(() => (found.value?.bytes ?? 0) > MAX_OWN_FILES_BY
 
 const withSettings = ref(!props.started);
 const settings = computed(() => {
-  const { retention, newPerDay, dayStartHour, learningSteps, relearningSteps, longestWait, weekdayLoad, weights } =
+  const { retention, newPerDay, dayStartHour, learningSteps, relearningSteps, longestWait, weekdayLoad, fsrs, weights } =
     props.one.settings ?? {};
   const named = (name: string, value: string | false | undefined) => (value ? [`${t(`study.settings.${name}`)}: ${value}`] : []);
   return [
@@ -96,6 +96,7 @@ const settings = computed(() => {
     ...named('relearningSteps', stepsText(relearningSteps)),
     ...named('longestWait', longestWait !== undefined && lengthText(longestWait, 'day', locale.value)),
     ...named('weekdays', easyDayNames(weekdayLoad ?? [], locale.value)),
+    ...named('fsrs', fsrs && `FSRS-${fsrs}`),
     ...(weights ? [t('study.import.settings.weights')] : []),
   ];
 });

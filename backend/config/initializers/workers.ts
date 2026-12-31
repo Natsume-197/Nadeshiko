@@ -15,7 +15,11 @@ import { registerNotificationBroadcastWorker } from '@app/workers/notificationBr
 import { registerEmailBroadcastWorker } from '@app/workers/emailBroadcastWorker';
 import { registerVocabularyAnkiImportWorker } from '@app/workers/vocabularyAnkiImportWorker';
 import { registerStudyImportWorker, STUDY_IMPORT_QUEUE_OPTIONS } from '@app/workers/studyImportQueue';
-import { STUDY_MEMORY_CRON, STUDY_MEMORY_QUEUE_OPTIONS } from '@app/workers/studyMemoryQueue';
+import {
+  registerStudyMemoryWorker,
+  STUDY_MEMORY_CRON,
+  STUDY_MEMORY_QUEUE_OPTIONS,
+} from '@app/workers/studyMemoryQueue';
 import {
   registerStudyReminderWorker,
   STUDY_REMINDER_CRON,
@@ -61,6 +65,7 @@ import {
   STUDY_REMINDER_QUEUE,
   STUDY_VOCABULARY_QUEUE,
 } from '@app/workers/queueNames';
+import { isLocalEnvironment } from '@config/environment';
 import { getAppPostgresConfig } from '@config/postgresConfig';
 import { logger } from '@config/log';
 import type { RuntimeInitializer } from './types';
@@ -391,6 +396,8 @@ export const workersInitializer: RuntimeInitializer = {
     await registerStudyVocabularyWorker(boss);
     await registerStudyImportWorker(boss);
     await registerStudyReminderWorker(boss);
+    // The `jobs` role works it everywhere else.
+    if (isLocalEnvironment()) await registerStudyMemoryWorker(boss);
   },
   shutdown: async () => {
     closeAllArtifactHandles();

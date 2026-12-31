@@ -1,4 +1,6 @@
+import { type FsrsVersion, versionOf } from './fsrs';
 import { ankiFsrs6Weights } from './fsrs6';
+import { readFsrs7Weights } from './fsrs7';
 import { toHiragana } from './kana';
 import { MAX_INTERVAL_DAYS } from './study';
 import {
@@ -253,19 +255,29 @@ export function easyDaysOf(raw: unknown): number[] | undefined {
   return [...days.slice(6), ...days.slice(0, 6)];
 }
 
-/** How a deck is set up there, from its preset as Anki writes it in JSON and from what the deck has of its own. */
-export function ankiSettings(
-  preset: unknown,
-  own: Pick<ImportedSettings, 'retention' | 'dayStartHour'> = {},
-): ImportedSettings | null {
+/** What an Anki says apart from the preset of a deck. */
+export interface AnkiOwn extends Pick<ImportedSettings, 'retention' | 'dayStartHour'> {
+  /** The FSRS that a deck without weights of its own goes by there. False when that Anki has it off, and nothing when it
+   * is not known. */
+  fsrs?: FsrsVersion | false;
+}
+
+/** How a deck is set up there, from its preset as Anki writes it in JSON and from what it says apart. */
+export function ankiSettings(preset: unknown, own: AnkiOwn = {}): ImportedSettings | null {
   const all = recordOf(preset);
   const fresh = recordOf(all.new);
   const lapse = recordOf(all.lapse);
   const retention = own.retention ?? numberOf(all.desiredRetention);
   const longest = numberOf(recordOf(all.rev).maxIvl);
+  // Those of FSRS-7, 6, 5 and 4.5. A deck that nobody has optimised since still goes by the old ones, and all of them
+  // stay there when FSRS is turned off.
+  const written =
+    readFsrs7Weights(all.fsrsParams7) ??
+    [all.fsrsParams6, all.fsrsParams5, all.fsrsWeights].map(ankiFsrs6Weights).find(Boolean);
+  const weights = own.fsrs === false ? undefined : (written ?? undefined);
   const settings: ImportedSettings = {
-    // Those of FSRS-6, 5 and 4.5. A deck that nobody has optimised since still goes by the old ones.
-    weights: [all.fsrsParams6, all.fsrsParams5, all.fsrsWeights].map(ankiFsrs6Weights).find(Boolean) ?? undefined,
+    fsrs: weights ? versionOf(weights) : own.fsrs || undefined,
+    weights,
     retention: retention && rounded(retention),
     dayStartHour: own.dayStartHour,
     newPerDay: numberOf(fresh.perDay),

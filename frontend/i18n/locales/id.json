@@ -7,8 +7,6 @@
     "shows": {
       "title": "Kamu suka menonton apa?",
       "subtitle": "Pilih tontonan yang ingin kamu pahami. Kata-katanya masuk ke dek kamu.",
-      "kind": "Jenis konten",
-      "all": "Semua",
       "chosen": "Lanjut dengan {count} tontonan",
       "easiest": "Mulai dari yang paling mudah untukku"
     },
@@ -4443,7 +4441,7 @@
         "schoolAbout": "Kelas 1–6, lanjutan, dan semua 2.136 jōyō",
         "more": "Kursus & daftar lainnya",
         "moreAbout": "WaniKani, RTK, KLC, JPDB, frekuensi, dan goresan",
-        "mediaAbout": "Kanji dari anime, drama, atau film",
+        "mediaAbout": "Kanji dari anime, film, buku audio…",
         "customAbout": "Tempel atau ketik kanji apa saja yang diinginkan"
       }
     },
@@ -4769,7 +4767,9 @@
       "sourceEpisode": "Pelajari kata-kata ini",
       "sourceTitle": "Pelajari seluruh judul",
       "open": "Buka",
-      "resumed": "{word} kembali ke tinjauanmu"
+      "resumed": "{word} kembali ke tinjauanmu",
+      "sourceBook": "Pelajari seluruh buku audio",
+      "sourceChannel": "Pelajari seluruh kanal"
     },
     "history": {
       "title": "Riwayat tinjauan",
@@ -4999,6 +4999,28 @@
       "remove": "Hapus kartu",
       "without": "Hapus “{name}”"
     },
+    "answers": {
+      "show": "Kartu atau riwayat",
+      "cards": "Kartu",
+      "title": "Riwayat",
+      "search": "Cari di riwayatmu",
+      "which": "Jawaban yang mana",
+      "all": "Semua",
+      "failed": "Salah",
+      "day": "Tanggal",
+      "anyDay": "Kembali ke hari ini",
+      "answers": "{count} jawaban",
+      "missed": "{count} salah",
+      "more": "Tampilkan lainnya",
+      "empty": {
+        "title": "Belum ada jawaban",
+        "about": "Setelah kamu meninjau kartu pertamamu, jawabannya muncul di sini."
+      },
+      "none": {
+        "title": "Tidak ada jawaban yang cocok",
+        "clear": "Tampilkan semua jawaban"
+      }
+    },
     "stats": {
       "range": {
         "label": "Periode",
@@ -5007,10 +5029,6 @@
       "empty": {
         "title": "Belum ada yang bisa ditampilkan",
         "about": "Setelah kamu meninjau kata-kata pertamamu, di sini terlihat seberapa banyak yang kamu ingat dan apa yang muncul berikutnya."
-      },
-      "latest": {
-        "title": "Jawaban terbaru",
-        "more": "Tampilkan lainnya"
       },
       "failed": "Bagian ini tidak bisa dimuat",
       "deck": "Dek",
@@ -5311,7 +5329,12 @@
       "fit": "Dihitung pada {date} dari {count} jawaban",
       "import": "Dari aplikasi lain, sejak {date}",
       "hand": "Kamu mengaturnya pada {date}",
-      "usual": "Sudah diperiksa dengan {count} jawaban: yang biasa paling cocok untukmu",
+      "checked": "Sudah diperiksa dengan {count} jawaban: yang kamu pakai sekarang paling cocok untukmu",
+      "few": "Baru {count} dari {needed} jawaban",
+      "answers": "Sudah ada {count} jawaban",
+      "now": "Hitung sekarang",
+      "working": "Menghitung…",
+      "failed": "Tidak bisa dihitung. Coba lagi nanti.",
       "back": "Kembali ke ritme biasa",
       "numbers": "Ritme sendiri",
       "numbersAbout": "Tempel di sini parameter FSRS dari Anki atau aplikasi lain: 21 angka untuk FSRS-6, atau 34 untuk FSRS-7.",
@@ -5464,6 +5487,8 @@
       "pause": "Jeda",
       "resume": "Lanjutkan",
       "episode": "Episode {number}",
+      "chapter": "Bab {number}",
+      "video": "Video {number}",
       "paused": "Dijeda",
       "up": "Naikkan",
       "down": "Turunkan",
@@ -5498,9 +5523,17 @@
       },
       "cover": "Kamu akan memahami",
       "coverOf": "{share} kalimatnya",
-      "byEpisode": "Belajar per episode",
-      "byEpisodeAbout": "Pelajari dulu kata-kata dari episode yang akan kamu tonton",
+      "by": {
+        "episode": "Belajar per episode",
+        "episodeAbout": "Pelajari dulu kata-kata dari episode yang akan kamu tonton",
+        "chapter": "Belajar per bab",
+        "chapterAbout": "Pelajari dulu kata-kata dari bab yang akan kamu dengarkan",
+        "video": "Belajar per video",
+        "videoAbout": "Pelajari dulu kata-kata dari video yang akan kamu tonton"
+      },
       "episodeNow": "Episode",
+      "chapterNow": "Bab",
+      "videoNow": "Video",
       "byAniList": "Sesuai AniList kamu",
       "byMal": "Sesuai MyAnimeList kamu",
       "backTo": "{list}: {number}",
@@ -5546,13 +5579,17 @@
       "noWords": "Tidak ada kata seperti itu",
       "toLearn": "{count} untuk dipelajari",
       "episodes": "{count} episode",
+      "chapters": "{count} bab",
+      "videos": "{count} video",
       "kind": {
         "list": "Daftar kata",
         "text": "Teks",
         "collection": "Koleksi",
         "film": "Film",
         "drama": "Drama",
-        "anime": "Anime"
+        "anime": "Anime",
+        "audiobook": "Buku audio",
+        "youtube": "YouTube"
       }
     },
     "new": {
@@ -5568,8 +5605,8 @@
         "kanaAbout": "Hiragana dan katakana",
         "kanji": "Kanji",
         "kanjiAbout": "Menulis atau mengenali",
-        "show": "Serial atau film",
-        "showAbout": "Anime atau live action",
+        "show": "Anime, serial, dan lainnya",
+        "showAbout": "Juga film, YouTube, dan buku audio",
         "list": "Daftar kata",
         "listAbout": "1.500 kata pertama, JLPT, tema",
         "text": "Teksmu sendiri",
@@ -5631,7 +5668,7 @@
         "waiting": "Menunggu Anki-mu…"
       },
       "titles": {
-        "shows": "Serial dan film",
+        "shows": "Judul",
         "lists": "Daftar kata",
         "text": "Teks",
         "sync": "Dek Anki-mu",
@@ -5640,7 +5677,7 @@
         "each": "Yang dipelajari dari masing-masing"
       },
       "where": "Di dek mana?",
-      "emptyHint": "Simpan kata ke dalamnya dari kalimat mana pun, atau tambahkan serial nanti",
+      "emptyHint": "Simpan kata ke dalamnya dari kalimat mana pun, atau tambahkan judul nanti",
       "level": {
         "label": "Levelmu",
         "none": "Mulai dari nol",
@@ -5656,7 +5693,9 @@
       "ready": "{name} sudah siap",
       "added": "Ditambahkan ke {name}",
       "bringing": "Mengambil {name} dari Anki… | Mengambil {count} dek dari Anki…",
-      "remove": "Hapus {name}"
+      "remove": "Hapus {name}",
+      "noneOfKind": "Belum ada judul jenis ini",
+      "kind": "Jenis konten"
     },
     "due": {
       "title": "Akan jatuh tempo",

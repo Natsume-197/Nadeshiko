@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { mdiFire } from '@mdi/js';
+import { historyOf } from '~/utils/studyHistory';
 import { dayNames, mondayOf, type StudyCalendar } from '~/utils/studyStats';
 
 /** The days that the reader studied: how many cards in each one, and how many days in a row they go. */
@@ -11,6 +12,8 @@ const props = defineProps<{
 
 const { t, locale } = useI18n();
 const { formatNumber } = useFormat();
+const router = useRouter();
+const localePath = useLocalePath();
 const isPhone = usePhone();
 
 const weeks = computed(() => (isPhone.value ? 20 : props.wide ? 53 : 26));
@@ -42,6 +45,7 @@ const text = computed(() => {
       :first="mondayOf(today) - (weeks - 1) * 7"
       :weeks="weeks"
       :today="today"
+      @open="router.push(localePath(historyOf({ day: $event })))"
     />
   </StudyPanel>
 </template>

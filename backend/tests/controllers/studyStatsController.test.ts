@@ -157,12 +157,25 @@ describe('the latest answers', () => {
 
     signedIn = users.david;
 
-    expect((await get('/answers', { before })).body).toEqual({ answers: [], more: false });
+    expect((await get('/answers', { before })).body).toEqual({
+      ...{ answers: [], more: false, days: [] },
+      today: expect.any(Number),
+    });
   });
 
   it('refuse what is not an answer or a number', async () => {
     expect((await get('/answers', { before: 'the-last-one' })).status).toBe(400);
     expect((await get('/answers', { limit: 'many' })).status).toBe(400);
+    expect((await get('/answers', { until: 'yesterday' })).status).toBe(400);
+  });
+
+  it('are only the ones that are asked for', async () => {
+    const found = async (query: Record<string, unknown>) =>
+      (await get('/answers', query)).body.answers.map(({ key }: { key: string }) => key);
+
+    expect(await found({ failed: 1 })).toEqual([keyOf(NOMU)]);
+    expect(await found({ q: 'taberu', kana: 'たべる' })).toEqual([keyOf(TABERU)]);
+    expect(await found({ until: 1 })).toEqual([]);
   });
 });
 

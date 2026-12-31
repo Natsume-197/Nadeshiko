@@ -152,11 +152,14 @@ def setup(col: Collection, cards: Iterable[int]) -> dict[str, Any]:
     decks = Counter(col.db.list(f'select case when odid <> 0 then odid else did end from cards where id in {ids2str(cards)}'))
     deck = decks.most_common(1)[0][0]
     preset = col.decks.config_dict_for_deck_id(deck)
-    names = ('fsrsParams6', 'fsrsParams5', 'fsrsWeights', 'desiredRetention', 'new', 'lapse')
+    names = ('fsrsParams7', 'fsrsParams6', 'fsrsParams5', 'fsrsWeights', 'desiredRetention', 'new', 'lapse')
+    # The newest that this Anki knows, by what its presets have a place for: it is the one of a deck nobody has optimised.
+    fsrs = 7 if 'fsrsParams7' in preset else 6
     return {
         'preset': {name: preset.get(name) for name in names} if preset.get('mod') else None,
         'retention': (col.decks.get(deck) or {}).get('desiredRetention'),
         'dayStartHour': col.get_config('rollover', 4),
+        'fsrs': fsrs if col.get_config('fsrs', False) else False,
     }
 
 

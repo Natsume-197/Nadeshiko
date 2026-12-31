@@ -34,8 +34,7 @@ afterEach(() => vi.useRealTimers());
 const global = { components: { NuxtLink: RouterLinkStub }, stubs: { UiBaseIcon: true } };
 async function show(more: Partial<StudyGlance> | null = {}) {
   served = more && { ...glance, ...more };
-  // The header has it twice, for phones and for the rest.
-  const [header] = [mount(HeaderLink, { global }), mount(HeaderLink, { global })];
+  const header = mount(HeaderLink, { global });
   const strip = mount(HomeStrip, { global });
   await flushPromises();
   return { header, strip };

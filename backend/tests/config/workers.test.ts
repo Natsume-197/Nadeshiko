@@ -48,6 +48,11 @@ vi.mock('@app/workers/studyImportQueue', () => ({
   registerStudyImportWorker: vi.fn(),
   STUDY_IMPORT_QUEUE_OPTIONS: { retryLimit: 2, retryDelay: 15 },
 }));
+vi.mock('@app/workers/studyMemoryQueue', () => ({
+  registerStudyMemoryWorker: vi.fn(),
+  STUDY_MEMORY_CRON: '40 * * * *',
+  STUDY_MEMORY_QUEUE_OPTIONS: { retryLimit: 0, retryDelay: 0 },
+}));
 vi.mock('@app/workers/studyReminderQueue', () => ({
   registerStudyReminderWorker: vi.fn(),
   STUDY_REMINDER_CRON: '*/15 * * * *',

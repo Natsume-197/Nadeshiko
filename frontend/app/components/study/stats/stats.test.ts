@@ -32,6 +32,7 @@ vi.stubGlobal('useFormat', () => ({
   formatNumber: (value: number) => value.toLocaleString('en'),
   formatPercent: (value: number) => `${Math.round(value * 1000) / 10}%`,
 }));
+vi.stubGlobal('useRouter', () => ({ push: vi.fn() }));
 vi.stubGlobal('useLocalePath', () => (to: unknown) => to);
 const NuxtLink = { props: ['to'], template: '<a :href="href(to)"><slot /></a>', methods: { href } };
 function href({ path, query }: { path: string; query: Record<string, string> }) {
@@ -136,7 +137,7 @@ describe('the calendar', () => {
   const cell = (box: ReturnType<typeof show>['box'], day: number) => box.find(`[data-mark="${day}"]`);
 
   test('has the days of this year, and those to come in it say nothing', async () => {
-    const { box, says, head, key } = show(Calendar, { history: history() });
+    const { box, says, head, key } = show(Calendar, { history: history(), deck: null });
     expect(head()).toBe('Calendar 12 days in a row 2026');
     expect(says()).toBe('Today · 24 cards');
     expect(cell(box, TODAY).classes()).toContain('is-today');
@@ -151,7 +152,7 @@ describe('the calendar', () => {
   });
 
   test('goes back year by year up to the first answer', async () => {
-    const { box, says } = show(Calendar, { history: history() });
+    const { box, says } = show(Calendar, { history: history(), deck: null });
     const [before, after] = ['before', 'after'].map((way) => box.get(`[data-testid="study-stats-year-${way}"]`));
     expect(after?.attributes('disabled')).toBeDefined();
     await before?.trigger('click');

@@ -11,7 +11,7 @@ import { beginApply, findImport } from '@app/services/study/import/batches';
 import { applyImport } from '@app/services/study/import/bring';
 import { undoImport } from '@app/services/study/import/undo';
 import { saveReviews, undoReview } from '@app/services/study/reviews';
-import { loadStudySettings, updateStudySettings } from '@app/services/study/settings';
+import { loadStudySettings, type StudySettingsPatch, updateStudySettings } from '@app/services/study/settings';
 import { replaceSourceVocabulary } from '@app/services/vocabulary/repository';
 import { VOCAB_STATE } from '@app/services/vocabulary/types';
 import { seedCoreFixtures } from '../../../fixtures/core';
@@ -169,14 +169,53 @@ describe('taking an import back', () => {
     expect(await everything()).toEqual(before);
   });
 
-  it('goes back to the FSRS there was before its weights', async () => {
-    await updateStudySettings(TestDataSource, reader.id, { newPerDay: 15 });
-    const id = await bring(file, { settings: { weights: [...usualWeights(7)] } }, true);
-    expect((await loadStudySettings(TestDataSource, reader.id)).options.fsrs).toBe(7);
+  describe('goes back to the memory there was', () => {
+    const [older, newer] = ([6, 7] as const).map((version) => usualWeights(version).with(2, 3)) as [number[], number[]];
+    const memory = async () => {
+      const { weights, weightsFrom, kept, options } = await loadStudySettings(TestDataSource, reader.id);
+      return { weights, weightsFrom, kept, fsrs: options.fsrs };
+    };
+    const change = (patch: StudySettingsPatch) => updateStudySettings(TestDataSource, reader.id, patch);
 
-    await undo(id);
+    it('with the FSRS of before, and the weights of each one', async () => {
+      await change({ options: { fsrs: 6 } });
+      const before = await memory();
+      const id = await bring(file, { settings: { fsrs: 7, weights: newer } }, true);
+      expect(await memory()).toMatchObject({ weights: newer, weightsFrom: 'import', fsrs: 7 });
 
-    expect(await loadStudySettings(TestDataSource, reader.id)).toMatchObject({ weights: null, options: { fsrs: 6 } });
+      await undo(id);
+      expect(await memory()).toEqual(before);
+    });
+
+    it('with weights that go on being worked out from their answers', async () => {
+      await change({ weights: newer, weightsFrom: 'fit' });
+      const before = await memory();
+      const id = await bring(file, { settings: { newPerDay: 40 } }, true);
+      await undo(id);
+      expect(await memory()).toEqual(before);
+
+      await undo(await bring(file, { settings: { fsrs: 6, weights: older } }, true));
+      expect(await memory()).toEqual(before);
+    });
+
+    it('also when the reader has gone back to the other FSRS by themself', async () => {
+      const id = await bring(file, { settings: { fsrs: 6, weights: older } }, true);
+      await change({ options: { fsrs: 7 } });
+      expect((await memory()).kept).toMatchObject({ 6: { weights: older } });
+
+      await undo(id);
+      expect(await memory()).toEqual({ weights: null, weightsFrom: null, kept: {}, fsrs: 7 });
+    });
+
+    it('but for the weights that there are since', async () => {
+      const id = await bring(file, { settings: { fsrs: 6, weights: older } }, true);
+      const better = older.with(3, 15);
+      await change({ weights: better, weightsFrom: 'fit' });
+      await change({ options: { fsrs: 7 } });
+
+      await undo(id);
+      expect(await memory()).toMatchObject({ weights: null, kept: { 6: { weights: better, weightsFrom: 'fit' } } });
+    });
   });
 
   it('leaves the clock and the settings of one who began to study here with it', async () => {

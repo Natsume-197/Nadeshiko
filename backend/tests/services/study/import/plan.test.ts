@@ -99,9 +99,9 @@ describe('one card of another app', () => {
 
     const { added, schedule } = join([card({ reviews })]);
 
-    expect(added.map((event) => event.interval)).toEqual([2, 13]);
-    expect(schedule).toMatchObject({ state: 'review', intervalDays: 13 });
-    expect(dayOf(schedule)).toBe('2026-12-17');
+    expect(added.map((event) => event.interval)).toEqual([6, 22]);
+    expect(schedule).toMatchObject({ state: 'review', intervalDays: 22 });
+    expect(dayOf(schedule)).toBe('2026-12-26');
   });
 
   it('arrives learned when it comes without its answers', () => {

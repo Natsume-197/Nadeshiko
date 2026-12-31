@@ -303,6 +303,7 @@ import {
   undoWelcomeTest,
 } from '@app/controllers/welcomeController';
 import { getStudyListen } from '@app/controllers/studyListenController';
+import { fitStudyMemory, getStudyMemory } from '@app/controllers/studyMemoryController';
 import { getStudyReminder, patchStudyReminder } from '@app/controllers/studyReminderController';
 import {
   endStudyRounds,
@@ -1064,6 +1065,8 @@ study('post', '/reviews', saveStudyReviews);
 study('post', '/undo', undoStudyReview);
 study('post', '/finish', searchInFlightLimit, finishStudySession);
 study('patch', '/settings', patchStudySettings);
+study('get', '/memory', getStudyMemory);
+study('post', '/memory', fitStudyMemory);
 study('post', '/more', searchInFlightLimit, askForMoreStudyWords);
 study('get', '/reminder', getStudyReminder);
 study('patch', '/reminder', patchStudyReminder);
@@ -1376,6 +1379,9 @@ router.post(
 export function mountRoutes(app: Application): Application {
   app.get('/up', noCache, healthCheck);
 
+  // Before the auth handlers: the session they answer with says whether the reader has Plus.
+  app.use(attachAdminTierPreviewContext);
+
   // Tighter per-IP limit on the auth surface (scoped before the auth handlers).
   app.use('/v1/auth', authRateLimit);
 
@@ -1398,7 +1404,6 @@ export function mountRoutes(app: Application): Application {
   );
   app.all('/v1/auth', noCache, setRouteTemplate('/v1/auth'), invalidateAuthCachesAfterMutation, toNodeHandler(auth));
   app.all('/v1/auth/*splat', noCache, setAuthRoute, invalidateAuthCachesAfterMutation, toNodeHandler(auth));
-  app.use(attachAdminTierPreviewContext);
   app.use('/', router);
   return app;
 }

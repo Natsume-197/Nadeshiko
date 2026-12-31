@@ -35,6 +35,9 @@ const MINUTE = 60_000;
 const DAY = 86_400_000;
 const NOON = Date.parse('2026-12-21T12:00:00Z');
 const context: ReviewContext = { rules: DEFAULT_RULES, seed: '1358280:たべる:reading' };
+/** With FSRS-6, for what is told by its days. */
+const SIX: StudyRules = { ...DEFAULT_RULES, weights: usualWeights(6) };
+const six: ReviewContext = { ...context, rules: SIX };
 
 /** Answers in a row, each when the card is due. */
 function answer(ratings: StudyRating[], from: StudySchedule = newSchedule(), ctx = context): StudySchedule {
@@ -46,8 +49,10 @@ function answer(ratings: StudyRating[], from: StudySchedule = newSchedule(), ctx
 describe('a card between reviews', () => {
   it('leaves the new pile with days when known, and returns in ten minutes when not', () => {
     const known = applyReview(newSchedule(), 3, NOON, context);
-    expect(known).toMatchObject({ state: 'review', intervalDays: 2, reps: 1, lapses: 0 });
-    expect(new Date(known.dueAt).toISOString()).toBe('2026-12-23T04:00:00.000Z');
+    expect(known).toMatchObject({ state: 'review', intervalDays: 6, reps: 1, lapses: 0 });
+    expect(new Date(known.dueAt).toISOString()).toBe('2026-12-27T04:00:00.000Z');
+    // With FSRS-6 it was two.
+    expect(applyReview(newSchedule(), 3, NOON, six).intervalDays).toBe(2);
 
     const failed = applyReview(newSchedule(), 1, NOON, context);
     expect(failed).toMatchObject({ state: 'learning', intervalDays: 0, reps: 1, lapses: 0 });
@@ -106,7 +111,8 @@ describe('a card between reviews', () => {
     for (let i = 0; i < 12; i++) {
       const next = previewReviews(card, Math.max(NOON, card.dueAt), context);
       expect(next[2].intervalDays).toBeLessThanOrEqual(next[3].intervalDays);
-      if (next[3].intervalDays > 0) expect(next[4].intervalDays).toBeGreaterThan(next[3].intervalDays);
+      if (next[3].intervalDays > 0 && next[3].intervalDays < 36_500)
+        expect(next[4].intervalDays).toBeGreaterThan(next[3].intervalDays);
       if (card.state === 'review' && next[3].intervalDays < 36_000) {
         expect(next[3].intervalDays).toBeGreaterThan(card.intervalDays);
       }
@@ -123,9 +129,9 @@ describe('a card between reviews', () => {
 
   it('uses the study day, not 24 hours: a review after midnight is still the same day', () => {
     const evening = Date.parse('2026-12-21T23:50:00Z');
-    const first = applyReview(newSchedule(), 1, evening, context);
-    const afterMidnight = applyReview(first, 3, evening + 20 * MINUTE, context);
-    const sameEvening = applyReview(first, 3, evening + 5 * MINUTE, context);
+    const first = applyReview(newSchedule(), 1, evening, six);
+    const afterMidnight = applyReview(first, 3, evening + 20 * MINUTE, six);
+    const sameEvening = applyReview(first, 3, evening + 5 * MINUTE, six);
     expect(afterMidnight.stability).toBe(sameEvening.stability);
     expect(afterMidnight.dueAt).toBe(sameEvening.dueAt);
   });
@@ -153,26 +159,26 @@ describe('where an interval lands', () => {
   it('never shortens by chance an interval that the model leaves as it was', () => {
     const card = { ...answer([3, 3]), intervalDays: 12, stability: 11.9, difficulty: 9.9 };
     for (let i = 0; i < 40; i++) {
-      const next = applyReview(card, 2, (card.lastReviewAt ?? 0) + DAY, { ...context, seed: `${i}` });
+      const next = applyReview(card, 2, (card.lastReviewAt ?? 0) + DAY, { ...six, seed: `${i}` });
       expect(next.intervalDays).toBeGreaterThanOrEqual(12);
     }
   });
 
   it('without steps, brings a weak card back within hours when its rules say so', () => {
-    const rules = { ...DEFAULT_RULES, learningSteps: [], relearningSteps: [] };
-    expect(applyReview(newSchedule(), 1, NOON, { ...context, rules })).toMatchObject({
+    const rules = { ...SIX, learningSteps: [], relearningSteps: [] };
+    expect(applyReview(newSchedule(), 1, NOON, { ...six, rules })).toMatchObject({
       state: 'review',
       intervalDays: 1,
     });
 
-    const anki = { ...context, rules: { ...rules, asAnki: true } };
+    const anki = { ...six, rules: { ...rules, asAnki: true } };
     const failed = applyReview(newSchedule(), 1, NOON, anki);
     expect(failed).toMatchObject({ state: 'learning', intervalDays: 0 });
     expect((failed.dueAt - NOON) / DAY).toBeCloseTo(0.212, 3);
     expect(applyReview(newSchedule(), 3, NOON, anki)).toMatchObject({ state: 'review', intervalDays: 2 });
 
     // The weights of an older FSRS say nothing of a second answer on the same day.
-    const weights = DEFAULT_RULES.weights.map((weight, i) => (i === 17 || i === 18 ? 0 : weight));
+    const weights = SIX.weights.map((weight, i) => (i === 17 || i === 18 ? 0 : weight));
     const older = { ...anki, rules: { ...anki.rules, weights } };
     expect(applyReview(newSchedule(), 1, NOON, older)).toMatchObject({ state: 'review', intervalDays: 1 });
   });
@@ -282,13 +288,11 @@ describe('where an interval lands', () => {
   const SUNDAY = Date.UTC(2026, 11, 20, 12);
 
   it('leaves a card of their Anki on an easy day when its range has no other', () => {
-    const rules = { ...DEFAULT_RULES, weekdayLoad: [0, 1, 1, 1, 1, 1, 1] };
+    const rules = { ...SIX, weekdayLoad: [0, 1, 1, 1, 1, 1, 1] };
     // Two days from Friday is a Sunday.
     const friday = SUNDAY - 2 * DAY;
-    expect(applyReview(newSchedule(), 3, friday, { ...context, rules }).intervalDays).toBe(1);
-    expect(applyReview(newSchedule(), 3, friday, { ...context, rules: { ...rules, asAnki: true } }).intervalDays).toBe(
-      2,
-    );
+    expect(applyReview(newSchedule(), 3, friday, { ...six, rules }).intervalDays).toBe(1);
+    expect(applyReview(newSchedule(), 3, friday, { ...six, rules: { ...rules, asAnki: true } }).intervalDays).toBe(2);
     const card = learnedSchedule(30, NOON, rules);
     for (let i = 0; i < 60; i++) {
       const next = applyReview(card, 3, card.dueAt, { rules: { ...rules, asAnki: true }, seed: `${i}` });
@@ -303,11 +307,11 @@ describe('where an interval lands', () => {
     ['two days a week', [0, 0, 1, 0, 0, 0, 1], { Tue: 4, Sat: 3 }],
     ['one day a week', [1, 0, 0, 0, 0, 0, 0], { Sun: 7 }],
   ])('brings a new word back on the study day closest to its own: %s', (_, weekdayLoad, expected) => {
-    const rules = { ...DEFAULT_RULES, weekdayLoad };
+    const rules = { ...SIX, weekdayLoad };
     const names = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
     const given = Object.keys(expected).map((name) => {
       const at = SUNDAY + names.indexOf(name) * DAY;
-      return [name, applyReview(newSchedule(at), 3, at, { ...context, rules }).intervalDays];
+      return [name, applyReview(newSchedule(at), 3, at, { ...six, rules }).intervalDays];
     });
     expect(Object.fromEntries(given)).toEqual(expected);
   });
@@ -451,9 +455,8 @@ describe('moving the cards a reader already has', () => {
   });
 
   it('brings cards sooner for a higher retention, later for a lower one', () => {
-    const card = learnedSchedule(100, NOON, DEFAULT_RULES);
-    const under = (retention: number) =>
-      intervalUnder(card, learned, { ...context, rules: { ...DEFAULT_RULES, retention } });
+    const card = learnedSchedule(100, NOON, SIX);
+    const under = (retention: number) => intervalUnder(card, learned, { ...six, rules: { ...SIX, retention } });
     expect(under(0.95)).toBeGreaterThanOrEqual(35);
     expect(under(0.95)).toBeLessThanOrEqual(50);
     expect(under(0.8)).toBeGreaterThan(250);
@@ -471,14 +474,14 @@ describe('moving the cards a reader already has', () => {
   });
 
   it('takes a short interval to the quieter side of a rest day', () => {
-    const card = answer([3]);
+    const card = answer([3], newSchedule(), six);
     const today = studyDayOf(NOON, 'UTC', 4);
     const weekdayLoad = [1, 1, 1, 1, 1, 1, 1];
     weekdayLoad[studyWeekday(today + card.intervalDays)] = 0;
     const under = (busy: number) =>
       intervalUnder(card, learned, {
-        ...context,
-        rules: { ...DEFAULT_RULES, weekdayLoad },
+        ...six,
+        rules: { ...SIX, weekdayLoad },
         load: (day) => (day === today + busy ? 30 : 0),
       });
     expect(card.intervalDays).toBe(2);

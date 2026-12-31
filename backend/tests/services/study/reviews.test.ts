@@ -184,7 +184,7 @@ describe('saving answers', () => {
   });
 
   it('says nothing changed for the vocabulary while a word stays in the same state', async () => {
-    await save(knew(TABERU, now - 3 * DAY));
+    await save(knew(TABERU, now - DAY));
 
     expect((await save(knew(TABERU, now))).vocabularyChanged).toBe(false);
   });

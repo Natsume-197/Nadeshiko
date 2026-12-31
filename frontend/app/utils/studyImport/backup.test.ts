@@ -93,6 +93,7 @@ test('a new card has no date, and one relearnt is being learnt', () => {
 test('brings the way they had it set up', () => {
   const file = backup([exportedCard()]);
   const usual = {
+    fsrs: 7,
     weights: undefined,
     retention: 0.9,
     dayStartHour: 5,

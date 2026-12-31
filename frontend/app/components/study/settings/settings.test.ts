@@ -139,6 +139,9 @@ const files = markRaw({
   cancel: vi.fn(),
 });
 
+/** The answers there are to work their pace out from, and whether that goes on now. */
+const memory = markRaw({ answers: ref<number | null>(null), working: ref(false), workOut: vi.fn() });
+
 /** A card in a design of the community. */
 const Design = defineComponent({
   props: ['template'],
@@ -175,6 +178,8 @@ beforeEach(() => {
   answers = {};
   for (const one of [files.working, files.ready, files.failed]) one.value = null;
   files.missing.value = 0;
+  Object.assign(memory.answers, { value: null });
+  memory.working.value = false;
   vi.clearAllMocks();
 });
 
@@ -214,6 +219,7 @@ describe('the page', () => {
             settings: props.settings,
             decks,
             files: files as never,
+            memory,
             pace,
             onSave: (patch) => emit('save', patch),
             onOpen: (part) => emit('open', part),
@@ -235,6 +241,7 @@ describe('the page', () => {
     ['study-set-new-place', 'Before the reviews', { options: { newPlace: 'first' } }],
     ['study-set-order', 'Hardest first', { options: { order: 'hardest' } }],
     ['study-set-paused-wait', null, { options: { pausedWait: true } }],
+    ['study-set-fsrs', 'FSRS-6', { options: { fsrs: 6 } }],
     ['study-set-memory', null, { options: { autoFit: false } }],
     ['study-set-buttons-4', null, { options: { buttons: 4 } }],
     ['study-set-waits', null, { options: { waits: false } }],
@@ -255,6 +262,85 @@ describe('the page', () => {
     await nextTick();
     await change(page, id, to);
     expect(saved(page)).toEqual([patch]);
+  });
+
+  describe('the dates that fit their memory', () => {
+    const weights = [...usualWeights(6)].map((one) => one + 0.01);
+    const own = (weightsFrom: StudySettings['weightsFrom'], more: Partial<StudySettings> = {}) =>
+      settings({ weights, weightsFrom, weightsAt: NOON, ...more });
+    /** What it says, and whether it can be worked out now. The button is there in any case. */
+    const line = (now: StudySettings, answers: number | null) => {
+      memory.answers.value = answers;
+      const page = render(now);
+      return [read(page, 'study-memory-state'), !(at(page, 'study-memory-now').element as HTMLButtonElement).disabled];
+    };
+    const later = NOON + 60_000;
+
+    test.each<[string, StudySettings, number, string]>([
+      ['with none yet', settings(), 0, '0 of 400 answers so far'],
+      ['with almost enough', settings(), 399, '399 of 400 answers so far'],
+      [
+        'checked, and many gone since then',
+        settings({ weightsReviews: 1240, weightsLookedAt: NOON }),
+        120,
+        '120 of 400 answers so far',
+      ],
+      ['of an import with few', own('import'), 120, 'From the other app, since 2026-03-10 · 120 of 400 answers so far'],
+    ])('%s: the button is locked, and it says why', (_which, now, answers, text) => {
+      expect(line(now, answers)).toEqual([text, false]);
+    });
+
+    test.each<[string, StudySettings, number, string]>([
+      ['with just enough', settings(), 400, '400 answers so far'],
+      [
+        'checked, and none better',
+        settings({ weightsReviews: 1240, weightsLookedAt: NOON }),
+        1300,
+        'Checked with 1,240 answers: the one you have suits you best',
+      ],
+      [
+        'worked out',
+        own('fit', { weightsReviews: 1240, weightsLookedAt: NOON }),
+        1240,
+        'Worked out on 2026-03-10 from 1,240 answers',
+      ],
+      ['of an import', own('import'), 1240, 'From the other app, since 2026-03-10'],
+      ['typed by hand', own('hand'), 1240, 'You set it on 2026-03-10'],
+      [
+        'typed by hand, and none better',
+        own('hand', { weightsReviews: 1240, weightsLookedAt: later }),
+        1240,
+        'Checked with 1,240 answers: the one you have suits you best',
+      ],
+    ])('%s: it says so, and it can be worked out now', (_which, now, answers, text) => {
+      expect(line(now, answers)).toEqual([text, true]);
+      // It is asked for in the same way by whoever does not have it done by itself.
+      expect(line({ ...now, options: { ...now.options, autoFit: false } }, answers)).toEqual([text, true]);
+    });
+
+    test('until it is known how many answers there are, it says what it can', () => {
+      expect(line(settings(), null)).toEqual(['', false]);
+      expect(line(own('hand'), null)).toEqual(['You set it on 2026-03-10', false]);
+    });
+
+    test('it is worked out with a press, and says so meanwhile', async () => {
+      memory.answers.value = 1240;
+      const page = render();
+      const button = at(page, 'study-memory-now');
+      (button.element as HTMLElement).focus();
+      await button.trigger('click');
+      expect(memory.workOut).toHaveBeenCalledOnce();
+      // The button is locked meanwhile, and who was on it goes to what it says.
+      expect(document.activeElement).toBe(at(page, 'study-memory-state').element);
+
+      memory.working.value = true;
+      await nextTick();
+      expect([read(page, 'study-memory-state'), button.attributes()]).toEqual([
+        'Working it out…',
+        expect.objectContaining({ disabled: '' }),
+      ]);
+      expect(at(page, 'study-memory-state').attributes('role')).toBe('status');
+    });
   });
 
   test('a number is typed from nothing where a name was chosen', async () => {
@@ -398,7 +484,7 @@ describe('the page', () => {
       expect(slow[0]?.time).toBeGreaterThan(usual[0]?.time as number);
       // Hours go with their minutes, and no number is parted from its unit where there is little room.
       const slower = await compare(settings(), { pace: { ...USUAL_PACE, review: 60 } });
-      expect(at(slower, 'study-goal-95').text()).toMatch(/1\u00a0hr \d+\u00a0min/);
+      expect(at(slower, 'study-goal-95').text()).toMatch(/\d\u00a0hr \d+\u00a0min/);
 
       const limit = usual[4]?.reviews as number;
       const page = await compare(withOptions({ maxReviews: limit }));
@@ -610,7 +696,6 @@ describe('the windows', () => {
     ['slipping', 'study-set-fails', '3', { failsToday: 3 }],
     ['advanced', 'study-set-longest', '6 months', { longestWait: 183 }],
     ['advanced', 'study-set-learn-ahead', '0', { learnAhead: 0 }],
-    ['advanced', 'study-set-fsrs', 'FSRS-7', { fsrs: 7 }],
     ['breaks', 'study-set-rest', '50', { restEvery: 50 }],
     ['breaks', 'study-set-show-after', '12', { showAfter: 12 }],
     ['breaks', 'study-set-fail-unshown', null, { failUnshown: true }, { showAfter: 8 }],
@@ -850,28 +935,17 @@ describe('the windows', () => {
     const own = (weightsFrom: StudySettings['weightsFrom']) =>
       settings({ weights, weightsFrom, weightsAt: NOON, weightsReviews: 1240 });
 
-    test.each([
-      ['their own', own('fit'), 'Worked out on 2026-03-10 from 1,240 answers'],
-      ['the one of an import', own('import'), 'From the other app, since 2026-03-10'],
-      ['one they typed', own('hand'), 'You set it on 2026-03-10'],
-    ])('with %s it says so, and how to go back for good', async (_which, now, text) => {
-      const { page, open, patches } = render(now);
+    test.each(['fit', 'import', 'hand'] as const)('with one of %s they can go back for good', async (from) => {
+      const { page, open, patches } = render(own(from));
       await open('advanced');
-      expect(page.text()).toContain(text);
       await change(page, 'study-memory-back', null);
       expect(patches()).toEqual([{ weights: null, options: { autoFit: false } }]);
     });
 
-    test('with the usual one it says what it was checked with, once it has been and while it is on', async () => {
-      const isOffered = async (now: StudySettings) => {
-        const { page, open } = render(now);
-        await open('advanced');
-        expect(at(page, 'study-memory-back').exists()).toBe(false);
-        return page.text().includes('Checked with 1,240 answers: the usual one suits you best');
-      };
-      expect(await isOffered(settings({ weightsReviews: 1240 }))).toBe(true);
-      expect(await isOffered(withOptions({ autoFit: false }, { weightsReviews: 1240 }))).toBe(false);
-      expect(await isOffered(settings())).toBe(false);
+    test('with the usual one there is nowhere to go back to', async () => {
+      const { page, open } = render();
+      await open('advanced');
+      expect(at(page, 'study-memory-back').exists()).toBe(false);
     });
 
     test.each([

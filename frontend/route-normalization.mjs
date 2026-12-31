@@ -42,6 +42,7 @@ const STATIC_PAGES = new Set([
   '/study',
   '/study/review',
   '/study/cards',
+  '/study/history',
   '/study/stats',
   '/study/settings',
   '/study/import',

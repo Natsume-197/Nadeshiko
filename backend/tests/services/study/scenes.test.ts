@@ -289,6 +289,16 @@ describe('picking scenes', () => {
     expect(search?.query.function_score.query.bool.must_not).toContainEqual(spoiler);
   });
 
+  it('looks among every kind of title: those of YouTube have their picture and sound too', async () => {
+    msearch.mockResolvedValue({ responses: [sampled([])] });
+
+    await pickScenes(db, [request()], reader());
+
+    const { filter, must_not } = msearch.mock.lastCall?.[0].searches[1].query.function_score.query.bool ?? {};
+    expect(filter).toContainEqual({ terms: { category: ['ANIME', 'JDRAMA', 'YOUTUBE', 'AUDIOBOOK'] } });
+    expect(JSON.stringify(must_not)).not.toContain('category');
+  });
+
   it('prefers a sentence that has the word as it is written, unless it is much harder to follow', async () => {
     readable({ 1: TABERU, 2: TABERU, 3: TABERU });
     const first = async (...hits: Parameters<typeof sampled>[0]) => {

@@ -16,6 +16,8 @@ importedByNuxt(newDeck, pickedMark, statsRequest);
 vi.stubGlobal('useI18n', () => studyI18n);
 vi.stubGlobal('useFormat', () => ({ formatNumber: String }));
 const isPhone = ref(false);
+vi.stubGlobal('useRouter', () => ({ push: vi.fn() }));
+vi.stubGlobal('useLocalePath', () => (to: unknown) => to);
 vi.stubGlobal('usePhone', () => isPhone);
 /** 10 March 2026, a Tuesday. */
 const TODAY = 20_522;

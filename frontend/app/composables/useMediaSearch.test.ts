@@ -1,6 +1,7 @@
 import { describe, test, expect, beforeEach, afterEach, vi } from 'vitest';
 import { flushPromises } from '@vue/test-utils';
-import { nextTick } from 'vue';
+import type { Category } from '@brigadasos/nadeshiko-sdk';
+import { nextTick, ref } from 'vue';
 
 /** Share one debounced lookup on /user/media and distinguish failure from no matches. */
 const sdk = { searchMedia: vi.fn() };
@@ -252,4 +253,37 @@ describe('a search that FAILED', () => {
 
     expect(search.failed.value).toBe(false);
   });
+});
+
+test('looks among the kinds it is given, and again when they change', async () => {
+  const kinds = ref<Category[]>(['ANIME', 'JDRAMA']);
+  const search = useMediaSearch('k', () => kinds.value);
+  await type(search, 'oshi');
+  expect(sdk.searchMedia).toHaveBeenLastCalledWith({
+    query: 'oshi',
+    take: 25,
+    filters: { category: ['ANIME', 'JDRAMA'] },
+  });
+  // Nothing of the old kind stays while the new one is looked for.
+  kinds.value = ['AUDIOBOOK'];
+  await nextTick();
+  expect([search.results.value, search.loading.value]).toEqual([[], true]);
+  sdk.searchMedia.mockResolvedValue({ media: [media('book')] });
+  vi.advanceTimersByTime(DEBOUNCE_MS);
+  await flushPromises();
+  expect(sdk.searchMedia).toHaveBeenLastCalledWith({ query: 'oshi', take: 25, filters: { category: ['AUDIOBOOK'] } });
+  expect(search.results.value).toEqual([media('book')]);
+});
+
+test('an answer for a kind they have left is not shown', async () => {
+  const kinds = ref<Category[]>(['ANIME']);
+  const search = useMediaSearch('k', () => kinds.value);
+  let answer: (found: object) => void = () => {};
+  sdk.searchMedia.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
+  await type(search, 'oshi');
+  kinds.value = ['YOUTUBE'];
+  await nextTick();
+  answer({ media: [media('late')] });
+  await flushPromises();
+  expect([search.results.value, search.searched.value]).toEqual([[], '']);
 });

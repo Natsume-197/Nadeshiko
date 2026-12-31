@@ -4,18 +4,15 @@ import { AppDataSource } from '@config/database';
 import { InvalidRequestError } from '@app/errors';
 import { assertUser } from '@app/middleware/authentication';
 import { readBoundedInt } from '@app/controllers/readRequestInt';
-import { assertReader, bodyOf, isUuid, localeOf, readId, settingsFor } from '@app/controllers/studyRequest';
+import { assertReader, bodyOf, isUuid, localeOf, readId, settingsFor, textOf } from '@app/controllers/studyRequest';
+import { answerPage, isLoggedId } from '@app/services/study/answers';
 import { cardStats } from '@app/services/study/cardStats';
 import { type OnlyDeck, onlyDeck } from '@app/services/study/decks';
 import { forgetHistory, rememberHistory } from '@app/services/study/forget';
-import {
-  isLoggedId,
-  latestAnswers,
-  studyCalendar,
-  studyHistory,
-  studyStats,
-  wordsKnown,
-} from '@app/services/study/stats';
+import { studyCalendar, studyHistory, studyStats, wordsKnown } from '@app/services/study/stats';
+
+/** Of what is looked for in the history. */
+const MAX_SEARCH = 100;
 
 /** What the reader's answers add up to (task 73), in all their decks or in the one that they ask for. */
 
@@ -81,14 +78,19 @@ export async function getStudyWordsKnown(req: Request, res: Response): Promise<v
   res.json(await wordsKnown(AppDataSource, user.id, await settingsFor(user.id, timeZone), range, only));
 }
 
+/** The history: every answer, the newest first, or those that a search, a deck or `failed` leaves. `until` is the study day
+ * to begin at. */
 export async function listStudyAnswers(req: Request, res: Response): Promise<void> {
   const user = assertUser(req);
-  const { before = null } = req.query;
+  const { before = null, until, failed, q, kana, deck, timeZone, locale } = req.query;
   const limit = readBoundedInt(req.query.limit, { fallback: 30, min: 1, max: 100 });
+  const day = until === undefined ? null : readBoundedInt(until, { fallback: 0, min: 0, max: 100_000 });
   if (limit === null || (before !== null && !isUuid(before) && !isLoggedId(before))) {
     throw new InvalidRequestError('limit must be a whole number and before the id of an answer');
   }
-  const only = await readDeck(user.id, req.query.deck);
-  const asked = { before, limit, locale: localeOf(req.query.locale) };
-  res.json(await latestAnswers(AppDataSource, user.id, asked, only));
+  if (until !== undefined && day === null) throw new InvalidRequestError('until must be the number of a day');
+  const only = await readDeck(user.id, deck);
+  const search = { q: textOf(q, MAX_SEARCH) ?? '', kana: textOf(kana, MAX_SEARCH) ?? null };
+  const asked = { before, until: day, limit, failed: failed === '1', ...search, locale: localeOf(locale) };
+  res.json(await answerPage(AppDataSource, user.id, await settingsFor(user.id, timeZone), asked, only));
 }

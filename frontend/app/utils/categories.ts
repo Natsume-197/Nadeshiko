@@ -17,6 +17,9 @@ export const CATEGORY_SLUGS: readonly string[] = Object.keys(CATEGORY_API_MAPPIN
 /** Every category the corpus has, in tab order. */
 export const ALL_CATEGORIES: readonly Category[] = Object.values(CATEGORY_API_MAPPING);
 
+/** What is watched as a show: anime and live action. */
+export const SHOW_CATEGORIES: readonly Category[] = ['ANIME', 'JDRAMA'];
+
 export const CATEGORY_SLUG_BY_API: Record<Category, string> = Object.fromEntries(
   Object.entries(CATEGORY_API_MAPPING).map(([slug, category]) => [category, slug]),
 ) as Record<Category, string>;

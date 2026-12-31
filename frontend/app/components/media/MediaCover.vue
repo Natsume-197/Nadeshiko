@@ -1,9 +1,7 @@
 <script setup lang="ts">
-import type { Media } from '@brigadasos/nadeshiko-sdk';
-
 const props = withDefaults(
   defineProps<{
-    media: Pick<Media, 'category' | 'coverUrl'>;
+    media: { category?: string; coverUrl: string };
     alt?: string;
   }>(),
   {

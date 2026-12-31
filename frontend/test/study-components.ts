@@ -7,7 +7,7 @@ const files = import.meta.glob<Component>(
   [
     '../app/components/study/{Amount,Area,Bars,Default,Group,Heat,Line,MovedDays,Panel,PlusMark,PlusNote,Radio,SearchBox,Segments,SelectOther}.vue',
     '../app/components/study/{Slider,Stepper,Switch,Window}.vue',
-    '../app/components/study/{card,cards,decks,home,import,new,rounds,settings,source,stats}/*.vue',
+    '../app/components/study/{card,cards,decks,history,home,import,new,rounds,settings,source,stats}/*.vue',
   ],
   { eager: true, import: 'default' },
 );

@@ -7,8 +7,6 @@
     "shows": {
       "title": "どんな作品が好きですか？",
       "subtitle": "理解したい作品を選んでください。その単語がデッキに入ります。",
-      "kind": "コンテンツの種類",
-      "all": "すべて",
       "chosen": "{count}作品で続ける",
       "easiest": "いちばん易しい作品から始める"
     },
@@ -4443,7 +4441,7 @@
         "schoolAbout": "小1〜小6、中学校と常用漢字2,136字",
         "more": "コース・その他のリスト",
         "moreAbout": "WaniKani、RTK、KLC、JPDB、頻度・画数別",
-        "mediaAbout": "アニメ・ドラマ・映画に出てくる漢字",
+        "mediaAbout": "アニメ、映画、オーディオブックなどに出てくる漢字",
         "customAbout": "好きな漢字を貼り付けるか入力する"
       }
     },
@@ -4769,7 +4767,9 @@
       "sourceEpisode": "この単語を学習する",
       "sourceTitle": "作品全体を学習する",
       "open": "開く",
-      "resumed": "{word}がまた復習に出ます"
+      "resumed": "{word}がまた復習に出ます",
+      "sourceBook": "オーディオブック全体を学習する",
+      "sourceChannel": "チャンネル全体を学習する"
     },
     "history": {
       "title": "復習履歴",
@@ -4999,6 +4999,28 @@
       "remove": "カードを削除",
       "without": "「{name}」を外す"
     },
+    "answers": {
+      "show": "カードか履歴",
+      "cards": "カード",
+      "title": "履歴",
+      "search": "履歴を検索",
+      "which": "表示する回答",
+      "all": "すべて",
+      "failed": "不正解",
+      "day": "日付",
+      "anyDay": "今日に戻る",
+      "answers": "{count}件の回答",
+      "missed": "不正解{count}件",
+      "more": "もっと見る",
+      "empty": {
+        "title": "まだ回答がありません",
+        "about": "最初のカードを復習すると、ここに表示されます。"
+      },
+      "none": {
+        "title": "当てはまる回答はありません",
+        "clear": "すべての回答を表示"
+      }
+    },
     "stats": {
       "range": {
         "label": "期間",
@@ -5007,10 +5029,6 @@
       "empty": {
         "title": "まだ何もありません",
         "about": "最初の単語を復習すると、どれくらい覚えているか、次に何を復習するかがここでわかります。"
-      },
-      "latest": {
-        "title": "最近の答え",
-        "more": "もっと見る"
       },
       "failed": "読み込めませんでした",
       "deck": "デッキ",
@@ -5311,7 +5329,12 @@
       "fit": "{date}に{count}回の回答から計算",
       "import": "別のアプリから引き継ぎ（{date}）",
       "hand": "{date}に自分で設定",
-      "usual": "{count}回の回答で確認：標準のペースがいちばん合っています",
+      "checked": "{count}回の回答で確認：今のペースがいちばん合っています",
+      "few": "これまでの回答：{count}／{needed}回",
+      "answers": "これまでの回答：{count}回",
+      "now": "今すぐ計算",
+      "working": "計算中…",
+      "failed": "計算できませんでした。しばらくしてからもう一度お試しください。",
       "back": "標準のペースに戻す",
       "numbers": "自分で決めたペース",
       "numbersAbout": "Ankiなどのアプリに表示されるFSRSのパラメータをここに貼り付けます。FSRS-6なら21個、FSRS-7なら34個の数値です。",
@@ -5464,6 +5487,8 @@
       "pause": "一時停止",
       "resume": "再開",
       "episode": "エピソード{number}",
+      "chapter": "第{number}章",
+      "video": "動画{number}",
       "paused": "停止中",
       "up": "上へ移動",
       "down": "下へ移動",
@@ -5498,9 +5523,17 @@
       },
       "cover": "理解できる文",
       "coverOf": "{share}",
-      "byEpisode": "エピソードごとに学習",
-      "byEpisodeAbout": "次に見るエピソードの単語から学びます",
+      "by": {
+        "episode": "エピソードごとに学習",
+        "episodeAbout": "次に見るエピソードの単語から学びます",
+        "chapter": "章ごとに学習",
+        "chapterAbout": "次に聴く章の単語から学びます",
+        "video": "動画ごとに学習",
+        "videoAbout": "次に見る動画の単語から学びます"
+      },
       "episodeNow": "エピソード",
+      "chapterNow": "章",
+      "videoNow": "動画",
       "byAniList": "AniListに合わせています",
       "byMal": "MyAnimeListに合わせています",
       "backTo": "{list}：{number}",
@@ -5546,13 +5579,17 @@
       "noWords": "当てはまる単語がありません",
       "toLearn": "学ぶのは{count}語",
       "episodes": "全{count}話",
+      "chapters": "全{count}章",
+      "videos": "動画{count}本",
       "kind": {
         "list": "単語リスト",
         "text": "テキスト",
         "collection": "コレクション",
         "film": "映画",
         "drama": "ドラマ",
-        "anime": "アニメ"
+        "anime": "アニメ",
+        "audiobook": "オーディオブック",
+        "youtube": "YouTube"
       }
     },
     "new": {
@@ -5568,8 +5605,8 @@
         "kanaAbout": "ひらがなとカタカナ",
         "kanji": "漢字",
         "kanjiAbout": "書き取りと意味の確認",
-        "show": "アニメ・ドラマ・映画",
-        "showAbout": "作品に出てくる単語",
+        "show": "アニメ・ドラマなど",
+        "showAbout": "映画、YouTube、オーディオブックも",
         "list": "単語リスト",
         "listAbout": "最初の1,500語、JLPT、テーマ別",
         "text": "自分のテキスト",
@@ -5631,7 +5668,7 @@
         "waiting": "Ankiを待っています…"
       },
       "titles": {
-        "shows": "アニメ・ドラマ・映画",
+        "shows": "作品",
         "lists": "単語リスト",
         "text": "テキスト",
         "sync": "Ankiのデッキ",
@@ -5656,7 +5693,9 @@
       "ready": "{name}の準備ができました",
       "added": "{name}に追加しました",
       "bringing": "Ankiから{name}を取り込んでいます… | Ankiから{count}個のデッキを取り込んでいます…",
-      "remove": "{name}を外す"
+      "remove": "{name}を外す",
+      "noneOfKind": "この種類の作品はまだありません",
+      "kind": "コンテンツの種類"
     },
     "due": {
       "title": "今後の復習予定",

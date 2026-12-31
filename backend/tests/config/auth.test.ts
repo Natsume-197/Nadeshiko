@@ -1,7 +1,9 @@
-import { describe, expect, it, vi } from 'vitest';
-import { ApiPermission, UserRoleType } from '@app/models';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { ApiPermission, PatreonConnection, Tier, UserRoleType } from '@app/models';
+import { invalidatePatreonQuotaCache, invalidateTierCache } from '@app/services/quota/effectiveQuota';
 import { config, type AppConfig } from '@config/config';
 import { logger } from '@config/log';
+import { ADMIN_TIER_PREVIEW_COOKIE, attachAdminTierPreviewContext } from '@app/services/admin/tierPreview';
 import { auth } from '@config/auth';
 import {
   BETTER_AUTH_API_PERMISSION_RESOURCE,
@@ -120,6 +122,25 @@ describe('resolveGrantableApiPermissions', () => {
 });
 
 describe('enrichSessionUser', () => {
+  const forget = () => {
+    invalidateTierCache();
+    for (const id of [9, 10, 11]) invalidatePatreonQuotaCache(id);
+  };
+
+  beforeEach(() => {
+    forget();
+    vi.spyOn(Tier, 'find').mockResolvedValue([
+      { id: 'free', patreonTierId: null, features: [] },
+      { id: 'plus', patreonTierId: '22710324', features: ['smart-search'] },
+    ] as unknown as Tier[]);
+    vi.spyOn(PatreonConnection, 'findOne').mockResolvedValue(null);
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    forget();
+  });
+
   it('adds role and preferences from database user', async () => {
     const findUserById = vi.fn(async () => ({ role: UserRoleType.ADMIN, preferences: { locale: 'ja' } }) as any);
     const user = await enrichSessionUser({ id: '9', email: 'u@test.local' }, findUserById as any);
@@ -160,6 +181,37 @@ describe('enrichSessionUser', () => {
     const user = await enrichSessionUser({ id: '11' }, findUserById as any);
 
     expect(user.preferences).toEqual({});
+  });
+
+  it('says whether the reader has Plus', async () => {
+    const as = (role: UserRoleType, tierId: string | null = null) =>
+      vi.fn(async () => ({ role, tierId, preferences: null }) as any) as any;
+
+    expect(await enrichSessionUser({ id: '11' }, as(UserRoleType.USER))).toMatchObject({ hasPlus: false });
+    expect(await enrichSessionUser({ id: '11' }, as(UserRoleType.USER, 'plus'))).toMatchObject({ hasPlus: true });
+    expect(await enrichSessionUser({ id: '11' }, as(UserRoleType.ADMIN))).toMatchObject({ hasPlus: true });
+
+    vi.mocked(PatreonConnection.findOne).mockResolvedValue({
+      patronStatus: 'active_patron',
+      entitledTierIds: ['22710324'],
+      membershipCheckedAt: new Date(),
+    } as PatreonConnection);
+    forget();
+    expect(await enrichSessionUser({ id: '11' }, as(UserRoleType.USER))).toMatchObject({ hasPlus: true });
+  });
+
+  it('follows the tier an admin is trying, but not inside the account of somebody else', async () => {
+    const findUserById = vi.fn(async () => ({ role: UserRoleType.ADMIN, tierId: null, preferences: null }) as any);
+    const read = (impersonatedBy?: string) =>
+      new Promise((resolve, reject) => {
+        const req = { headers: { cookie: `${ADMIN_TIER_PREVIEW_COOKIE}=free` } } as any;
+        attachAdminTierPreviewContext(req, {} as any, () => {
+          enrichSessionUser({ id: '11' }, findUserById as any, impersonatedBy).then(resolve, reject);
+        });
+      });
+
+    expect(await read()).toMatchObject({ hasPlus: false });
+    expect(await read('1')).toMatchObject({ hasPlus: true });
   });
 });
 

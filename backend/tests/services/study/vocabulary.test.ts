@@ -52,7 +52,7 @@ describe('the vocabulary profile', () => {
   });
 
   it('is not written again while no word changes state, so searches keep their results', async () => {
-    await saveReviews(TestDataSource, reader.id, [knew(TABERU, now - 3 * DAY)]);
+    await saveReviews(TestDataSource, reader.id, [knew(TABERU, now - DAY)]);
     await sync();
     const before = await revision();
 

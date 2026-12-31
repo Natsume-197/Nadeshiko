@@ -6,7 +6,8 @@ import { cardHistories } from '@app/services/study/export';
 import { clearForgotten, forgetHistory, rememberHistory } from '@app/services/study/forget';
 import { saveReviews } from '@app/services/study/reviews';
 import { loadStudySettings, todayOf } from '@app/services/study/settings';
-import { latestAnswers, studyCalendar, studyStats, wordsKnown } from '@app/services/study/stats';
+import { answerPage } from '@app/services/study/answers';
+import { studyCalendar, studyStats, wordsKnown } from '@app/services/study/stats';
 import { seedCoreFixtures } from '../../fixtures/core';
 import { setupTestSuite, TestDataSource } from '../../helpers/setup';
 import {
@@ -37,7 +38,7 @@ const calendar = async (user = reader) => {
 const NOTHING = { since: null, streak: 0, answers: 0 };
 const latest = async () => {
   const asked = { before: null, limit: 9, locale: 'en' } as const;
-  return (await latestAnswers(TestDataSource, reader.id, asked)).answers.map(({ key }) => key);
+  return (await answerPage(TestDataSource, reader.id, await settings(), asked)).answers.map(({ key }) => key);
 };
 const cardOf = async (word: typeof TABERU) => {
   const card = (await loadCardsByKey(TestDataSource, reader.id, [keyOf(word)])).get(keyOf(word));
@@ -126,7 +127,7 @@ describe('clearing all the history', () => {
     expect(await latest()).toEqual([]);
     // What is known stays known.
     const { points } = await wordsKnown(TestDataSource, reader.id, await settings(), 30);
-    expect(points.at(-1)?.known).toBe(1);
+    expect(points.at(-1)?.known).toBe(2);
 
     await rememberHistory(TestDataSource, reader.id, at);
     expect(await calendar()).toMatchObject({ answers: 5 });

@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { studyDayOf } from '@brigadasos/nadeshiko-shared/studyDay';
-import { ankiDeckServer, deckCard, deckView, deckWith } from '../../test/anki-deck-server';
+import { ANKI_RULES, ankiDeckServer, deckCard, deckView, deckWith } from '../../test/anki-deck-server';
 import { fetchFrom } from '../../test/fetch-from';
 import { DAY, NOON, RULES, reviewSchedule, settings, studyCard, studyDeck } from '../../test/study-fixtures';
 import { StudyServer } from '../../test/study-server';
@@ -68,15 +68,15 @@ const asked = (path: string) => server.seen.filter((request) => request.path ===
 
 describe('the cards', () => {
   test('come in the order of Anki, each with its own rules, styles and files', async () => {
-    const patient = { ...RULES, retention: 0.8 };
-    server.rules = [RULES, patient];
+    const patient = { ...ANKI_RULES, retention: 0.8 };
+    server.rules = [ANKI_RULES, patient];
     server.cards[1] = deckCard(2, { rules: 1, schedule: reviewSchedule({ dueAt: NOON - DAY }) });
     const { ankiCard, answer, key } = await open();
     expect(ankiCard.value).toMatchObject({
       key: '1',
       styles: '<style>.card { color: teal }</style>',
       folder: 'https://cards.test/d/pass-1/',
-      rules: RULES,
+      rules: ANKI_RULES,
     });
     await answer(3);
     expect(ankiCard.value).toMatchObject({ key: '2', rules: patient });
@@ -137,7 +137,7 @@ describe('the answers', () => {
   });
 
   test('a card in a step of minutes comes back today, and one in a step of a day does not', async () => {
-    server.rules = [{ ...RULES, relearningSteps: [5, 24 * 60] }];
+    server.rules = [{ ...ANKI_RULES, relearningSteps: [5, 24 * 60] }];
     const { answer, key, status, ankiDeck } = await open();
     await answer(1);
     await answer(3);

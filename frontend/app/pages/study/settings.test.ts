@@ -1,9 +1,10 @@
 // @vitest-environment happy-dom
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils';
+import { usualWeights } from '@brigadasos/nadeshiko-shared/fsrs';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { reactive, ref } from 'vue';
 import { importedByNuxt, studyComponents, studyStubs } from '../../../test/study-components';
-import { settings, studyDeck, summary } from '../../../test/study-fixtures';
+import { NOON, settings, studyDeck, summary } from '../../../test/study-fixtures';
 import { studyI18n, studyI18nPlugin } from '../../../test/study-i18n';
 import * as cardProfiles from '~/composables/useCardProfiles';
 import * as catchUpPaces from '~/composables/useCatchUpPaces';
@@ -16,7 +17,8 @@ import * as study from '~/composables/useStudy';
 import * as studyChoices from '~/composables/useStudyChoices';
 import * as studyDecks from '~/composables/useStudyDecks';
 import * as studyDevice from '~/composables/useStudyDevice';
-import type { StudySettings } from '~/utils/study';
+import * as studyMemory from '~/composables/useStudyMemory';
+import type { StudyMemory, StudySettings } from '~/utils/study';
 import Settings from './settings.vue';
 
 /** The settings with their real state, windows and texts; only the server is a double. */
@@ -27,13 +29,17 @@ vi.mock('~/utils/apiError', async (original) => ({
 }));
 vi.mock('~/utils/posthogClient', () => ({ posthog: { capture: vi.fn() } }));
 importedByNuxt(cardProfiles, catchUpPaces, leaving, newDeck, ownWays, paceItems, sourceChoices);
-importedByNuxt(study, studyChoices, studyDecks, studyDevice);
+importedByNuxt(study, studyChoices, studyDecks, studyDevice, studyMemory);
 const account = reactive({ userId: '7' as string | null, isLoggedIn: true });
 vi.stubGlobal('userStore', () => account);
 vi.stubGlobal('definePageMeta', () => {});
 vi.stubGlobal('useSeoMeta', () => {});
 vi.stubGlobal('useI18n', () => studyI18n);
-vi.stubGlobal('useFormat', () => ({ formatNumber: String, formatPercent: (part: number) => `${part * 100}%` }));
+vi.stubGlobal('useFormat', () => ({
+  formatNumber: String,
+  formatPercent: (part: number) => `${part * 100}%`,
+  formatDate: (at: number) => new Date(at).toISOString().slice(0, 10),
+}));
 vi.stubGlobal('useLocalePath', () => (path: string) => path);
 vi.stubGlobal('usePhone', () => ref(false));
 vi.stubGlobal('useActionToast', () => vi.fn());
@@ -50,7 +56,12 @@ vi.stubGlobal('useRouter', () => router);
 let saved: StudySettings;
 let sent: unknown[];
 let isDown: boolean;
-vi.stubGlobal('$fetch', async (_url: string, { method = 'GET', body = {} as Partial<StudySettings> } = {}) => {
+let memory: StudyMemory;
+vi.stubGlobal('$fetch', async (url: string, { method = 'GET', body = {} as Partial<StudySettings> } = {}) => {
+  if (url.endsWith('/memory')) {
+    memory = { ...memory, asked: method === 'POST' };
+    return memory;
+  }
   if (method === 'GET') return { settings: saved, summary: summary({ decks: [IMMERSION, JLPT] }) };
   sent.push(body);
   if (isDown) throw new Error('no connection');
@@ -93,6 +104,7 @@ beforeEach(() => {
   saved = settings();
   sent = [];
   isDown = false;
+  memory = { answers: 0, asked: false };
   vi.clearAllMocks();
 });
 
@@ -114,6 +126,23 @@ test('a change shows at once, and goes back when it could not be saved', async (
   expect(newWords(page)).toBe('40');
   await flushPromises();
   expect(newWords(page)).toBe('20');
+});
+
+test('dates that fit their memory are worked out when they ask for it', async () => {
+  vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+  memory.answers = 1240;
+  const page = await open();
+  const line = () => at(page, 'study-memory-state').text();
+  expect(line()).toContain('1240 answers so far');
+  await press(page, 'study-memory-now');
+  expect(line()).toBe('Working it out…');
+
+  const found = { weightsAt: NOON, weightsLookedAt: NOON, weightsReviews: 1240 };
+  saved = { ...saved, ...found, weights: [...usualWeights(7)], weightsFrom: 'fit' };
+  vi.advanceTimersByTime(2_000);
+  await flushPromises();
+  expect(line()).toBe('Worked out on 2026-03-10 from 1240 answers');
+  vi.useRealTimers();
 });
 
 test('the address opens one of the windows, once', async () => {

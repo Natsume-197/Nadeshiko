@@ -26,6 +26,8 @@ import { sweepTrashSoon } from '@app/services/anki/deck/files';
 import { gcOrphanArtifacts, getSessionCustomDictionaries } from '@app/services/dictionary/custom/service';
 import { tryAutoLinkPatreonByEmail } from '@app/services/patreon/autoLink';
 import { withUnlockedCustomTheme } from '@app/services/themes/customTheme';
+import { bindAdminTierPreviewUser } from '@app/services/admin/tierPreview';
+import { hasPlus } from '@app/services/vocabulary/quota';
 
 const postgres = getAppPostgresConfig();
 
@@ -280,18 +282,27 @@ export async function resolveGrantableApiPermissions(
 /** Preferences ride the session because `customSession` reloads them even on cookie-cache hits and the frontend
  * already caches them with session data; this removes a sequential SSR request. Missing rows return `{}` so
  * defaults apply. */
-export async function enrichSessionUser(user: BetterAuthSessionUser, findUserById: FindUserById = defaultFindUserById) {
+export async function enrichSessionUser(
+  user: BetterAuthSessionUser,
+  findUserById: FindUserById = defaultFindUserById,
+  impersonatedBy?: unknown,
+) {
   const userId = Number(user.id);
   const [dbUser, customDictionaries] = await Promise.all([findUserById(userId), getSessionCustomDictionaries(userId)]);
   const role = dbUser?.role ?? UserRoleType.USER;
-  const preferences = dbUser?.preferences
-    ? await withUnlockedCustomTheme({ id: userId, role }, dbUser.preferences)
-    : {};
+  // An admin trying the site as another tier gets the session of that tier, except while they are in somebody else's account.
+  if (role === UserRoleType.ADMIN && !impersonatedBy) bindAdminTierPreviewUser(userId);
+  const [preferences, plus] = await Promise.all([
+    dbUser?.preferences ? withUnlockedCustomTheme({ id: userId, role }, dbUser.preferences) : {},
+    dbUser ? hasPlus({ id: userId, role, tierId: dbUser.tierId }) : false,
+  ]);
   return {
     ...user,
     role,
     preferences,
     customDictionaries,
+    /** The logo of the site says it, so it comes with the first render. */
+    hasPlus: plus,
   };
 }
 
@@ -532,7 +543,11 @@ export function buildAuthOptions(dependencies: BuildAuthOptionsDependencies = {}
       }),
       customSession(async ({ user, session }) => {
         return {
-          user: await enrichSessionUser(user as BetterAuthSessionUser, findUserById),
+          user: await enrichSessionUser(
+            user as BetterAuthSessionUser,
+            findUserById,
+            (session as { impersonatedBy?: unknown }).impersonatedBy,
+          ),
           session,
         };
       }),

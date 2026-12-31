@@ -7,8 +7,6 @@
     "shows": {
       "title": "你喜欢看什么？",
       "subtitle": "选择你想看懂的作品，它们的单词会进入你的卡组。",
-      "kind": "内容类型",
-      "all": "全部",
       "chosen": "用 {count} 部作品继续",
       "easiest": "从对我最简单的开始"
     },
@@ -4443,7 +4441,7 @@
         "schoolAbout": "小学1至6年级、中学及全部2,136个常用汉字",
         "more": "课程与其他列表",
         "moreAbout": "WaniKani、RTK、KLC、JPDB、频率与笔画",
-        "mediaAbout": "从动画、剧集或电影中提取汉字",
+        "mediaAbout": "从动画、电影、有声书等作品中提取汉字",
         "customAbout": "粘贴或输入任何你想学习的汉字"
       }
     },
@@ -4769,7 +4767,9 @@
       "sourceEpisode": "学习这些单词",
       "sourceTitle": "学习整部作品",
       "open": "打开",
-      "resumed": "{word} 会重新出现在复习中"
+      "resumed": "{word} 会重新出现在复习中",
+      "sourceBook": "学习整本有声书",
+      "sourceChannel": "学习整个频道"
     },
     "history": {
       "title": "复习历史",
@@ -4999,6 +4999,28 @@
       "remove": "删除卡片",
       "without": "取消“{name}”"
     },
+    "answers": {
+      "show": "卡片或历史记录",
+      "cards": "卡片",
+      "title": "历史记录",
+      "search": "搜索历史记录",
+      "which": "显示哪些回答",
+      "all": "全部",
+      "failed": "答错",
+      "day": "日期",
+      "anyDay": "回到今天",
+      "answers": "{count} 次回答",
+      "missed": "答错 {count} 次",
+      "more": "显示更多",
+      "empty": {
+        "title": "还没有回答",
+        "about": "复习第一张卡片后，就会显示在这里。"
+      },
+      "none": {
+        "title": "没有符合条件的回答",
+        "clear": "显示所有回答"
+      }
+    },
     "stats": {
       "range": {
         "label": "时间范围",
@@ -5007,10 +5029,6 @@
       "empty": {
         "title": "还没有内容",
         "about": "复习过第一批单词后，这里会显示你记住了多少，以及接下来要复习什么。"
-      },
-      "latest": {
-        "title": "最近的回答",
-        "more": "显示更多"
       },
       "failed": "这部分无法加载",
       "deck": "牌组",
@@ -5311,7 +5329,12 @@
       "fit": "于 {date} 根据 {count} 次回答计算",
       "import": "来自其他应用，自 {date} 起",
       "hand": "你于 {date} 设置",
-      "usual": "已用 {count} 次回答检验：默认节奏最适合你",
+      "checked": "已用 {count} 次回答检验：你现在的节奏最适合你",
+      "few": "已回答 {count} 次，需要 {needed} 次",
+      "answers": "已回答 {count} 次",
+      "now": "立即计算",
+      "working": "正在计算…",
+      "failed": "无法计算，请稍后再试。",
       "back": "恢复默认节奏",
       "numbers": "自定义节奏",
       "numbersAbout": "在此粘贴 Anki 或其他应用给出的 FSRS 参数：FSRS-6 为 21 个数字，FSRS-7 为 34 个。",
@@ -5464,6 +5487,8 @@
       "pause": "暂停",
       "resume": "恢复",
       "episode": "第 {number} 集",
+      "chapter": "第 {number} 章",
+      "video": "视频 {number}",
       "paused": "已暂停",
       "up": "上移",
       "down": "下移",
@@ -5498,9 +5523,17 @@
       },
       "cover": "你能看懂",
       "coverOf": "{share} 的句子",
-      "byEpisode": "按集学习",
-      "byEpisodeAbout": "先学你接下来要看的那一集的单词",
+      "by": {
+        "episode": "按集学习",
+        "episodeAbout": "先学你接下来要看的那一集的单词",
+        "chapter": "按章学习",
+        "chapterAbout": "先学你接下来要听的那一章的单词",
+        "video": "按视频学习",
+        "videoAbout": "先学你接下来要看的那个视频的单词"
+      },
       "episodeNow": "集数",
+      "chapterNow": "章节",
+      "videoNow": "视频",
       "byAniList": "依据你的 AniList",
       "byMal": "依据你的 MyAnimeList",
       "backTo": "{list}：{number}",
@@ -5546,13 +5579,17 @@
       "noWords": "没有这样的单词",
       "toLearn": "要学 {count} 个",
       "episodes": "{count} 集",
+      "chapters": "{count} 章",
+      "videos": "{count} 个视频",
       "kind": {
         "list": "单词表",
         "text": "文本",
         "collection": "例句集",
         "film": "电影",
         "drama": "日剧",
-        "anime": "动画"
+        "anime": "动画",
+        "audiobook": "有声书",
+        "youtube": "YouTube"
       }
     },
     "new": {
@@ -5568,8 +5605,8 @@
         "kanaAbout": "平假名和片假名",
         "kanji": "汉字",
         "kanjiAbout": "练习书写或识别",
-        "show": "剧集或电影",
-        "showAbout": "动画或真人影视",
+        "show": "动画、剧集等",
+        "showAbout": "还有电影、YouTube 和有声书",
         "list": "单词表",
         "listAbout": "最初的 1,500 个、JLPT 或主题",
         "text": "你自己的文本",
@@ -5631,7 +5668,7 @@
         "waiting": "正在等待你的 Anki…"
       },
       "titles": {
-        "shows": "剧集和电影",
+        "shows": "作品",
         "lists": "单词表",
         "text": "文本",
         "sync": "你的 Anki 牌组",
@@ -5640,7 +5677,7 @@
         "each": "从每个来源学什么"
       },
       "where": "放进哪个牌组？",
-      "emptyHint": "从任何句子保存单词，或以后再添加剧集",
+      "emptyHint": "从任何句子保存单词，或以后再添加作品",
       "level": {
         "label": "你的水平",
         "none": "从零开始",
@@ -5656,7 +5693,9 @@
       "ready": "{name} 准备好了",
       "added": "已添加到 {name}",
       "bringing": "正在从 Anki 导入 {name}… | 正在从 Anki 导入 {count} 个牌组…",
-      "remove": "移除 {name}"
+      "remove": "移除 {name}",
+      "noneOfKind": "还没有这类作品",
+      "kind": "内容类型"
     },
     "due": {
       "title": "预测",

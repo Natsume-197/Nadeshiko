@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { usualWeights } from '@brigadasos/nadeshiko-shared/fsrs';
-import { DEFAULT_RULES, MAX_INTERVAL_DAYS } from '@brigadasos/nadeshiko-shared/study';
+import { MAX_INTERVAL_DAYS } from '@brigadasos/nadeshiko-shared/study';
 import type { User } from '@app/models';
 import { saveReviews } from '@app/services/study/reviews';
 import {
@@ -161,7 +161,7 @@ describe('what a deck decides for itself', () => {
 });
 
 describe('the scheduling weights', () => {
-  const weights = [...DEFAULT_RULES.weights];
+  const weights = [...usualWeights(6)];
   weights[2] = 3;
 
   it('remember where they came from and when', async () => {
@@ -177,16 +177,27 @@ describe('the scheduling weights', () => {
     expect(usual).toMatchObject({ weights: null, weightsFrom: null, weightsAt: null });
   });
 
-  it('are the usual ones of the FSRS a reader chooses', async () => {
+  it('are the usual ones of the FSRS a reader chooses, or their own of that one', async () => {
     await updateStudySettings(TestDataSource, reader.id, { weights });
+    expect((await loadStudySettings(TestDataSource, reader.id)).options.fsrs).toBe(6);
     const seven = await updateStudySettings(TestDataSource, reader.id, { options: { fsrs: 7 } });
     expect(seven).toMatchObject({ weights: null, weightsFrom: null, options: { fsrs: 7 } });
     expect(rulesOf(seven).weights).toEqual(usualWeights(7));
 
     const kept = await updateStudySettings(TestDataSource, reader.id, { newPerDay: 5, options: { buttons: 4 } });
     expect(kept.options.fsrs).toBe(7);
+    // What they had is still theirs when they go back to it.
     const six = await updateStudySettings(TestDataSource, reader.id, { options: { fsrs: 6 } });
-    expect(rulesOf(six).weights).toEqual(usualWeights(6));
+    expect(six).toMatchObject({ weights, weightsFrom: 'hand', weightsAt: expect.any(Number), kept: {} });
+    // The usual ones that they go back to are only of that one.
+    const own = usualWeights(7).with(2, 3);
+    await updateStudySettings(TestDataSource, reader.id, { weights: own });
+    await updateStudySettings(TestDataSource, reader.id, { options: { fsrs: 6 } });
+    const usual = await updateStudySettings(TestDataSource, reader.id, { weights: null });
+    expect(usual).toMatchObject({ weights: null, options: { fsrs: 6 }, kept: { 7: { weights: own } } });
+    expect(rulesOf(usual).weights).toEqual(usualWeights(6));
+    const again = await updateStudySettings(TestDataSource, reader.id, { options: { fsrs: 7 } });
+    expect(again).toMatchObject({ weights: own, kept: {} });
   });
 
   it('choose their own FSRS when they are typed', async () => {

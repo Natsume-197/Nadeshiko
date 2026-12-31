@@ -53,6 +53,13 @@ describe('writesPreferences', () => {
     expect(writesPreferences('DELETE', '/v1/user/excluded-media/o5TILLJ9oQi0')).toBe(true);
   });
 
+  it('catches what changes who has Plus, which the session says', () => {
+    expect(writesPreferences('POST', '/v1/user/connections/patreon/callback')).toBe(true);
+    expect(writesPreferences('DELETE', '/v1/user/connections/patreon')).toBe(true);
+    expect(writesPreferences('POST', '/v1/admin/tier-preview')).toBe(true);
+    expect(writesPreferences('GET', '/v1/admin/tier-preview')).toBe(false);
+  });
+
   it('leaves reads alone', () => {
     expect(writesPreferences('GET', '/v1/user/preferences')).toBe(false);
     expect(writesPreferences('GET', '/v1/user/favorite-media')).toBe(false);

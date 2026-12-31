@@ -8,6 +8,7 @@ import type {
   AnkiDeckLogPlan,
   AnkiLogRow,
 } from '@brigadasos/nadeshiko-shared/ankiDeck';
+import { RATING_FAILED } from '@brigadasos/nadeshiko-shared/study';
 import { DAY_MS } from '@brigadasos/nadeshiko-shared/studyDay';
 import { InvalidRequestError } from '@app/errors';
 import { changeStudy, type Db } from '@app/services/study/db';
@@ -188,21 +189,29 @@ export interface LatestAnswer {
 /** Which one of them it is. Two copies of an Anki can have answers of the same moment. */
 export type LogPlace = Pick<LatestAnswer, 'at' | 'deck'>;
 
+/** What to look for in the log: only what was failed, or only the answers to some cards, by `logCard`. */
+export interface LogSearch {
+  failed?: boolean;
+  cards?: ReadonlySet<string> | null;
+}
+export const logCard = (deck: number, card: number | string): string => `${deck}:${card}`;
+
 /** The answers in Anki to the cards that these decks have now, from the newest one before another. The ones that were given
  * here are left out: they are here already. */
 export async function latestInAnki(
   db: Db,
   userId: number,
   decks: readonly number[],
-  { before, limit }: { before: LogPlace; limit: number },
+  { before, limit, failed = false, cards = null }: { before: LogPlace; limit: number } & LogSearch,
 ): Promise<LatestAnswer[]> {
   const found: LatestAnswer[] = [];
-  if (decks.length === 0) return found;
+  if (decks.length === 0 || cards?.size === 0) return found;
   const cleared = await clearedAt(db, decks);
   for await (const parts of partsOf(db, decks, before.at)) {
     const given: Array<LoggedAnswer & { deck: number }> = [];
     for (const { deck, packed } of parts) {
       for (const answer of await unpack(packed)) {
+        if ((failed && answer.ease !== RATING_FAILED) || (cards && !cards.has(logCard(deck, answer.card)))) continue;
         const isOlder = answer.at < before.at || (answer.at === before.at && deck < before.deck);
         if (answer.ease > 0 && isOlder && answer.at > (cleared.get(deck) ?? 0)) given.push({ ...answer, deck });
       }

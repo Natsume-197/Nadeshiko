@@ -2,6 +2,7 @@ import type { AnkiDeckView } from '@brigadasos/nadeshiko-shared/ankiDeck';
 import type { AnkiKeptDeck } from '@brigadasos/nadeshiko-shared/ankiKept';
 import { DEFAULT_LEARN_AHEAD_MINUTES, LEARN_AHEAD_MS } from '@brigadasos/nadeshiko-shared/study';
 import type { SourceEpisodes, SourceOptions, SourceWordsView } from '@brigadasos/nadeshiko-shared/studyApi';
+import { isAudiobook, isYoutube } from '~/utils/media';
 import type { DeckNumbers, SourceName, StudyDeck, StudySettings, StudySource, StudySummary } from '~/utils/study';
 
 /** The decks of the start page. Each one has the sources that give it new words, and can have a deck of the reader's Anki
@@ -150,6 +151,20 @@ export function sourceKind({ kanji, list, media, text, collection }: SourceName)
   if (list) return 'study.source.kind.list';
   if (text) return 'study.source.kind.text';
   if (collection) return 'study.source.kind.collection';
+  if (isAudiobook(media)) return 'study.source.kind.audiobook';
+  if (isYoutube(media)) return 'study.source.kind.youtube';
   if (media?.film) return 'study.source.kind.film';
   return media?.category === 'JDRAMA' ? 'study.source.kind.drama' : 'study.source.kind.anime';
+}
+
+/** What the parts of a title are called, by the names of their texts: episodes, chapters of a book or videos. */
+export function partTexts(media: SourceName['media']) {
+  const unit = isAudiobook(media) ? 'chapter' : isYoutube(media) ? 'video' : 'episode';
+  return {
+    one: `study.source.${unit}`,
+    all: `study.source.${unit}s`,
+    now: `study.source.${unit}Now`,
+    by: `study.source.by.${unit}`,
+    byAbout: `study.source.by.${unit}About`,
+  };
 }

@@ -1045,7 +1045,7 @@ describe('taking everything away', () => {
     const { body } = await call('get', '/export');
 
     expect(body).toMatchObject({ total: 2, rules: { retention: 0.85, dayStartHour: 4 } });
-    expect(body.rules.weights).toHaveLength(21);
+    expect(body.rules.weights).toHaveLength(34);
     expect(body.cards.map((card: { suspended: boolean }) => card.suspended)).toEqual([false, true]);
   });
 

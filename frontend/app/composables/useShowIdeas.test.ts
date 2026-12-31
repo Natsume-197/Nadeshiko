@@ -22,6 +22,7 @@ vi.stubGlobal('useTrackerSync', () => ({
   titleStatus: (id: string) => (id === 'watched' ? { status: 'COMPLETED' } : null),
 }));
 
+import { ALL_CATEGORIES } from '~/utils/categories';
 import { useShowIdeas } from './useShowIdeas';
 
 beforeEach(() => vi.clearAllMocks());
@@ -31,7 +32,8 @@ test('the best known go first, without the watched ones or YouTube, and the rest
   listMedia.mockResolvedValue({
     media: [show('c'), show('a'), show('watched'), show('tube', 'YOUTUBE'), show('b'), show('d')],
   });
-  const { ideas, percentOf, load } = useShowIdeas();
+  const { ideas, percentOf, loaded, load } = useShowIdeas();
+  expect(loaded.value).toBe(false);
   expect(ideas.value).toEqual([]);
   await load();
   expect(loadMediaComprehension).toHaveBeenCalledWith(['c', 'a', 'watched', 'b', 'd']);
@@ -41,6 +43,25 @@ test('the best known go first, without the watched ones or YouTube, and the rest
     ['c', null],
     ['d', null],
   ]);
+});
+
+test('each kind has its own easiest ones, which are asked for once', async () => {
+  const listed: Record<string, object[]> = { AUDIOBOOK: [show('book', 'AUDIOBOOK')], YOUTUBE: [] };
+  listMedia.mockImplementation(async ({ category }: { category?: string }) => ({
+    media: category ? listed[category] : [show('a'), show('tube', 'YOUTUBE')],
+  }));
+  const { ideas, loaded, load } = useShowIdeas(ALL_CATEGORIES);
+  const ids = () => ideas.value.map(({ publicId }) => publicId);
+  await load();
+  expect(ids()).toEqual(['tube', 'a']);
+  await load('AUDIOBOOK');
+  expect(listMedia).toHaveBeenLastCalledWith({ sort: 'EASIEST', take: 40, category: 'AUDIOBOOK' });
+  expect(ids()).toEqual(['book']);
+  await load('YOUTUBE');
+  expect([ids(), loaded.value]).toEqual([[], true]);
+  await load();
+  expect(ids()).toEqual(['tube', 'a']);
+  expect(listMedia).toHaveBeenCalledTimes(3);
 });
 
 test('without a connection it says so, and it can be asked again', async () => {

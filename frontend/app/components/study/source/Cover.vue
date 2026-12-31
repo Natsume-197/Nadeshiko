@@ -17,7 +17,7 @@ const icon = computed(() => {
 
 <template>
   <span class="cover" aria-hidden="true">
-    <img v-if="source.media" :src="source.media.coverUrl" alt="" loading="lazy" draggable="false" />
+    <MediaCover v-if="source.media" :media="source.media" alt="" draggable="false" />
     <b v-else-if="source.kanji?.unit === 'kana'" lang="ja">{{ /[ァ-ヺ]/.test(source.kanji.characters) ? 'ア' : 'あ' }}</b>
     <b v-else-if="source.kanji" lang="ja">漢</b>
     <b v-else-if="mark">{{ mark }}</b>
@@ -27,6 +27,7 @@ const icon = computed(() => {
 
 <style scoped>
 .cover {
+  position: relative;
   display: grid;
   width: 52px;
   aspect-ratio: 2 / 3;
@@ -36,12 +37,6 @@ const icon = computed(() => {
   border-radius: 4px;
   background: var(--study-track);
   color: var(--ink-muted);
-}
-
-.cover img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
 }
 
 .cover b {

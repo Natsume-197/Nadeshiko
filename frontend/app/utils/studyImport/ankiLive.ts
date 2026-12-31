@@ -1,4 +1,4 @@
-import { type AnkiAnswer, ankiSettings } from '@brigadasos/nadeshiko-shared/ankiCards';
+import { type AnkiAnswer, type AnkiOwn, ankiSettings } from '@brigadasos/nadeshiko-shared/ankiCards';
 import type { AnkiNoteType } from '@brigadasos/nadeshiko-shared/ankiTemplate';
 import { studyDayOf, studyDayStart } from '@brigadasos/nadeshiko-shared/studyDay';
 import { escapeAnkiTerm } from '~/utils/ankiMining';
@@ -200,6 +200,17 @@ export async function readLiveAnki(ask: AskAnki, timeZone: string): Promise<Live
     return noteLooks(whole, await liveMedia(ask));
   }
 
+  /** As the deck they study most is set up. The FSRS that gives its dates only shows in the cards it remembers, and the
+   * preset has a place for the weights of the newest one that this Anki knows. */
+  async function settingsFor(deck: string) {
+    const preset = await ask('getDeckConfig', { deck });
+    // An Anki without FSRS does not know that search.
+    const [remembered = []] = await search(ask, 'findCards', ['prop:s>0']).catch(() => []);
+    let fsrs: AnkiOwn['fsrs'] = studied.length > 0 ? false : undefined;
+    if (remembered.length > 0) fsrs = isRecord(preset) && 'fsrsParams7' in preset ? 7 : 6;
+    return ankiSettings(preset, { fsrs });
+  }
+
   /** What each note says, asked for with the ones that come after it. */
   function noteReader({ cards }: ReadCards, looks: NoteLooks): NonNullable<ReadCards['noteOf']> {
     const notes = [...new Set(cards.flatMap(({ look }) => look?.note ?? []))];
@@ -273,7 +284,7 @@ export async function readLiveAnki(ask: AskAnki, timeZone: string): Promise<Live
       }
 
       const main = mainDeck(overview, choice);
-      const settings = main ? ankiSettings(await ask('getDeckConfig', { deck: main.name })) : null;
+      const settings = main ? await settingsFor(main.name) : null;
       const dated = cards.dated();
       const firstDay = dated && studyDayOf(Date.now(), timeZone, DAY_START) - (await todayThere(ask, dated));
       // At noon it is the same day wherever the reader makes their day begin.

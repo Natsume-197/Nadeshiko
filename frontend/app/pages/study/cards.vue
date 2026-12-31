@@ -315,6 +315,7 @@ const brought = computed(() => {
     </section>
 
     <template v-else>
+      <StudyHistoryViews />
       <StudyCardsFilters :listing="listing" :decks="decks" :found="found" @change="go" />
       <StudyCardsChips :listing="listing" :found="found" :source="sourceShown" @change="go" />
 

@@ -1,5 +1,5 @@
 import { useTimeoutFn } from '@vueuse/core';
-import type { MediaSummary } from '@brigadasos/nadeshiko-sdk';
+import type { Category, MediaSummary } from '@brigadasos/nadeshiko-sdk';
 import { handleApiError } from '~/utils/apiError';
 
 const SEARCH_MAX_RESULTS = 25;
@@ -9,7 +9,7 @@ const DEBOUNCE_MS = 120;
  * Share one debounced catalogue lookup across favorite and hidden-media actions. Keep failure
  * distinct from an empty result set.
  */
-export function useMediaSearch(reportKey: string) {
+export function useMediaSearch(reportKey: string, kinds?: () => readonly Category[]) {
   const sdk = useNadeshikoSdk();
 
   const query = ref('');
@@ -22,16 +22,23 @@ export function useMediaSearch(reportKey: string) {
   // Restarted on each keystroke, and cancelled on unmount by `useTimeoutFn`.
   const { start: scheduleSearch, stop: cancelSearch } = useTimeoutFn(
     async (trimmedQuery: string) => {
+      const asked = kinds?.();
       loading.value = true;
       failed.value = false;
       let found: MediaSummary[] | null = null;
       try {
-        found = (await sdk.searchMedia({ query: trimmedQuery, take: SEARCH_MAX_RESULTS })).media;
+        found = (
+          await sdk.searchMedia({
+            query: trimmedQuery,
+            take: SEARCH_MAX_RESULTS,
+            ...(asked && { filters: { category: [...asked] } }),
+          })
+        ).media;
       } catch (error) {
         handleApiError(reportKey, error, { toastKey: false });
       }
       // An answer that comes late is for something they no longer look for.
-      if (query.value.trim() !== trimmedQuery) return;
+      if (query.value.trim() !== trimmedQuery || kinds?.().join() !== asked?.join()) return;
       results.value = found ?? [];
       failed.value = found === null;
       searched.value = trimmedQuery;
@@ -57,6 +64,18 @@ export function useMediaSearch(reportKey: string) {
     }
     scheduleSearch(trimmed);
   });
+
+  // The same words, among titles of another kind.
+  watch(
+    () => kinds?.().join(),
+    () => {
+      const trimmed = query.value.trim();
+      if (!trimmed) return;
+      clear();
+      loading.value = true;
+      scheduleSearch(trimmed);
+    },
+  );
 
   return { query, results, searched, loading, failed };
 }

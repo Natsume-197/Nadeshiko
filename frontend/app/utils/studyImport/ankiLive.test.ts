@@ -1,3 +1,4 @@
+import { usualWeights } from '@brigadasos/nadeshiko-shared/fsrs';
 import { unpackText } from '@brigadasos/nadeshiko-shared/packText';
 import { describe, expect, test, vi } from 'vitest';
 import { type AskAnki, readLiveAnki } from './ankiLive';
@@ -67,8 +68,8 @@ const CARDS: Card[] = [
   { id: 4, note: 14, deck: 'Other', kind: 'English', fields: ['dog', 'perro'], type: 2, due: TODAY, interval: 1 },
 ];
 
-/** AnkiConnect's answers, with the searches that the reader makes. */
-function anki({ knowsParts = true, cards = CARDS } = {}) {
+/** AnkiConnect's answers, with the searches that the reader makes. FSRS is on, off or not in that version yet. */
+function anki({ knowsParts = true, cards = CARDS, fsrs = 'on' as 'on' | 'off' | 'none', preset = {} } = {}) {
   const asked: string[] = [];
   const matches = (card: Card, escaped: string): boolean => {
     const query = escaped.replaceAll('\\', '');
@@ -77,6 +78,10 @@ function anki({ knowsParts = true, cards = CARDS } = {}) {
     const [, id, days] = /^cid:(\d+) prop:due>=(-?\d+)$/.exec(query) ?? [];
     if (id) return card.id === Number(id) && (card.due ?? 0) - TODAY >= Number(days);
     if (query === '-is:new') return Boolean(card.type);
+    if (query === 'prop:s>0') {
+      if (fsrs === 'none') throw new Error('invalid search');
+      return fsrs === 'on' && Boolean(card.type);
+    }
     if (query.endsWith(' is:new') && card.type) return false;
     if (query === 'deck:filtered') return Boolean(card.lentTo);
     const deck = /^"deck:([^"]+)" -"deck:\1::\*"/.exec(query)?.[1];
@@ -140,6 +145,7 @@ function anki({ knowsParts = true, cards = CARDS } = {}) {
           desiredRetention: 0.87,
           new: { perDay: 7, delays: [1, 10] },
           lapse: { delays: [10] },
+          ...preset,
         };
     }
     throw new Error(`nobody answers ${action}`);
@@ -234,6 +240,26 @@ describe('the Anki open on this computer', () => {
       { word: '見る', reading: 'みる', state: 'new', deck: 'Japanese' },
     ]);
     expect(settings).toMatchObject({ retention: 0.87, newPerDay: 7, learningSteps: [1, 10], relearningSteps: [10] });
+  });
+
+  test('gives the FSRS that worked out their dates', async () => {
+    const there = async (fsrs: 'on' | 'off' | 'none', preset: object, cards = CARDS) => {
+      const { settings } = await read(anki({ fsrs, preset, cards }).ask);
+      return [settings?.fsrs, settings?.weights?.length];
+    };
+    const [older, newer] = [{ fsrsParams6: usualWeights(6) }, { fsrsParams7: usualWeights(7) }];
+    expect(await there('on', older)).toEqual([6, 21]);
+    expect(await there('on', { ...older, ...newer })).toEqual([7, 34]);
+    // Nobody has optimised it.
+    expect(await there('on', { fsrsParams6: [] })).toEqual([6, undefined]);
+    expect(await there('on', { fsrsParams6: [], fsrsParams7: [] })).toEqual([7, undefined]);
+    // They stay there when it is turned off.
+    expect(await there('off', older)).toEqual([undefined, undefined]);
+    expect(await there('none', older)).toEqual([undefined, undefined]);
+    // Without a card studied it does not show whether it is on.
+    const fresh = CARDS.map(({ id, note, deck, kind, fields }) => ({ id, note, deck, kind, fields }));
+    expect(await there('on', older, fresh)).toEqual([6, 21]);
+    expect(await there('on', {}, fresh)).toEqual([undefined, undefined]);
   });
 
   test('gives them too with every date hidden', async () => {

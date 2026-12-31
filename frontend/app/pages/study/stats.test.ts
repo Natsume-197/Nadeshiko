@@ -2,6 +2,7 @@
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { reactive, ref } from 'vue';
+import { studyDayIso } from '@brigadasos/nadeshiko-shared/studyDay';
 import { createMemoryHistory, createRouter, RouterLink, useRoute, useRouter } from 'vue-router';
 import { importedByNuxt, studyComponents, studyStubs } from '../../../test/study-components';
 import { cardStats, studyDeck, studyHistory, studyStats, summary, wordsKnown } from '../../../test/study-fixtures';
@@ -9,7 +10,7 @@ import { studyI18n, studyI18nPlugin } from '../../../test/study-i18n';
 import * as dayTexts from '~/composables/useDayTexts';
 import * as pickedMark from '~/composables/usePickedMark';
 import * as statsRequest from '~/composables/useStatsRequest';
-import type { CardStats, GivenAnswer, StatsRange, StudyHistory } from '~/utils/studyStats';
+import type { CardStats, StatsRange, StudyHistory } from '~/utils/studyStats';
 
 vi.mock('~/utils/apiError', async (original) => ({
   ...(await original<typeof import('~/utils/apiError')>()),
@@ -37,18 +38,6 @@ vi.stubGlobal('resolveComponent', () => RouterLink);
 
 import Stats from './stats.vue';
 
-const answers: GivenAnswer[] = Array.from({ length: 25 }, (_, i) => ({
-  id: `answer-${i}`,
-  at: 0,
-  key: `${i}:かな:reading`,
-  headword: `語${i}`,
-  reading: i === 0 ? 'ご' : null,
-  furigana: null,
-  meaning: 'word',
-  rating: (i % 4) + 1,
-  origin: i === 0 ? 'anki' : 'web',
-}));
-
 let cards: CardStats;
 let history: StudyHistory;
 let broken: string[];
@@ -64,15 +53,16 @@ async function serve(path: string, { query }: { query: Record<string, string | n
   if (part === 'known') return wordsKnown(range);
   if (part === 'cards') return cards;
   if (part === 'history') return history;
-  const from = answers.findIndex(({ id }) => id === query.before) + 1;
-  const to = from + Number(query.limit);
-  return { answers: answers.slice(from, to), more: to < answers.length };
+  throw new Error(`nothing at ${part}`);
 }
 
 let page: VueWrapper;
 const router = createRouter({
   history: createMemoryHistory(),
-  routes: ['/study', '/study/stats', '/study/cards'].map((path) => ({ path, component: { template: '<i />' } })),
+  routes: ['/study', '/study/stats', '/study/cards', '/study/history'].map((path) => ({
+    path,
+    component: { template: '<i />' },
+  })),
 });
 const at = (testId: string) => page.find(`[data-testid="study-stats-${testId}"]`);
 const query = () => router.currentRoute.value.query;
@@ -102,7 +92,7 @@ beforeEach(() => {
 afterEach(() => page.unmount());
 
 describe('the statistics', () => {
-  test('have the charts in the order of Anki, and then the words known and the latest answers', async () => {
+  test('have the charts in the order of Anki, and then the words known', async () => {
     await visit();
     expect(page.findAll('.stats h2').map((title) => title.text())).toEqual([
       'Today',
@@ -119,16 +109,15 @@ describe('the statistics', () => {
       'Answer buttons',
       'Added',
       'Learned by reviewing',
-      'Latest answers',
     ]);
-    expect(asked.sort()).toEqual(['answers', 'cards', 'history', 'known 30', 'stats 30']);
+    expect(asked.sort()).toEqual(['cards', 'history', 'known 30', 'stats 30']);
     expect(study.load).toHaveBeenCalled();
   });
 
   test('have their shape until the main ones come, and the slower ones keep theirs', async () => {
     const waiting: Record<string, () => void> = {};
     vi.stubGlobal('$fetch', async (path: string, options: Parameters<typeof serve>[1]) => {
-      const kind = path.endsWith('/known') || path.endsWith('/answers') ? 'slow' : 'main';
+      const kind = path.endsWith('/known') ? 'slow' : 'main';
       await new Promise<void>((resolve) => {
         const before = waiting[kind];
         waiting[kind] = () => {
@@ -144,7 +133,6 @@ describe('the statistics', () => {
     await flushPromises();
     expect(at('skeleton').exists()).toBe(false);
     expect(at('known').find('[role="status"]').exists()).toBe(true);
-    expect(at('answers').find('[role="status"]').exists()).toBe(true);
     waiting.slow?.();
     await flushPromises();
     expect(page.find('[role="status"]').exists()).toBe(false);
@@ -188,7 +176,7 @@ describe('the statistics', () => {
     await deck.setValue('JLPT N5');
     await flushPromises();
     expect(query()).toEqual({ deck: '2' });
-    expect(asked.sort()).toEqual(['answers of 2', 'cards of 2', 'history of 2', 'known 30 of 2', 'stats 30 of 2']);
+    expect(asked.sort()).toEqual(['cards of 2', 'history of 2', 'known 30 of 2', 'stats 30 of 2']);
     expect(at('counts-young').attributes('href')).toBe('/study/cards?filter=young&deck=2');
 
     await deck.setValue('All decks');
@@ -236,18 +224,16 @@ describe('when something fails', () => {
     expect(at('counts').text()).toContain('100 cards');
   });
 
-  test('the words known and the latest answers do not take the rest with them', async () => {
-    broken = ['known', 'answers'];
+  test('the words known do not take the rest with them', async () => {
+    broken = ['known'];
     await visit();
     expect(at('reviews').text()).toContain('600');
-    expect(page.findAll('[role="alert"]')).toHaveLength(2);
+    expect(page.findAll('[role="alert"]')).toHaveLength(1);
 
     broken = [];
     await at('known').get('[role="alert"] button').trigger('click');
-    await at('answers').get('[role="alert"] button').trigger('click');
     await flushPromises();
     expect(at('known').text()).toContain('1,230 words');
-    expect(at('answers').findAll('li')).toHaveLength(10);
   });
 
   test('what has come is not faded while the words known are still counted', async () => {
@@ -283,33 +269,21 @@ describe('when something fails', () => {
   });
 });
 
-describe('the latest answers', () => {
-  const rows = () => at('answers').findAll('li');
-
-  test('lead to their cards, and more come below with the keyboard on the first of them', async () => {
-    await visit();
-    expect(rows()).toHaveLength(10);
-    expect(rows()[0]?.text().replace(/\s+/g, ' ')).toBe("語0 ごwordDidn't know Mar 10, 2020");
-    // Where it was given, when it was not here.
-    expect(rows().map((row) => row.find('[aria-label="in Anki"]').exists())).toEqual([true, ...Array(9).fill(false)]);
-    expect(decodeURIComponent(rows()[1]?.get('a').attributes('href') ?? '')).toBe('/study/cards?card=1:かな:reading');
-
-    await at('more').trigger('click');
-    await flushPromises();
-    expect(rows()).toHaveLength(25);
-    expect(document.activeElement?.textContent).toContain('語10');
-    expect(at('more').exists()).toBe(false);
-  });
-
-  test('say the time of what was today, and the day of what was before', async () => {
-    const [today, earlier] = answers.slice(1, 3);
-    const now = new Date();
-    if (today) today.at = now.getTime();
-    if (earlier) earlier.at = new Date(now.getFullYear(), now.getMonth() === 0 ? 1 : 0, 5, 21, 30).getTime();
-    await visit();
-    const when = (row: number) => rows()[row]?.get('.answers__when').text().replace(/\s+/g, ' ');
-    expect(when(1)).toMatch(/^\d+:\d\d [AP]M$/);
-    expect(when(2)).toMatch(/^(Jan|Feb) 5, 9:30 PM$/);
+describe('a day of the calendar', () => {
+  test('leads to what was answered that day, once it is read with a finger', async () => {
+    await visit('/study/stats?deck=2');
+    const [day] = history.days.at(-1) ?? [];
+    const square = at('calendar').get(`[data-mark="${day}"]`);
+    const touch = async () => {
+      await square.trigger('pointerdown');
+      await square.trigger('click');
+      await flushPromises();
+    };
+    vi.spyOn(document, 'elementFromPoint').mockReturnValue(square.element);
+    await touch();
+    expect(router.currentRoute.value.path).toBe('/study/stats');
+    await touch();
+    expect(router.currentRoute.value.fullPath).toBe(`/study/history?deck=2&day=${studyDayIso(Number(day))}`);
   });
 });
 

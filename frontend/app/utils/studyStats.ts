@@ -2,7 +2,6 @@ import { deviceTimeZone, STUDY_API } from '~/utils/study';
 import type {
   CardCount,
   CardStats,
-  GivenAnswer,
   Spread,
   StatsRange,
   StudyCalendar,
@@ -19,7 +18,6 @@ export {
   CARD_COUNTS,
   type CardCount,
   type CardStats,
-  type GivenAnswer,
   MEMORY_TIMES,
   pointsFor,
   type Rate,
@@ -33,12 +31,6 @@ export {
 } from '@brigadasos/nadeshiko-shared/studyApi';
 
 /** What a reader's answers add up to (`/v1/user/study/stats`): its calls, and how its charts are cut and named. */
-
-export interface AnswerPage {
-  answers: GivenAnswer[];
-  /** Whether there are older ones. */
-  more: boolean;
-}
 
 const ask = <T>(path: string, query: Record<string, unknown>, signal: AbortSignal) =>
   $fetch<T>(`${STUDY_API}/stats${path}`, { query, signal });
@@ -54,9 +46,6 @@ export const studyStatsApi = {
   known: (days: StatsRange, deck: number | null, signal: AbortSignal) =>
     ask<WordsKnown>('/known', { days, ...of(deck) }, signal),
   calendar: (signal: AbortSignal) => ask<StudyCalendar>('/calendar', of(null), signal),
-  /** The latest answers; `before` is the last one already shown. */
-  answers: (before: string | undefined, locale: 'en' | 'es', deck: number | null, signal: AbortSignal) =>
-    ask<AnswerPage>('/answers', { before, locale, limit: before ? 40 : 10, ...of(deck) }, signal),
 };
 
 /** The colour and the name of what a card can be, and of what was answered to it. */

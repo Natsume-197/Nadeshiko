@@ -10,7 +10,7 @@ vi.mock('@app/services/study/sources', async (importOriginal) => ({
 import type { User } from '@app/models';
 import { FSRS6_DEFAULT_WEIGHTS } from '@brigadasos/nadeshiko-shared/fsrs6';
 import { FSRS7_DEFAULT_WEIGHTS } from '@brigadasos/nadeshiko-shared/fsrs7';
-import type { ImportedCard } from '@brigadasos/nadeshiko-shared/studyImport';
+import type { ImportedCard, ImportedSettings } from '@brigadasos/nadeshiko-shared/studyImport';
 import { studyDayOf, studyDayStart } from '@brigadasos/nadeshiko-shared/studyDay';
 import { actOnCards, editCard, moveCard } from '@app/services/study/actions';
 import { addCards, CARD_COLUMNS, type StudyCardRow } from '@app/services/study/cards';
@@ -464,7 +464,7 @@ describe('a reader who already studied here', () => {
       four.map((word) => ({ word: word.text, state: 'new', deck: 'Theirs', ...texts }));
     const first = await sendFile(reader.id, theirs({ meaning: 'by mistake', note: 'old' }), LOOKUP);
     await bringIn(reader.id, first, LOOKUP);
-    await study(reader, FIRST, 3, now - 3 * DAY);
+    await study(reader, FIRST, 3, now - 8 * DAY);
     await actOnCards(TestDataSource, reader.id, 'suspend', [keyOf(SECOND)]);
     await editCard(TestDataSource, reader.id, keyOf(THIRD), { meaning: 'my own' });
     const [deck] = await loadDecks(TestDataSource, reader.id);
@@ -706,25 +706,26 @@ describe('the settings of the other app', () => {
     });
   });
 
-  it('bring the weights as those of an import', async () => {
-    const weights = [...FSRS6_DEFAULT_WEIGHTS.slice(0, 20), 0.2];
-    await bringIn(reader.id, await sendFile(reader.id, file.slice(0, 3), LOOKUP, { settings: { weights } }), LOOKUP, {
-      settings: true,
-    });
+  const bringSettingsOf = async (settings: ImportedSettings) => {
+    const id = await sendFile(reader.id, file.slice(0, 3), LOOKUP, { settings });
+    await bringIn(reader.id, id, LOOKUP, { settings: true });
+    return settingsOf(reader);
+  };
 
-    expect(await settingsOf(reader)).toMatchObject({ weights, weightsFrom: 'import' });
+  it('leave the reader on the FSRS that their Anki had, with its weights', async () => {
+    const older = [...FSRS6_DEFAULT_WEIGHTS.slice(0, 20), 0.2];
+    const newer = FSRS7_DEFAULT_WEIGHTS.map((weight, i) => (i === 2 ? 5 : weight));
+    const six = { weights: older, weightsFrom: 'import', options: { fsrs: 6 } };
+    expect(await bringSettingsOf({ fsrs: 6, weights: older })).toMatchObject(six);
+    // What there was for the other one is theirs when they go back to it.
+    const seven = { weights: newer, weightsFrom: 'import', options: { fsrs: 7 }, kept: { 6: { weights: older } } };
+    expect(await bringSettingsOf({ fsrs: 7, weights: newer })).toMatchObject(seven);
+    // That Anki had not worked any out for its deck.
+    expect(await bringSettingsOf({ fsrs: 6 })).toMatchObject(six);
   });
 
-  it('go by the FSRS of the weights they bring, and the ones of Anki do not take a reader off FSRS-7', async () => {
-    const bringWeights = async (weights: readonly number[]) => {
-      const settings = { weights: [...weights], retention: 0.85 };
-      const id = await sendFile(reader.id, file.slice(0, 3), LOOKUP, { settings });
-      await bringIn(reader.id, id, LOOKUP, { settings: true });
-      return settingsOf(reader);
-    };
-    const newer = FSRS7_DEFAULT_WEIGHTS.map((weight, i) => (i === 2 ? 5 : weight));
-    expect(await bringWeights(newer)).toMatchObject({ weights: newer, weightsFrom: 'import', options: { fsrs: 7 } });
-    expect(await bringWeights(FSRS6_DEFAULT_WEIGHTS)).toMatchObject({ weights: newer, retention: 0.85 });
+  it('say nothing of the FSRS when the other app had none', async () => {
+    expect(await bringSettingsOf({ retention: 0.85 })).toMatchObject({ retention: 0.85, options: { fsrs: 7 } });
   });
 
   it('are counted on the clock of a reader who had none', async () => {

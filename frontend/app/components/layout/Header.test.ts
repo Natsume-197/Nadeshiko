@@ -6,6 +6,7 @@ import { nextTick, reactive, ref } from 'vue';
 /** Route changes close the drawer automatically; controls opening panels must close it explicitly. */
 const isLoggedIn = ref(false);
 const isAdmin = ref(false);
+const hasPlus = ref(false);
 const logout = vi.fn();
 const openFeedback = vi.fn();
 const showLoginModal = vi.fn();
@@ -31,6 +32,9 @@ vi.stubGlobal('userStore', () => ({
   get isAdmin() {
     return isAdmin.value;
   },
+  get hasPlus() {
+    return hasPlus.value;
+  },
   logout,
   user: { id: 'u1', name: 'Reader' },
   userName: 'Reader',
@@ -43,6 +47,7 @@ import { useEnterSubmit } from '~/composables/useEnterSubmit';
 vi.stubGlobal('useEnterSubmit', useEnterSubmit);
 
 import Header from './Header.vue';
+import LayoutPlusSign from './PlusSign.vue';
 import StudyHeaderLink from '../study/HeaderLink.vue';
 
 vi.stubGlobal('useFormat', () => ({ formatNumber: String }));
@@ -73,6 +78,7 @@ function render() {
         LayoutLocaleSwitcher: true,
         LayoutNavMenu: true,
         StudyHeaderLink,
+        LayoutPlusSign,
         LayoutVocabularyMoved: {
           props: ['variant'],
           template: '<p data-testid="vocabulary-moved" :data-variant="variant" />',
@@ -100,6 +106,7 @@ beforeEach(() => {
   waiting.value = null;
   isLoggedIn.value = false;
   isAdmin.value = false;
+  hasPlus.value = false;
   isThemeWindowOpen.value = false;
   route.fullPath = '/';
 });
@@ -109,23 +116,41 @@ afterEach(() => {
   document.body.replaceChildren();
 });
 
-test.each([false, true])('Reader links directly from both headers (signed in: %s)', (signedIn) => {
-  isLoggedIn.value = signedIn;
+test('the logo ends in a plus sign for who has Plus, in the header and in the drawer', async () => {
+  isLoggedIn.value = true;
   const wrapper = render();
-  const desktop = get(wrapper, 'nav-reader');
-  const mobile = get(wrapper, 'nav-reader-mobile');
-  expect(desktop.attributes('href')).toBe('/en/reader');
-  expect(desktop.text()).toBe('navbar.buttons.readerShort');
-  expect(mobile.attributes('href')).toBe('/en/reader');
-  expect(mobile.attributes('aria-label')).toBe('navbar.buttons.readerShort');
+  await openDrawer(wrapper);
+  expect(has(wrapper, 'logo-plus')).toBe(false);
+
+  hasPlus.value = true;
+  await nextTick();
+  const signs = wrapper.findAll('a[href="/en/"] [data-testid="logo-plus"]');
+  expect(signs).toHaveLength(2);
+  expect(signs[0]?.attributes('aria-label')).toBe('Plus');
 });
 
-test.each([false, true])('Review is directly in both headers without pending cards (signed in: %s)', (signedIn) => {
-  isLoggedIn.value = signedIn;
-  const links = render().findAll('header a[href="/en/study"]');
-  expect(links).toHaveLength(2);
-  for (const link of links) expect(link.text()).toContain('navbar.buttons.study');
-});
+test.each([false, true])(
+  'Review and Reader are in the wide header and in the drawer (signed in: %s)',
+  async (signedIn) => {
+    isLoggedIn.value = signedIn;
+    const wrapper = render();
+    for (const [page, name] of [
+      ['study', 'navbar.buttons.study'],
+      ['reader', 'navbar.buttons.readerShort'],
+    ]) {
+      // Once: the header of a small screen has no button of its own for them.
+      const links = wrapper.findAll(`header a[href="/en/${page}"]`);
+      expect(links).toHaveLength(1);
+      expect(links[0]?.text()).toBe(name);
+    }
+
+    await openDrawer(wrapper);
+    expect(get(wrapper, 'nav-study-mobile').attributes('href')).toBe('/en/study');
+    expect(get(wrapper, 'nav-study-mobile').text()).toBe('navbar.buttons.study');
+    expect(get(wrapper, 'nav-reader-mobile').attributes('href')).toBe('/en/reader');
+    expect(get(wrapper, 'nav-reader-mobile').text()).toBe('navbar.buttons.readerShort');
+  },
+);
 
 test('Review shows today’s cards and time, then marks an empty queue as done', async () => {
   isLoggedIn.value = true;

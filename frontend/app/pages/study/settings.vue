@@ -16,6 +16,7 @@ const { settings, summary, failed } = study;
 const { decks } = useStudyDecks(summary);
 /** Of the page, for a file to go on being made whatever they look at in it. */
 const files = useStudyExport();
+const memory = useStudyMemory(study);
 
 useSeoMeta({ title: () => `${t('study.settings.title')} · ${t('study.title')}` });
 
@@ -50,7 +51,7 @@ useLeaveOnSignOut();
     </div>
     <StudySettingsSkeleton v-else-if="!settings" />
     <template v-else>
-      <StudySettingsGroups :settings="settings" :decks="decks" :files="files" :pace="summary?.pace" @save="study.saveSettings" @open="open" />
+      <StudySettingsGroups :settings="settings" :decks="decks" :files="files" :memory="memory" :pace="summary?.pace" @save="study.saveSettings" @open="open" />
       <StudySettingsWindows ref="windows" :study="study" :settings="settings" :decks="decks" :cards="summary?.cards ?? 0" :studied="summary !== null && summary.since !== null" :files="files" />
     </template>
   </StudyArea>

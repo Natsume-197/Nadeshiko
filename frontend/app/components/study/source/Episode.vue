@@ -1,11 +1,11 @@
 <script setup lang="ts">
 import { mdiLinkVariant, mdiRestore } from '@mdi/js';
-import type { SourceEpisodes } from '@brigadasos/nadeshiko-shared/studyApi';
+import type { SourceEpisodes, SourceName } from '@brigadasos/nadeshiko-shared/studyApi';
 import type { SourceOptions } from '~/utils/study';
-import { chooseEpisode, episodeAt } from '~/utils/studyDecks';
+import { chooseEpisode, episodeAt, partTexts } from '~/utils/studyDecks';
 
 /** The episode that a show is studied at, which is chosen by hand or follows their AniList or MyAnimeList. */
-const props = defineProps<{ episodes: SourceEpisodes; options: SourceOptions }>();
+const props = defineProps<{ episodes: SourceEpisodes; options: SourceOptions; media: SourceName['media'] }>();
 const emit = defineEmits<{ choose: [change: Pick<SourceOptions, 'episode' | 'listAt'>] }>();
 
 const { t } = useI18n();
@@ -28,7 +28,7 @@ const list = computed(() => {
 <template>
   <div class="episode">
     <div class="episode__name">
-      {{ t('study.source.episodeNow') }}
+      {{ t(partTexts(media).now) }}
       <template v-if="list && episodes.list !== null">
         <small v-if="now === episodes.list" data-testid="study-episode-list">{{ list }}</small>
         <button v-else type="button" class="episode__note" data-nd-keep-open data-testid="study-episode-back" @click="now = episodes.list">
@@ -40,7 +40,7 @@ const list = computed(() => {
         <UiBaseIcon :path="mdiLinkVariant" w="w-[15px]" h="h-[15px]" :size="15" />{{ t('study.source.connect') }}
       </NuxtLink>
     </div>
-    <StudyStepper v-model="now" :label="t('study.source.episodeNow')" :min="episodes.first" :max="episodes.last" data-nd-keep-open data-testid="study-episode" />
+    <StudyStepper v-model="now" :label="t(partTexts(media).now)" :min="episodes.first" :max="episodes.last" data-nd-keep-open data-testid="study-episode" />
   </div>
 </template>
 

@@ -13,7 +13,11 @@ import { studyDayOf } from '@brigadasos/nadeshiko-shared/studyDay';
 import type { StudyImport } from '@brigadasos/nadeshiko-shared/studyImport';
 import type { StudyOptions } from '../app/utils/study';
 import type { Answer } from './fetch-from';
-import { NOON, RULES, settings } from './study-fixtures';
+import { usualWeights } from '@brigadasos/nadeshiko-shared/fsrs';
+import { NOON, RULES as OURS, settings } from './study-fixtures';
+
+/** Anki gives its dates with FSRS-6. */
+export const ANKI_RULES = { ...OURS, weights: usualWeights(6) };
 
 /** The number that a deck of their Anki has among the decks of the reader. */
 export const deckWith = (anki: number): number => 100 + anki;
@@ -72,7 +76,7 @@ export const keptImport = (over: Partial<StudyImport> = {}): StudyImport => ({
   ...over,
 });
 
-const dayOf = (at: number) => studyDayOf(at, RULES.timeZone, RULES.dayStartHour);
+const dayOf = (at: number) => studyDayOf(at, OURS.timeZone, OURS.dayStartHour);
 
 /** The reader's side of `/v1/user/anki/deck`, in memory. `answer` says nothing of any other address. */
 export function ankiDeckServer(deck: AnkiDeckView | null = null, cards: AnkiDeckCard[] = []) {
@@ -90,7 +94,7 @@ export function ankiDeckServer(deck: AnkiDeckView | null = null, cards: AnkiDeck
     names: ['Default', 'Mining::日本語', 'Core'],
     main: null as string | null,
     needsFsrs: false,
-    rules: [RULES] as AnkiDeckRules[],
+    rules: [ANKI_RULES] as AnkiDeckRules[],
     /** Reviews on each day of each deck. */
     load: {} as AnkiDeckSession['load'],
     settings: settings({ options: { buttons: 4 } as StudyOptions }),

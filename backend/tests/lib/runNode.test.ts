@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { runNode } from '../../bin/lib/runNode';
+import { runNode } from '@lib/runNode';
 
 const never = new AbortController().signal;
 const run = (script: string, { timeoutMs = 20_000, signal = never } = {}, flags: string[] = []) =>

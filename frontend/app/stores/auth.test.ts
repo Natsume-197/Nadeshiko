@@ -186,6 +186,16 @@ describe('applySession', () => {
     expect(store.customDictionariesCount).toBe(0);
   });
 
+  test('keeps whether the account has Plus, and forgets it on signing out', () => {
+    const store = userStore();
+
+    store.applySession(session({ user: { hasPlus: true } }));
+    expect(store.hasPlus).toBe(true);
+
+    store.applySession(null);
+    expect(store.hasPlus).toBe(false);
+  });
+
   test('an impersonated session is marked as one, naming who is being impersonated', () => {
     const store = userStore();
 

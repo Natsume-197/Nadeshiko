@@ -7,8 +7,6 @@
     "shows": {
       "title": "¿Qué te gusta ver?",
       "subtitle": "Elige las series que quieres entender. Sus palabras irán en tu mazo.",
-      "kind": "Tipo de contenido",
-      "all": "Todo",
       "chosen": "Continuar con {count} serie | Continuar con {count} series",
       "easiest": "Empezar por la más fácil para mí"
     },
@@ -4443,7 +4441,7 @@
         "schoolAbout": "Primaria, secundaria y los 2,136 jōyō",
         "more": "Cursos y otras listas",
         "moreAbout": "WaniKani, RTK, KLC, JPDB, frecuencia y trazos",
-        "mediaAbout": "Los kanjis de un anime, drama o película",
+        "mediaAbout": "Los kanjis de un anime, una película, un audiolibro…",
         "customAbout": "Pega o escribe los kanjis que quieras"
       }
     },
@@ -4769,7 +4767,9 @@
       "sourceEpisode": "Estudiar estas palabras",
       "sourceTitle": "Estudiar toda la serie",
       "open": "Abrir",
-      "resumed": "{word} vuelve a tus repasos"
+      "resumed": "{word} vuelve a tus repasos",
+      "sourceBook": "Estudiar todo el audiolibro",
+      "sourceChannel": "Estudiar todo el canal"
     },
     "history": {
       "title": "Historial de repasos",
@@ -4999,6 +4999,28 @@
       "remove": "Borrar tarjeta | Borrar tarjetas",
       "without": "Quitar «{name}»"
     },
+    "answers": {
+      "show": "Tarjetas o historial",
+      "cards": "Tarjetas",
+      "title": "Historial",
+      "search": "Busca en tu historial",
+      "which": "Qué respuestas",
+      "all": "Todas",
+      "failed": "Falladas",
+      "day": "Fecha",
+      "anyDay": "Volver a hoy",
+      "answers": "{count} respuesta | {count} respuestas",
+      "missed": "{count} fallada | {count} falladas",
+      "more": "Ver más",
+      "empty": {
+        "title": "Todavía no hay respuestas",
+        "about": "Cuando repases tu primera tarjeta, aparecerá aquí."
+      },
+      "none": {
+        "title": "Ninguna respuesta coincide",
+        "clear": "Ver todas las respuestas"
+      }
+    },
     "stats": {
       "range": {
         "label": "Periodo",
@@ -5007,10 +5029,6 @@
       "empty": {
         "title": "Todavía no hay nada que mostrar",
         "about": "Cuando repases tus primeras palabras, aquí verás cuánto recuerdas y qué vuelve después."
-      },
-      "latest": {
-        "title": "Últimas respuestas",
-        "more": "Ver más"
       },
       "failed": "Esto no se pudo cargar",
       "deck": "Mazo",
@@ -5311,7 +5329,12 @@
       "fit": "Calculado el {date} con {count} respuestas",
       "import": "De la otra app, desde el {date}",
       "hand": "Lo pusiste tú el {date}",
-      "usual": "Comprobado con {count} respuestas: el normal es el que mejor te va",
+      "checked": "Comprobado con {count} respuestas: el que tienes es el que mejor te va",
+      "few": "Llevas {count} de {needed} respuestas",
+      "answers": "Llevas {count} respuestas",
+      "now": "Calcular ahora",
+      "working": "Calculando…",
+      "failed": "No se pudo calcular. Prueba otra vez dentro de un rato.",
       "back": "Volver al ritmo normal",
       "numbers": "Un ritmo propio",
       "numbersAbout": "Pega aquí los parámetros de FSRS que te da Anki u otra app: 21 números para FSRS-6 o 34 para FSRS-7.",
@@ -5464,6 +5487,8 @@
       "pause": "Pausar",
       "resume": "Reanudar",
       "episode": "Episodio {number}",
+      "chapter": "Capítulo {number}",
+      "video": "Vídeo {number}",
       "paused": "En pausa",
       "up": "Subir",
       "down": "Bajar",
@@ -5498,9 +5523,17 @@
       },
       "cover": "Entenderás",
       "coverOf": "el {share} de sus frases",
-      "byEpisode": "Estudiar por episodio",
-      "byEpisodeAbout": "Aprende primero las palabras del episodio que vas a ver",
+      "by": {
+        "episode": "Estudiar por episodio",
+        "episodeAbout": "Aprende primero las palabras del episodio que vas a ver",
+        "chapter": "Estudiar por capítulo",
+        "chapterAbout": "Aprende primero las palabras del capítulo que vas a escuchar",
+        "video": "Estudiar por vídeo",
+        "videoAbout": "Aprende primero las palabras del vídeo que vas a ver"
+      },
       "episodeNow": "Episodio",
+      "chapterNow": "Capítulo",
+      "videoNow": "Vídeo",
       "byAniList": "Según tu AniList",
       "byMal": "Según tu MyAnimeList",
       "backTo": "{list}: {number}",
@@ -5546,30 +5579,34 @@
       "noWords": "No hay palabras así",
       "toLearn": "{count} por aprender",
       "episodes": "{count} episodio | {count} episodios",
+      "chapters": "{count} capítulo | {count} capítulos",
+      "videos": "{count} vídeo | {count} vídeos",
       "kind": {
         "list": "Lista de palabras",
         "text": "Texto",
         "collection": "Colección",
         "film": "Película",
         "drama": "Drama",
-        "anime": "Anime"
+        "anime": "Anime",
+        "audiobook": "Audiolibro",
+        "youtube": "YouTube"
       }
     },
     "new": {
-      "search": "Busca una serie",
+      "search": "Busca un título",
       "searchFailed": "La búsqueda no funcionó. Inténtalo de nuevo.",
-      "noShows": "No se encontraron series",
+      "noShows": "No se encontraron títulos",
       "here": "Ya la tienes",
       "firstTitle": "Aprende las palabras de lo que ves",
       "firstAbout": "Elige por dónde empezar",
-      "chosen": "{count} elegida | {count} elegidas",
+      "chosen": "Has elegido {count}",
       "ways": {
         "kana": "Kana",
         "kanaAbout": "Hiragana y katakana",
         "kanji": "Kanji",
         "kanjiAbout": "Escribirlos o reconocerlos",
-        "show": "Serie o película",
-        "showAbout": "Anime o acción real",
+        "show": "Anime, series y más",
+        "showAbout": "También películas, YouTube y audiolibros",
         "list": "Lista de palabras",
         "listAbout": "Primeras 1500, JLPT, temas",
         "text": "Tu propio texto",
@@ -5585,9 +5622,9 @@
         "other": "Otras formas de empezar"
       },
       "results": "Resultados",
-      "easiest": "Las más fáciles primero",
-      "easiestForYou": "Las más fáciles para ti primero",
-      "noIdeas": "Busca una serie para empezar",
+      "easiest": "Los más fáciles primero",
+      "easiestForYou": "Los más fáciles para ti primero",
+      "noIdeas": "Busca un título para empezar",
       "starterAbout": "Las palabras que más oyes",
       "groups": {
         "jlpt": "JLPT",
@@ -5631,16 +5668,16 @@
         "waiting": "Esperando a tu Anki…"
       },
       "titles": {
-        "shows": "Series y películas",
+        "shows": "Títulos",
         "lists": "Listas de palabras",
         "text": "Texto",
         "sync": "Tus mazos de Anki",
         "connect": "Conecta tu Anki",
         "file": "Traer un archivo",
-        "each": "Qué aprender de cada una"
+        "each": "Qué aprender de cada fuente"
       },
       "where": "¿En qué mazo?",
-      "emptyHint": "Guarda en él palabras de cualquier frase, o añade una serie más adelante",
+      "emptyHint": "Guarda en él palabras de cualquier frase, o añade un título más adelante",
       "level": {
         "label": "Tu nivel",
         "none": "Empezar de cero",
@@ -5656,7 +5693,9 @@
       "ready": "{name} está listo",
       "added": "Añadido a {name}",
       "bringing": "Trayendo {name} de Anki… | Trayendo {count} mazos de Anki…",
-      "remove": "Quitar {name}"
+      "remove": "Quitar {name}",
+      "noneOfKind": "Todavía no hay títulos de este tipo",
+      "kind": "Tipo de contenido"
     },
     "due": {
       "title": "Pronóstico",
