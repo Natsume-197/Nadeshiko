@@ -10,10 +10,13 @@ import { studyI18n, studyI18nPlugin } from '../../../test/study-i18n';
 import { reviewSchedule, studyCard, studyDeck, studySource, summary } from '../../../test/study-fixtures';
 import * as cardActions from '~/composables/useCardActions';
 import * as cardDecks from '~/composables/useCardDecks';
+import * as cardDetails from '~/composables/useCardDetails';
+import * as hoverIntent from '~/composables/useHoverIntent';
 import * as longPress from '~/composables/useLongPress';
 import * as phone from '~/composables/usePhone';
 import type { SaidWordChange } from '~/utils/saidWords';
 import { type CardStanding, isInAnki } from '~/utils/studyCards';
+import { StudyOutbox } from '~/utils/studyQueue';
 
 /** The deck that has one of their Anki in it. */
 const THEIRS = deckWith(5);
@@ -25,7 +28,7 @@ vi.mock('~/utils/apiError', async (original) => ({
 vi.mock('~/utils/posthogClient', () => ({ posthog: { capture: vi.fn() } }));
 
 const user = reactive({ userId: '7' as string | null, isLoggedIn: true, isAdmin: false });
-importedByNuxt(cardActions, cardDecks, longPress, phone);
+importedByNuxt(cardActions, cardDecks, cardDetails, hoverIntent, longPress, phone);
 vi.stubGlobal('definePageMeta', () => {});
 vi.stubGlobal('useSeoMeta', () => {});
 vi.stubGlobal('useI18n', () => studyI18n);
@@ -81,6 +84,9 @@ import Cards from './cards.vue';
 /** The reader's cards on the server: `standing` is all an action changes here. */
 let cards: Array<{ key: string; standing: CardStanding; deck?: number }>;
 let asked: URLSearchParams[];
+/** The cards that were read whole, in order. */
+let read: string[];
+
 const SPARROW = { wordId: 1373560, headword: '雀', reading: 'すずめ', gloss: 'sparrow' };
 const SORRY = { wordId: 1295000, headword: '済みません', reading: 'すみません', gloss: 'excuse me' };
 const LIVE = { wordId: 1334000, headword: '住む', reading: 'すむ', gloss: 'to live' };
@@ -118,6 +124,7 @@ function serve(
   }
   if (path.endsWith('/cards/keys')) return { keys: matching(query).flatMap(({ key }) => (isInAnki(key) ? [] : [key])) };
   if (path.endsWith('/cards/detail')) {
+    read.push(String(query.key));
     const card = cards.find(({ key }) => key === query.key);
     if (!card) throw Object.assign(new Error('gone'), { status: 404 });
     const { standing } = card;
@@ -267,6 +274,7 @@ async function visit(address: string) {
 beforeEach(() => {
   cards = Array.from({ length: 120 }, (_, i) => ({ key: `${i + 1}:かな:reading`, standing: 'young' }));
   asked = [];
+  read = [];
   broken = '';
   line = null;
   user.userId = '7';
@@ -309,6 +317,13 @@ describe('the list', () => {
     expect(query()).toEqual({ filter: 'young', sort: 'lapses', page: '2' });
     expect(at('study-cards-range').text()).toBe('51–100 of 120');
     expect(isAtList()).toBe(true);
+  });
+
+  test('has what a review that was just left still had to send', async () => {
+    const [act, key] = [{ clientId: 'a', reviewedAt: 1, action: 'suspend' as const }, '1:かな:reading'];
+    new StudyOutbox(7).add({ ...act, key });
+    await visit('/study/cards?filter=paused');
+    expect([rows(), at(`study-card-${key}`).exists()]).toEqual([1, true]);
   });
 
   test('a search goes to the address, with the kana it spells, and starts from the first page', async () => {
@@ -785,6 +800,51 @@ describe('one card', () => {
     await press('study-window-close');
     expect(query()).toEqual({ filter: 'young', page: '2' });
     expect(dialog().exists()).toBe(false);
+  });
+
+  test('opens with what its row says, and the rest when it comes', async () => {
+    await visit('/study/cards');
+    let answer = () => {};
+    vi.stubGlobal('$fetch', async (path: string, options = {}) => {
+      if (path.endsWith('/cards/detail')) await new Promise<void>((resolve) => (answer = resolve));
+      return serve(path, options);
+    });
+    await press('study-card-2:かな:reading');
+    expect(at('study-card-coming').text()).toBe('young');
+    expect(dialog().text()).toContain('2 of 120');
+    expect(at('study-card-suspend').exists()).toBe(false);
+
+    answer();
+    await flushPromises();
+    expect(at('study-card-coming').exists()).toBe(false);
+    expect(at('study-card-state').text()).toBe('young Immersion');
+    expect(at('study-card-suspend').exists()).toBe(true);
+  });
+
+  test('is here before it is pressed when the pointer stays on its row, and is not read twice', async () => {
+    await visit('/study/cards');
+    // One that the pointer only passes over is not.
+    await at('study-card-4:かな:reading').trigger('pointerenter');
+    await at('study-card-4:かな:reading').trigger('pointerleave');
+    await at('study-card-2:かな:reading').trigger('pointerenter');
+    await vi.waitFor(() => expect(read).toEqual(['2:かな:reading']));
+    await flushPromises();
+
+    const waits: boolean[] = [];
+    const seen = new MutationObserver(() => waits.push(at('study-card-coming').exists()));
+    seen.observe(document.body, { childList: true, subtree: true });
+    await press('study-card-2:かな:reading');
+    seen.disconnect();
+    expect(at('study-card-state').text()).toBe('young Immersion');
+    expect(waits).not.toContain(true);
+    expect(read.filter((key) => key === '2:かな:reading')).toHaveLength(1);
+  });
+
+  test('has the ones around it read, for the arrows', async () => {
+    await visit('/study/cards?card=2:かな:reading');
+    expect(read).toEqual(['2', '3', '4', '1'].map((n) => `${n}:かな:reading`));
+    await press('study-card-next');
+    expect(read.slice(4)).toEqual(['5:かな:reading']);
   });
 
   test('what is done to it shows in the card and in the list behind', async () => {

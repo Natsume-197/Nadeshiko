@@ -8,10 +8,10 @@ import {
   mdiPencilOutline,
   mdiSwapHorizontal,
 } from '@mdi/js';
-import { useAnkiLooks } from '~/composables/useAnkiLooks';
 import type { CardActions } from '~/composables/useCardActions';
 import { useCardChanges } from '~/composables/useCardChanges';
 import type { CardDeck } from '~/composables/useCardDecks';
+import type { CardDetails, CardInWindow } from '~/composables/useCardDetails';
 import { framedOf } from '~/utils/ankiDeck';
 import { apiErrorStatus, handleApiError } from '~/utils/apiError';
 import { buildWordSearchPath } from '~/utils/routes';
@@ -20,24 +20,25 @@ import {
   type AnkiCardDetail,
   type CardChange,
   type CardDetail,
+  type CardInList,
+  cardInBrief,
   type FoundWord,
   firstClickOnly,
   isForToday,
-  isInAnki,
   isResting,
-  studyCardsApi,
 } from '~/utils/studyCards';
-import { glossLanguageFor } from '~/utils/wordCard';
 
 /** One card, over the list: what it shows, how well it is remembered, every answer it was given, and what can be done with
  * it. */
 const props = defineProps<{
   cardKey: string | null;
+  /** What the list says of it, which shows while the rest comes. A word to come has the deck that will give it. */
+  row?: CardInList;
+  details: CardDetails;
   actions: CardActions;
   decks: CardDeck[];
-  /** A word to come, which has no card yet, and the deck that will give it. */
+  /** It is a word to come, which has no card yet. */
   next?: boolean;
-  deck?: number | null;
   /** Where it is in the list: "10 of 2,476". */
   place?: string;
   /** There are more of them that way. */
@@ -53,12 +54,11 @@ const emit = defineEmits<{
   close: [];
 }>();
 
-const { t, locale } = useI18n();
+const { t } = useI18n();
 const { formatNumber } = useFormat();
 const localePath = useLocalePath();
 const { openDropdownId, isTokenTooltipOpen } = useDropdownState();
 const { lookOf } = useCardChanges();
-const { withLook } = useAnkiLooks();
 const { progress, changes } = props.actions;
 
 const detail = shallowRef<CardDetail | null>(null);
@@ -77,34 +77,28 @@ const framed = computed(() => card.value && framedOf(card.value));
 const isWord = computed(() => card.value !== null && !card.value.kanji && !isOfNoWord(card.value));
 let latest = 0;
 
+function show(found: CardInWindow | null) {
+  detail.value = found?.detail ?? null;
+  theirs.value = found?.theirs ?? null;
+  loading.value = false;
+}
 async function load() {
   const key = props.cardKey;
   const turn = ++latest;
   if (!key) return;
-  loading.value = true;
   trouble.value = null;
+  const here = props.details.peek(key, props.next);
+  if (here) return show(here);
+  // The one before stays until this one is here.
+  loading.value = true;
   try {
-    const language = glossLanguageFor(locale.value);
-    // The one before stays until this one is here.
-    if (isInAnki(key)) {
-      const found = await studyCardsApi.inAnki(key, language);
-      if (turn !== latest) return;
-      detail.value = null;
-      theirs.value = found;
-    } else {
-      const found = await studyCardsApi.detail(key, language, props.next);
-      const drawn = await withLook(found.card);
-      if (turn !== latest) return;
-      theirs.value = null;
-      detail.value = { ...found, card: drawn };
-    }
+    const found = await props.details.read(key, props.next);
+    if (turn === latest) show(found);
   } catch (error) {
     if (turn !== latest) return;
-    detail.value = theirs.value = null;
+    show(null);
     trouble.value = apiErrorStatus(error) === 404 ? 'gone' : 'failed';
     if (trouble.value === 'failed') handleApiError('study:card-failed', error, { toastKey: false });
-  } finally {
-    if (turn === latest) loading.value = false;
   }
 }
 watch([() => props.cardKey, changes], load);
@@ -136,9 +130,11 @@ const go = (by: -1 | 1) => (by < 0 ? props.before : props.after) && emit('step',
 onMounted(() => document.addEventListener('keydown', step));
 onBeforeUnmount(() => document.removeEventListener('keydown', step));
 
+/** There is nothing else of it yet. */
+const brief = computed(() => (props.row && !detail.value && !theirs.value ? cardInBrief(props.row) : null));
 const standing = computed(() => detail.value?.standing ?? null);
-const headword = computed(() => card.value?.word.headword ?? theirs.value?.headword);
-const deckName = computed(() => props.decks.find(({ id }) => id === (card.value?.deck ?? props.deck))?.name ?? '');
+const headword = computed(() => card.value?.word.headword ?? theirs.value?.headword ?? props.row?.headword);
+const deckName = computed(() => props.decks.find(({ id }) => id === (card.value?.deck ?? props.row?.deck))?.name ?? '');
 /** What its word brings besides the scene it shows. */
 const hasScenes = computed(() => {
   if (!detail.value) return false;
@@ -223,6 +219,13 @@ const openWord = (query: string) => window.open(wordPath(query), '_blank', 'noop
     <div v-if="trouble" class="card-window__wait" role="alert">
       <p>{{ t(trouble === 'gone' ? 'study.cards.gone' : 'study.review.loadFailed') }}</p>
       <button v-if="trouble === 'failed'" type="button" class="nd-btn nd-study-btn" @click="load">{{ t('study.review.retry') }}</button>
+    </div>
+    <div v-else-if="brief && row" class="card-window" :class="{ 'is-one': row.standing === 'next' }" aria-busy="true" data-testid="study-card-coming">
+      <section class="nd-study-box">
+        <StudyCardsFace :card="brief" :standing="row.standing" :deck="deckName" coming />
+        <div class="card-window__actions"><span class="nd-study-bone" /></div>
+      </section>
+      <StudyHomeChartSkeleton v-if="row.standing !== 'next'" class="card-window__memory" />
     </div>
     <div v-else-if="!detail && !theirs" class="card-window__wait"><span class="nd-spinner" role="status" :aria-label="t('study.loading')" /></div>
 
@@ -336,6 +339,17 @@ const openWord = (query: string) => window.open(wordPath(query), '_blank', 'noop
 
 .card-window :deep(.card-window__actions > button:disabled) {
   opacity: 0.5;
+}
+
+/* While the card comes: as high as its buttons. */
+.card-window__actions .nd-study-bone {
+  width: 45%;
+  margin: 11px 9px;
+}
+
+/* As high as the curve of the memory with its numbers. */
+.card-window .card-window__memory {
+  height: 334px;
 }
 
 .card-window :deep(.card-panel__head) {

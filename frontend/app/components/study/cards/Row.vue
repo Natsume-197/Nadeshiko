@@ -11,6 +11,8 @@ const props = defineProps<{
   /** The reader is picking cards, so every row shows its box. */
   picking?: boolean;
 }>();
+/** It is about to be opened. */
+const emit = defineEmits<{ near: [] }>();
 const selected = defineModel<boolean>('selected', { required: true });
 
 const { t, locale } = useI18n();
@@ -34,6 +36,7 @@ const { clickCapture, ...touch } = useLongPress(
     return true;
   },
 );
+const near = useHoverIntent(() => emit('near'));
 </script>
 
 <template>
@@ -51,7 +54,7 @@ const { clickCapture, ...touch } = useLongPress(
       class="card-row__link"
       draggable="false"
       :data-testid="`study-card-${card.key}`"
-      v-on="touch"
+      v-on="{ ...touch, ...near }"
       @click.capture="clickCapture"
     >
       <span class="card-row__word">

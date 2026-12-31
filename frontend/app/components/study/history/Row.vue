@@ -6,6 +6,8 @@ import { answerText } from '~/utils/study';
 /** One answer, as a line of the list of cards: how its card is going, its word, and what was answered. Its link opens the
  * card over the list. */
 const props = defineProps<{ answer: GivenAnswer }>();
+/** Its card is about to be opened. */
+const emit = defineEmits<{ near: [] }>();
 
 const { t, locale } = useI18n();
 const route = useRoute();
@@ -14,11 +16,12 @@ const reading = computed(() => (props.answer.reading === props.answer.headword ?
 const time = computed(() =>
   new Intl.DateTimeFormat(locale.value, { hour: 'numeric', minute: '2-digit' }).format(props.answer.at),
 );
+const near = useHoverIntent(() => emit('near'));
 </script>
 
 <template>
   <li class="given">
-    <NuxtLink :to="{ query: { ...route.query, card: answer.key } }" class="given__link" :data-testid="`study-answer-${answer.id}`">
+    <NuxtLink :to="{ query: { ...route.query, card: answer.key } }" class="given__link" :data-testid="`study-answer-${answer.id}`" v-on="near">
       <span class="given__dot"><StudyCardsDot :standing="answer.standing" /></span>
       <span class="given__word" lang="ja"><b>{{ answer.headword }}</b><small v-if="reading">{{ reading }}</small></span>
       <span class="given__meaning">{{ answer.meaning }}</span>

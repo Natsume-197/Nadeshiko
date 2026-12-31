@@ -74,6 +74,8 @@ watch(
 const actions = useCardActions((from, to) => {
   if (openKey.value === from) return openCard(to);
 });
+const details = useCardDetails(actions.changes);
+const openAnswer = computed(() => data.value?.answers.find(({ key }) => key === openKey.value));
 /** What is done to a card changes how it is going. A list too long to ask for at once stays as it is. */
 watch(actions.changes, () => {
   const count = data.value?.answers.length ?? 0;
@@ -153,7 +155,7 @@ const isLost = computed(() => failed.value && !adding);
             <p v-if="one.about">{{ one.about }}</p>
           </header>
           <ul class="nd-study-box">
-            <StudyHistoryRow v-for="answer in one.answers" :key="answer.id" :answer="answer" />
+            <StudyHistoryRow v-for="answer in one.answers" :key="answer.id" :answer="answer" @near="details.warm(answer.key)" />
           </ul>
         </section>
         <StudyStatsRetry v-if="failed" @retry="load" />
@@ -163,7 +165,7 @@ const isLost = computed(() => failed.value && !adding);
       </template>
     </section>
 
-    <StudyCardsDetail :card-key="openKey" :actions="actions" :decks="decks" @act="act" @deck="toDeck" @open="openCard" @close="close" />
+    <StudyCardsDetail :card-key="openKey" :row="openAnswer" :details="details" :actions="actions" :decks="decks" @act="act" @deck="toDeck" @open="openCard" @close="close" />
   </StudyArea>
 </template>
 

@@ -18,6 +18,8 @@ import {
 } from '../../../../test/study-fixtures';
 import { studyI18n, studyI18nPlugin } from '../../../../test/study-i18n';
 import { type CardActions, useCardActions } from '~/composables/useCardActions';
+import { useCardDetails } from '~/composables/useCardDetails';
+import * as hovering from '~/composables/useHoverIntent';
 import * as longPress from '~/composables/useLongPress';
 import * as phone from '~/composables/usePhone';
 import type { ExportedReview, StudyCard } from '~/utils/study';
@@ -30,7 +32,7 @@ vi.mock('~/utils/apiError', async (original) => ({
 vi.mock('~/utils/posthogClient', () => ({ posthog: { capture: vi.fn() } }));
 
 const play = vi.fn();
-importedByNuxt(longPress, phone);
+importedByNuxt(hovering, longPress, phone);
 vi.stubGlobal('useI18n', () => studyI18n);
 vi.stubGlobal('useFormat', () => ({
   formatNumber: String,
@@ -334,7 +336,7 @@ describe('a card of their Anki', () => {
   async function open(shown: AnkiCardDetail) {
     answers['cards/detail'] = () => shown;
     const dialog = mount(Detail, {
-      props: { cardKey: null, actions: useCardActions(vi.fn()), decks: [] },
+      props: { cardKey: null, details: useCardDetails(ref(0)), actions: useCardActions(vi.fn()), decks: [] },
       global: { ...global, stubs: { ...global.stubs, StudyAnkiCard: AnkiCard } },
     });
     await dialog.setProps({ cardKey: shown.key });
@@ -420,7 +422,7 @@ describe('a card', () => {
     answers['cards/detail'] = () => shown;
     const actions = useCardActions(vi.fn());
     const dialog = mount(Detail, {
-      props: { cardKey: null, actions, decks, ...props },
+      props: { cardKey: null, details: useCardDetails(ref(0)), actions, decks, ...props },
       global: {
         ...global,
         stubs: {

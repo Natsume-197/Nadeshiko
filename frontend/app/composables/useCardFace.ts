@@ -1,3 +1,4 @@
+import type { TranslationLanguage } from '~/composables/useTranslationLanguages';
 import { type CardLook, sceneResult, shownScene, type StudyCard } from '~/utils/study';
 import { fetchKanji, type KanjiCardData } from '~/utils/kanjiLookup';
 import { segmentTextHtml } from '~/utils/safeHighlight';
@@ -88,24 +89,24 @@ export function useCardFace(
   };
   watch(() => [card().key, card().scene?.segment.publicId, card().own?.picture], coverAll);
 
+  const modeOf = (language: TranslationLanguage) => (language === 'EN' ? englishMode.value : spanishMode.value);
+  /** The languages whose translations show, covered or not. */
+  const translated = computed(() => languages.value.filter((language) => modeOf(language) !== 'hidden'));
   const translations = computed(() => {
     const segment = scene.value?.segment;
     const english = example.value ? { content: example.value.en, isMachineTranslated: false } : segment?.textEn;
-    return languages.value.flatMap((language) => {
+    return translated.value.flatMap((language) => {
       const text = language === 'EN' ? english : segment?.textEs;
-      const mode = language === 'EN' ? englishMode.value : spanishMode.value;
-      if (!text?.content || mode === 'hidden') return [];
-      const covered = (look().hideTranslation || mode === 'spoiler') && !uncovered.value.has(language);
+      if (!text?.content) return [];
+      const covered = (look().hideTranslation || modeOf(language) === 'spoiler') && !uncovered.value.has(language);
       return [{ language, html: segmentTextHtml(text), machine: text.isMachineTranslated, covered }];
     });
   });
   /** The one the reader brought goes like any of those they read. */
   const ownTranslation = computed(() => {
-    const read = languages.value
-      .map((language) => (language === 'EN' ? englishMode.value : spanishMode.value))
-      .filter((mode) => mode !== 'hidden');
-    if (!own.value?.translation || read.length === 0) return null;
-    const covered = (look().hideTranslation || read.includes('spoiler')) && !uncovered.value.has(OWN);
+    if (!own.value?.translation || translated.value.length === 0) return null;
+    const isCovered = translated.value.some((language) => modeOf(language) === 'spoiler');
+    const covered = (look().hideTranslation || isCovered) && !uncovered.value.has(OWN);
     return { language: OWN, text: own.value.translation, covered };
   });
 
@@ -125,6 +126,7 @@ export function useCardFace(
     senses,
     example,
     exampleRuns,
+    translated,
     translations,
     ownTranslation,
     uncover,

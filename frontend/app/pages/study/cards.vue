@@ -46,6 +46,7 @@ const actions = useCardActions((from, to) => {
   if (openKey.value === from) return router.replace({ query: { ...route.query, card: to } });
 });
 const { changes } = actions;
+const details = useCardDetails(changes);
 const study = useStudy();
 
 /** Another list, from its first page unless the change says which. */
@@ -75,8 +76,8 @@ async function load() {
   loading.value = true;
   failed.value = false;
   try {
-    const page = await studyCardsApi.list(listing.value, glossLanguageFor(locale.value), turn.signal);
     await sendWhatWaits(Number(user.userId));
+    const page = await studyCardsApi.list(listing.value, glossLanguageFor(locale.value), turn.signal);
     if (turn.signal.aborted) return;
     // The last page can be left empty by what was just done to its cards.
     const last = pagesOf(page.total);
@@ -238,7 +239,7 @@ const place = computed(() => {
   const number = (listing.value.page - 1) * CARDS_PER_PAGE + at.value + 1;
   return t('study.cards.place', { number: formatNumber(number), total: formatNumber(found.value.total) });
 });
-const deckGiving = computed(() => found.value?.cards.find(({ key }) => key === openKey.value)?.deck);
+const openRow = computed(() => found.value?.cards.find(({ key }) => key === openKey.value));
 const placeOf = (by: -1 | 1) => at.value + (by < 0 ? -1 : isListed.value ? 1 : 0);
 const hasBefore = computed(() => at.value >= 0 && (at.value > 0 || listing.value.page > 1));
 const hasAfter = computed(
@@ -254,6 +255,17 @@ function stepCard(by: -1 | 1) {
   entering = by;
   void go({ page: listing.value.page + by });
 }
+/** The ones around the open card, for the arrows to find them here. */
+watch([openKey, pageKeys], async ([key]) => {
+  if (!key) return;
+  await details.read(key, isNext.value).catch(() => null);
+  if (openKey.value !== key || at.value < 0) return;
+  const after = placeOf(1);
+  for (const place of [after, after + 1, placeOf(-1)]) {
+    const near = pageKeys.value[place];
+    if (near) details.warm(near, isNext.value);
+  }
+});
 
 function close() {
   const { card: _, ...query } = route.query;
@@ -409,6 +421,7 @@ const brought = computed(() => {
               :place="isNext ? formatNumber((listing.page - 1) * CARDS_PER_PAGE + i + 1) : undefined"
               :picking="isPicking"
               :selected="selected.has(card.key)"
+              @near="details.warm(card.key, isNext)"
               @update:selected="(on: boolean) => select([card.key], on)"
             />
           </ul>
@@ -420,10 +433,11 @@ const brought = computed(() => {
 
     <StudyCardsDetail
       :card-key="openKey"
+      :row="openRow"
+      :details="details"
       :actions="actions"
       :decks="decks"
       :next="isNext"
-      :deck="deckGiving"
       :place="place"
       :before="hasBefore"
       :after="hasAfter"

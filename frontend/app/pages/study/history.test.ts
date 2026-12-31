@@ -8,8 +8,11 @@ import { createMemoryHistory, createRouter, RouterLink, useRoute, useRouter } fr
 import { importedByNuxt, studyComponents, studyStubs } from '../../../test/study-components';
 import { studyDeck, summary } from '../../../test/study-fixtures';
 import { studyI18n, studyI18nPlugin } from '../../../test/study-i18n';
+import * as cardDetails from '~/composables/useCardDetails';
 import * as dayTexts from '~/composables/useDayTexts';
+import * as hoverIntent from '~/composables/useHoverIntent';
 import * as statsRequest from '~/composables/useStatsRequest';
+import { StudyOutbox } from '~/utils/studyQueue';
 
 vi.mock('~/utils/apiError', async (original) => ({
   ...(await original<typeof import('~/utils/apiError')>()),
@@ -20,7 +23,7 @@ const user = reactive({ userId: '7' as string | null });
 const changes = ref(0);
 const actions = { changes, progress: ref(null), forget: vi.fn(), act: vi.fn(), toDeck: vi.fn() };
 const decks = [studyDeck({ id: 1, name: 'Anime' }), studyDeck({ id: 2, name: 'JLPT N5' })];
-importedByNuxt(dayTexts, statsRequest);
+importedByNuxt(cardDetails, dayTexts, hoverIntent, statsRequest);
 vi.stubGlobal('definePageMeta', () => {});
 vi.stubGlobal('useSeoMeta', () => {});
 vi.stubGlobal('useI18n', () => studyI18n);
@@ -31,6 +34,7 @@ vi.stubGlobal('useRouter', useRouter);
 vi.stubGlobal('userStore', () => user);
 vi.stubGlobal('useStudy', () => ({ load: vi.fn(), summary: computed(() => summary({ decks })) }));
 vi.stubGlobal('useCardActions', () => actions);
+vi.stubGlobal('useRuntimeConfig', () => ({ public: {} }));
 
 import History from './history.vue';
 
@@ -103,6 +107,18 @@ describe('the history', () => {
       'Today1,200 answers · 4 min · 1 missed',
       'Yesterday1,200 answers · 4 min · 1 missed',
     ]);
+  });
+
+  test('has the answers of a review that was just left', async () => {
+    const calls: string[] = [];
+    vi.stubGlobal('$fetch', async (path: string, options: Parameters<typeof serve>[1]) => {
+      calls.push(path);
+      return path.endsWith('/reviews') ? { results: [] } : serve(path, options);
+    });
+    const given = { clientId: 'a', key: '1:かな:reading', rating: 3 as const, reviewedAt: 1 };
+    new StudyOutbox(7).add({ ...given, durationMs: 1_000, segment: null });
+    await visit();
+    expect(calls).toEqual(['/v1/user/study/reviews', expect.stringContaining('/answers')]);
   });
 
   test('shows how the card is going, the word, and what was answered', async () => {

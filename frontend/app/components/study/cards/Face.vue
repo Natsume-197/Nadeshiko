@@ -6,8 +6,9 @@ import type { StudyCard } from '~/utils/study';
 import { SENSES, wordReading } from '~/utils/studyCardFace';
 import type { CardStanding } from '~/utils/studyCards';
 
-/** A card with nothing hidden: its scene, and then its word. */
-const props = defineProps<{ card: StudyCard; standing: CardStanding; deck: string }>();
+/** A card with nothing hidden: its scene, and then its word. One that is `coming` is only what a list says of it, with room
+ * for the rest. */
+const props = defineProps<{ card: StudyCard; standing: CardStanding; deck: string; coming?: boolean }>();
 const emit = defineEmits<{ search: [query: string] }>();
 
 const LOOK = { pitch: true, rank: true, kanji: true, hideTranslation: false } as const;
@@ -34,6 +35,7 @@ const {
   senses,
   example,
   exampleRuns,
+  translated,
   translations,
   ownTranslation,
   uncover,
@@ -100,6 +102,7 @@ const facts = computed(() =>
         <UiBaseIcon :path="mdiVolumeHigh" w="w-5" h="h-5" :size="20" />
       </button>
     </div>
+    <div v-else-if="coming" class="card-face__picture is-coming" />
 
     <div class="card-face__text">
       <div v-if="!isOver && (sentence || shown?.sound)" class="card-face__line">
@@ -120,7 +123,8 @@ const facts = computed(() =>
       </div>
       <p v-else-if="example" class="card-face__sentence nd-sentence-ja" lang="ja" data-testid="study-example"><span v-for="(run, i) in exampleRuns" :key="i" :class="run.classes">{{ run.text }}</span></p>
 
-      <ul v-if="ownTranslation || translations.length > 0" class="card-face__translations">
+      <div v-if="coming && translated.length > 0" class="card-face__translations"><span v-for="language in translated" :key="language" class="nd-study-bone" /></div>
+      <ul v-else-if="ownTranslation || translations.length > 0" class="card-face__translations">
         <li v-if="ownTranslation" class="ph-no-capture" :data-testid="`study-translation-${ownTranslation.language}`">
           <button v-if="ownTranslation.covered" type="button" class="card-face__covered" @click="uncover(ownTranslation.language)">{{ t('study.review.showTranslation') }}</button>
           <template v-else>{{ ownTranslation.text }}</template>
@@ -160,7 +164,7 @@ const facts = computed(() =>
             <span><span v-for="(gloss, g) in sense.glosses" :key="g" :lang="gloss.lang">{{ gloss.text }}</span></span>
           </li>
         </ol>
-        <p v-else class="card-face__none">{{ t('study.review.noMeaning') }}</p>
+        <p v-else-if="!coming" class="card-face__none">{{ t('study.review.noMeaning') }}</p>
         <button v-if="senses.length > SENSES && !allSenses" type="button" class="card-face__more" data-testid="study-more-senses" @click="allSenses = true">{{ t('study.review.moreMeanings', { count: senses.length - SENSES }) }}</button>
       </template>
       <StudyCardNote v-if="card.note" :note="card.note" />
@@ -174,6 +178,12 @@ const facts = computed(() =>
 <style scoped>
 .card-face__picture {
   position: relative;
+}
+
+/* As big as the one that comes. */
+.card-face__picture.is-coming {
+  aspect-ratio: 16 / 9;
+  background: var(--surface-hover);
 }
 
 .card-face__over {
@@ -268,6 +278,12 @@ const facts = computed(() =>
 
 :is(.card-face__line, .card-face__sentence) + .card-face__translations {
   margin-top: 4px;
+}
+
+/* As high as a line of it. */
+.card-face__translations .nd-study-bone {
+  width: 70%;
+  margin-block: 3px;
 }
 
 .card-face__machine {
