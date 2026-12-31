@@ -218,6 +218,52 @@ describe('PC scoring queue', () => {
       .post('/v1/model-worker')
       .set('X-Model-Worker', token)
       .send({ action, ...body });
+  it('queues a durable selection, skips duplicates, and cancels only unfinished members', async () => {
+    const transaction = vi
+      .spyOn(AppDataSource, 'transaction')
+      .mockImplementation(TestDataSource.transaction.bind(TestDataSource));
+    const other = await seedTitle(['すずめ']);
+    await TestDataSource.query(`UPDATE "Segment" SET tokens='[{"b":0,"s":"すずめ"}]' WHERE media_id=ANY($1::int[])`, [
+      [title.media.id, other.media.id],
+    ]);
+    const input = vi.spyOn(modelInputs, 'prompts').mockResolvedValue([
+      {
+        sid: segments[0]?.id ?? 0,
+        id: SPARROW.id,
+        m: title.media.id,
+        s: 'すずめ',
+        ja: '',
+        en: '',
+        b: 0,
+        opts: [SPARROW.id],
+      },
+    ]);
+    try {
+      const { token } = (await action('register', { name: 'worker' })).body;
+      const selection = { version: 'v1', media: [media, media, other.media.publicId, 'unknown'] };
+      expect((await action('queueRun', { ...selection, version: 'v2' })).status).toBe(400);
+      const result = await action('queueRun', selection);
+      expect(result.body).toMatchObject({ queued: 2, skipped: 1 });
+      const { runId } = result.body;
+      expect((await action('queueRun', selection)).body.queued).toBe(0);
+      expect(input).not.toHaveBeenCalled();
+      await action('pauseRun', { runId });
+      expect((await worker(token, 'poll')).body.idle).toBe(true);
+      await action('resumeRun', { runId });
+      expect((await worker(token, 'poll', { version: 'v2' })).body.idle).toBe(true);
+      const { ticket } = (await worker(token, 'poll')).body;
+      expect(ticket).toBeTruthy();
+      expect(input).toHaveBeenCalledTimes(1);
+      await action('cancelRun', { runId });
+      expect((await worker(token, 'submit', { ticket, scores: [[0, 1]] })).body.stale).toBe(true);
+      const jobs = (await request(app).get(path)).body.jobs.filter((j: { runId: string }) => j.runId === runId);
+      expect(jobs.map((j: { status: string }) => j.status)).toEqual(['cancelled', 'cancelled']);
+      expect(bulkIndex).not.toHaveBeenCalled();
+    } finally {
+      input.mockRestore();
+      transaction.mockRestore();
+    }
+  });
   it.each(['approve', 'reject'])('requires admin to %s the exact preview', async (decision) => {
     const transaction = vi
       .spyOn(AppDataSource, 'transaction')

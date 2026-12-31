@@ -59,7 +59,7 @@ def main():
     net = None
     while True:
         try:
-            batch = send('poll')
+            batch = send('poll', version='v1')
             if batch.get('idle'):
                 if args.once:
                     return

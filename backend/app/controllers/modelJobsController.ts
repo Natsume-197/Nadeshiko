@@ -16,6 +16,7 @@ const size = 48;
 interface Job {
   id: number;
   media_id: number;
+  version: string;
   digest: string;
   status: string;
   release_id: number;
@@ -26,12 +27,17 @@ function check(ok: unknown, message = 'Invalid job transition'): asserts ok {
   if (!ok) throw new InvalidRequestError(message);
 }
 export async function modelStatus(_req: Request, res: Response) {
-  const jobs =
-    await db.query(`SELECT j.id,m.public_id media,coalesce(nullif(m.english_name,''),m.romaji_name,m.japanese_name) title,
- j.status,j.done,j.total,j.release_id release,j.worker_id worker,j.created_at created,
+  const jobs = await db.query(`WITH recent AS (
+      SELECT id, run_id FROM "WordModelJob" ORDER BY id DESC LIMIT 100
+    ), visible AS (
+      SELECT id, run_id FROM "WordModelJob" WHERE status NOT IN ('applied','rejected','cancelled')
+      UNION ALL SELECT id,run_id FROM recent
+    ) SELECT j.id,m.public_id media,coalesce(nullif(m.english_name,''),m.romaji_name,m.japanese_name) title,
+ j.run_id "runId",j.version,j.status,j.done,j.total,j.release_id release,j.worker_id worker,j.created_at created,
  coalesce(j.lease_until<now(),false) expired
  FROM "WordModelJob" j JOIN "Media" m ON m.id=j.media_id
- WHERE j.status NOT IN ('applied','rejected','cancelled') OR j.id IN (SELECT id FROM "WordModelJob" ORDER BY id DESC LIMIT 100) ORDER BY j.id DESC`);
+ WHERE j.run_id IN (SELECT run_id FROM visible WHERE run_id IS NOT NULL)
+ OR j.id IN (SELECT id FROM visible) ORDER BY j.id DESC`);
   const workers =
     await db.query(`SELECT id,name,last_seen AS "lastSeen",coalesce(last_seen>now()-interval '90 seconds',false)
  OR EXISTS(SELECT FROM "WordModelJob" WHERE worker_id=w.id AND status='running' AND lease_until>now()) online
@@ -48,7 +54,7 @@ async function release(tx: EntityManager, j: Job, apply?: number) {
   return prepareRelease(
     tx,
     [j.media_id],
-    'v1',
+    j.version,
     batches.flatMap((b) => b.predictions),
     apply,
   );
@@ -57,8 +63,21 @@ async function finish(tx: EntityManager, id: number, status: string) {
   await tx.query('UPDATE "WordModelJob" SET status=$2,ticket=NULL,lease_until=NULL WHERE id=$1', [id, status]);
   await tx.query('DELETE FROM "WordModelBatch" WHERE job=$1', [id]);
 }
+async function prepareTitle(tx: EntityManager, mid: number, job: number) {
+  const fingerprint = await digest(tx, mid);
+  check(fingerprint, 'No parsed segments');
+  const items = await prompts(tx, mid);
+  check(items.length, 'No eligible words');
+  for (let n = 0; n < items.length; n += size)
+    await tx.query('INSERT INTO "WordModelBatch"(job,offset_n,prompts) VALUES($1,$2,$3)', [
+      job,
+      n,
+      JSON.stringify(items.slice(n, n + size)),
+    ]);
+  await tx.query('UPDATE "WordModelJob" SET total=$2,digest=$3 WHERE id=$1', [job, items.length, fingerprint]);
+}
 export async function modelAction(req: Request, res: Response) {
-  const { action, id, name, media, preview } = recordOf(req.body);
+  const { action, id, name, media, preview, runId, version } = recordOf(req.body);
   if (action === 'register') {
     check(typeof name === 'string' && name.trim() && name.length <= 80);
     const token = randomBytes(32).toString('hex');
@@ -66,25 +85,58 @@ export async function modelAction(req: Request, res: Response) {
     res.json({ token });
     return;
   }
+  if (action === 'queueRun') {
+    check(version === 'v1', 'Unsupported model');
+    check(Array.isArray(media) && media.length > 0 && media.every((id) => typeof id === 'string' && id.length <= 64));
+    const requested = [...new Set(media)];
+    const group = randomUUID();
+    // Persist the selection only. Each worker prepares one title at a time, even if the browser closes.
+    const rows: { id: number }[] = await db.query(
+      `INSERT INTO "WordModelJob"(media_id,total,digest,run_id,version)
+ SELECT m.id,0,'',$2,$3 FROM "Media" m
+ WHERE m.public_id=ANY($1::text[]) AND EXISTS(SELECT FROM "Segment" s WHERE s.media_id=m.id AND s.status='ACTIVE' AND s.tokens IS NOT NULL)
+ AND NOT EXISTS(SELECT FROM "WordModelRelease" r WHERE m.id=ANY(r.media_ids) AND r.indexed_at IS NULL
+ AND NOT EXISTS(SELECT FROM "WordModelRelease" newer WHERE newer.id>r.id AND m.id=ANY(newer.media_ids)))
+ ORDER BY m.id ON CONFLICT DO NOTHING RETURNING id`,
+      [requested, group, version],
+    );
+    res.json({ runId: rows.length ? group : null, queued: rows.length, skipped: requested.length - rows.length });
+    return;
+  }
+  if (typeof action === 'string' && ['pauseRun', 'resumeRun', 'cancelRun', 'retryRun'].includes(action)) {
+    check(typeof runId === 'string' && /^[a-f0-9-]{36}$/.test(runId));
+    const states =
+      action === 'pauseRun'
+        ? ['running', 'queued']
+        : action === 'resumeRun'
+          ? ['paused']
+          : action === 'retryRun'
+            ? ['failed']
+            : ['queued', 'running', 'paused', 'failed'];
+    const target = action === 'pauseRun' ? 'paused' : action === 'cancelRun' ? 'cancelled' : 'queued';
+    await db.transaction(async (tx) => {
+      await tx.query(
+        `UPDATE "WordModelJob" SET status=$2,worker_id=NULL,lease_until=NULL,ticket=NULL WHERE run_id=$1 AND status=ANY($3::text[])`,
+        [runId, target, states],
+      );
+      if (target === 'cancelled')
+        await tx.query(
+          `DELETE FROM "WordModelBatch" WHERE job IN(SELECT id FROM "WordModelJob" WHERE run_id=$1 AND status='cancelled')`,
+          [runId],
+        );
+    });
+    res.json({ ok: true });
+    return;
+  }
   if (action === 'queue') {
     const mid = await titleOf(media);
     const job = await db.transaction('REPEATABLE READ', async (tx) => {
-      const fingerprint = await digest(tx, mid);
-      check(fingerprint, 'No parsed segments');
       const [row] = await tx.query(
         `INSERT INTO "WordModelJob"(media_id,total,digest) VALUES($1,0,$2) ON CONFLICT DO NOTHING RETURNING id`,
-        [mid, fingerprint],
+        [mid, ''],
       );
       check(row, 'Title already queued');
-      const items = await prompts(tx, mid);
-      check(items.length, 'No eligible words');
-      for (let n = 0; n < items.length; n += size)
-        await tx.query('INSERT INTO "WordModelBatch"(job,offset_n,prompts) VALUES($1,$2,$3)', [
-          row.id,
-          n,
-          JSON.stringify(items.slice(n, n + size)),
-        ]);
-      await tx.query('UPDATE "WordModelJob" SET total=$2 WHERE id=$1', [row.id, items.length]);
+      await prepareTitle(tx, mid, row.id);
       return row.id;
     });
     res.json({ id: job });
@@ -167,7 +219,7 @@ function predictions(items: Prompt[], scores: unknown) {
   return words;
 }
 export async function modelWorker(req: Request, res: Response) {
-  const { action, ticket, scores } = recordOf(req.body);
+  const { action, ticket, scores, version } = recordOf(req.body);
   const token = req.get('X-Model-Worker');
   if (!token) {
     res.sendStatus(401);
@@ -182,11 +234,19 @@ export async function modelWorker(req: Request, res: Response) {
     await tx.query('UPDATE "WordModelWorker" SET last_seen=now() WHERE id=$1', [worker.id]);
     if (action === 'poll') {
       const [j] = await tx.query(
-        `SELECT id,done FROM "WordModelJob" WHERE status='queued' OR (status='running' AND (lease_until<now() OR worker_id=$1))
+        `SELECT id,media_id,total,done,version FROM "WordModelJob" WHERE version=$2 AND (status='queued' OR (status='running' AND (lease_until<now() OR worker_id=$1)))
  ORDER BY (worker_id=$1) DESC NULLS LAST,id LIMIT 1 FOR UPDATE SKIP LOCKED`,
-        [worker.id],
+        [worker.id, version ?? 'v1'],
       );
       if (!j) return { idle: true };
+      if (!j.total) {
+        try {
+          await tx.transaction((inner) => prepareTitle(inner, j.media_id, j.id));
+        } catch {
+          await tx.query(`UPDATE "WordModelJob" SET status='failed' WHERE id=$1`, [j.id]);
+          return { idle: true };
+        }
+      }
       const next = randomUUID();
       await tx.query(
         `UPDATE "WordModelJob" SET status='running',worker_id=$2,ticket=$3,lease_until=now()+interval '5 minutes' WHERE id=$1`,
@@ -209,7 +269,7 @@ export async function modelWorker(req: Request, res: Response) {
         g: w.gloss ?? '',
         uk: usuallyKana.has(w.id),
       }));
-      return { job: j.id, ticket: next, items: batch.prompts, dictionary, version: 'v1' };
+      return { job: j.id, ticket: next, items: batch.prompts, dictionary, version: j.version };
     }
     check(typeof ticket === 'string' && (action === 'submit' || action === 'fail'));
     const [j]: Job[] = await tx.query(
