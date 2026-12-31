@@ -11,7 +11,7 @@ test.each<[string, Partial<WordStateInfo>]>([
   ['Immersion · tomorrow', { ...CARD, deck: 'Immersion', dueIn: 1 }],
   ['Immersion · in 4 days', { ...CARD, deck: 'Immersion', dueIn: 4 }],
   ['Immersion', { ...CARD, deck: 'Immersion' }],
-  ['Immersion · paused', { ...CARD, deck: 'Immersion', paused: true, dueIn: 4 }],
+  ['Immersion · suspended', { ...CARD, deck: 'Immersion', paused: true, dueIn: 4 }],
   ['today', { ...CARD, dueIn: 0 }],
   ['Mining · tomorrow', { anki: 'anki:7', deck: 'Mining', dueIn: 1 }],
   ['WaniKani', { app: 'wanikani' }],

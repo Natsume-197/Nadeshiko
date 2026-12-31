@@ -80,11 +80,6 @@ useMutationObserver(
   },
   { childList: true, subtree: true },
 );
-
-/** With a picture in it, the front takes the room it needs. */
-const isTall = computed(() => !!props.card.kanji || props.look.picture === 'front' || props.look.picture === 'covered');
-/** Our own front is as tall as what it says. */
-const isFit = computed(() => !props.card.kanji);
 </script>
 
 <template>
@@ -92,7 +87,7 @@ const isFit = computed(() => !props.card.kanji);
   <article
     ref="face"
     class="review-card"
-    :class="{ 'is-dragging': dragging, 'is-front': !revealed, 'is-tall': isTall, 'is-fit': isFit }"
+    :class="{ 'is-dragging': dragging, 'is-front': !revealed }"
     :style="offset ? { transform: `translateX(${offset}px) rotate(${offset / 40}deg)` } : undefined"
     tabindex="-1"
     :aria-label="label"
@@ -141,9 +136,13 @@ const isFit = computed(() => !props.card.kanji);
 </template>
 
 <style scoped>
+/* It takes all the room there is, as the ones in a frame do: what is under it is always as far from it. */
 .review-card {
   position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
   min-height: 88px;
+  flex: 1 1 auto;
   overflow: hidden auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
@@ -158,26 +157,7 @@ const isFit = computed(() => !props.card.kanji);
 }
 
 .review-card.is-front {
-  display: grid;
-  flex: 1;
-  max-height: 560px;
   cursor: pointer;
-}
-
-.review-card.is-front.is-fit {
-  flex: 0 1 auto;
-  max-height: none;
-}
-
-.review-card.is-front.is-tall:not(.is-fit) {
-  flex: 1 1 auto;
-  max-height: none;
-}
-
-@media (min-width: 760px) {
-  .review.is-compact .review-card.is-front:not(.is-tall, .is-fit) {
-    max-height: 340px;
-  }
 }
 
 .review-card.is-dragging {

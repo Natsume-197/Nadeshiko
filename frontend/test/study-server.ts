@@ -125,7 +125,7 @@ export class StudyServer {
     }
     if (call === 'POST /scenes') return { scenes: this.scenes, ...(this.sceneParts ? { parts: this.sceneParts } : {}) };
     if (call === 'POST /cards/actions') {
-      if (['suspend', 'remove', 'known', 'later'].includes(String(body.action))) {
+      if (['suspend', 'remove', 'known', 'ignore', 'later'].includes(String(body.action))) {
         this.queue = this.queue.filter((card) => !(body.keys as string[]).includes(card.key));
       }
       return { cards: 1, undo: body.action === 'restart' ? ['restart-1'] : [] };

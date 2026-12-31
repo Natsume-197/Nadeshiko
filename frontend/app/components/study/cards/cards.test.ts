@@ -137,7 +137,7 @@ describe('a row', () => {
     expect(said()).toMatch(/^食べる\s*たべる\s*to eat\s*in 3 days\s*Young$/);
     expect(said({ standing: 'known', dueIn: null })).toMatch(/—\s*Already knew it$/);
     // Once, where the others say when they come back.
-    expect(said({ standing: 'paused', dueIn: null })).toMatch(/to eat\s*Paused$/);
+    expect(said({ standing: 'paused', dueIn: null })).toMatch(/to eat\s*Suspended$/);
     // A reading that is the word says nothing.
     expect(said({ headword: 'そんな', reading: 'そんな' })).toMatch(/^そんな\s*to eat/);
   });

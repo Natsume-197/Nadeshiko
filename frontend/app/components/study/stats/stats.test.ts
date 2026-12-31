@@ -223,7 +223,7 @@ describe('the cards of each kind', () => {
       'Relearning 1 1%',
       'Young 30 30%',
       'Mature 60 60%',
-      'Paused 3 3%',
+      'Suspended 3 3%',
     ]);
     expect(lines.map((line) => line.attributes('href')?.replace('/study/cards?', ''))).toEqual([
       'filter=new&deck=7',

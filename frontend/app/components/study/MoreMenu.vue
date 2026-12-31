@@ -10,7 +10,7 @@ withDefaults(
 </script>
 
 <template>
-  <SearchDropdownContainer :dropdown-id="id" teleport teleport-align="end" sheet :dropdown-container-class="`z-50 max-w-[min(24rem,90vw)] ${width}`">
+  <SearchDropdownContainer :dropdown-id="id" teleport teleport-align="end" sheet :dropdown-container-class="`z-50 max-h-[calc(100dvh-16px)] max-w-[min(24rem,90vw)] overflow-y-auto overscroll-contain ${width}`">
     <template #default>
       <SearchDropdownMainButton :dropdown-id="id" :test-id="testId" :dropdown-button-class="buttonClass" :show-chevron="false" :aria-label="label" :title="$slots.button ? undefined : label" :disabled="disabled">
         <slot name="button"><UiBaseIcon :path="icon" w="w-5" h="h-5" :size="size" /></slot>

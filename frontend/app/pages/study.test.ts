@@ -460,7 +460,7 @@ describe('a review', () => {
     saved = settings({ options: { failAfter: 20 } as never });
     const page = await review(2);
     await press(' ');
-    dropdown.value = 'nd-study-more';
+    dropdown.value = 'nd-study-session';
     await settle(60_000);
     dropdown.value = null;
     wordCard.value = true;
@@ -671,17 +671,33 @@ describe('a review', () => {
     cards = [0, 1, 2].map((n) => studyCard(card(n).key));
     const page = open(ReviewPage);
     await settle();
-    await at(page, 'study-known-already').trigger('click');
+    await at(page, 'study-known').trigger('click');
     await settle();
     expect(sent['POST /cards/actions']).toEqual({ action: 'known', keys: [card(0).key], deck: 1, reader: 7 });
     expect(page.find('article').text()).toContain(card(1).key);
 
-    // After the answer it is with the rest of what can be done, and on its key.
+    // What asks for the answer first comes with it, in the same menu.
+    const withAnswer = () => ['another-scene', 'context', 'open-word'].map((id) => at(page, `study-${id}`).exists());
+    expect(withAnswer()).toEqual([false, false, false]);
     await press(' ');
-    expect(at(page, 'study-known-already').exists()).toBe(false);
+    expect(withAnswer()).toEqual([true, true, true]);
+    expect(page.find('.review__tools').exists()).toBe(false);
     await press('k');
     expect(sent['POST /cards/actions']).toEqual({ action: 'known', keys: [card(1).key], deck: 1, reader: 7 });
     expect(page.find('article').text()).toContain(card(2).key);
+  });
+
+  test('a word they do not want is ignored from the menu, and "Undo" brings it back', async () => {
+    const page = await review(3);
+    await at(page, 'study-ignore').trigger('click');
+    await settle();
+    expect(sent['POST /cards/actions']).toEqual({ action: 'ignore', keys: [card(0).key], deck: 1, reader: 7 });
+    expect(page.find('article').text()).toContain(card(1).key);
+    expect(at(page, 'study-did').text()).toBe('食べる: ignored');
+
+    await press('u');
+    expect(sent['POST /cards/actions']).toEqual({ action: 'unmark', keys: [card(0).key], reader: 7 });
+    expect(page.find('article').text()).toContain(card(0).key);
   });
 
   test('opened for tomorrow’s words asks for them', async () => {

@@ -208,6 +208,7 @@ const textSize = computed(() => ({ '--card-text': TEXT_SCALE[props.look.textSize
 .study-front__tile {
   display: flex;
   min-height: 150px;
+  flex: 1 0 auto;
   flex-direction: column;
   align-items: center;
   justify-content: center;
@@ -257,6 +258,7 @@ const textSize = computed(() => ({ '--card-text': TEXT_SCALE[props.look.textSize
 }
 
 .study-front__sentence.is-alone {
+  margin-block: auto;
   padding-block: 28px;
   font-size: calc(clamp(24px, 7vw, 32px) * var(--card-text));
 }
@@ -436,6 +438,7 @@ const textSize = computed(() => ({ '--card-text': TEXT_SCALE[props.look.textSize
 }
 
 .study-back__meaning {
+  flex: 1 0 auto;
   padding: 12px;
 }
 

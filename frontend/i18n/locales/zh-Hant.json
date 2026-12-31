@@ -4511,6 +4511,7 @@
       "edit": "編輯",
       "more": "更多選項",
       "known": "我已經認識了",
+      "ignore": "忽略",
       "suspend": "暫停這個單字",
       "restart": "遺忘",
       "remove": "刪除",
@@ -4527,6 +4528,7 @@
       "retry": "再試一次",
       "did": {
         "known": "{word}：已標記為已知",
+        "ignore": "{word}：已忽略",
         "suspend": "{word}：已暫停",
         "restart": "{word}：已遺忘，重新成為新卡片",
         "remove": "{word}：已刪除",

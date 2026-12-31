@@ -6,6 +6,7 @@ import {
   mdiCloudOffOutline,
   mdiCogOutline,
   mdiEraser,
+  mdiEyeOffOutline,
   mdiFlagCheckered,
   mdiImageRefreshOutline,
   mdiKeyboardOutline,
@@ -20,7 +21,6 @@ import { RATING_FAILED, type StudyRating } from '@brigadasos/nadeshiko-shared/st
 import type { SearchResult } from '~/types/search';
 import { useCardClock } from '~/composables/useCardClock';
 import { useCardProfiles } from '~/composables/useCardProfiles';
-import { useStudyView } from '~/composables/useStudyView';
 import { usePlayerStore } from '~/stores/player';
 import { deckSounds, type FramedCard, framedOf, isDeckCard } from '~/utils/ankiDeck';
 import { handleApiError } from '~/utils/apiError';
@@ -81,7 +81,6 @@ const session = useStudySession({
 });
 /** Tomorrow's cards are no part of them. */
 const round = computed(() => (ahead !== undefined ? null : rounds.view.value));
-const { compact } = useStudyView();
 const { status, current, card, ankiCard, settings, cardSettings, summary, ankiDeck, answers, progress, history, tooLate } = session;
 const { lastAction, unsent, offline, busy, isWrappingUp, canWrapUp } = session;
 const offlineStudy = useOfflineStudy();
@@ -281,14 +280,6 @@ function leave() {
   session.leave();
 }
 
-/** A new word can go before its answer: they know it. */
-const canKnowAlready = computed(
-  () => !revealed.value && isWord.value && card.value?.schedule.state === 'new' && !card.value.kept,
-);
-const hasTools = computed(
-  () => framed.value !== null || canKnowAlready.value || (revealed.value && card.value !== null && !card.value.kept),
-);
-
 /** Whether there are scenes of ours to choose from. With one of their own nobody knows until they are asked for. */
 const hasScenes = (card: StudyCard | null) => Boolean(card?.scene || card?.own);
 
@@ -477,6 +468,16 @@ watch(isOver, (over) => {
       @undo="undo"
     >
       <template #menu>
+        <!-- With the cards of this device there is nobody to ask for most of it. -->
+        <StudyMenuItem v-if="framed" :icon="mdiVolumeHigh" :text="t('ankiDeck.review.replay')" :disabled="framedSounds.length === 0 || undefined" data-testid="anki-deck-replay" @click="replay()" />
+        <StudyMenuItem v-if="card && !card.kept && isWord" :icon="mdiCheckAll" :text="t('study.review.known')" :disabled="busy || undefined" data-testid="study-known" @click="act('known')" />
+        <StudyMenuItem v-if="card && !card.kept && isWord" :icon="mdiEyeOffOutline" :text="t('study.review.ignore')" :disabled="busy || undefined" data-testid="study-ignore" @click="act('ignore')" />
+        <template v-if="revealed && card && !card.kept">
+          <StudyMenuItem v-if="hasScenes(changeable)" :icon="mdiImageRefreshOutline" :text="t('study.review.anotherScene')" :disabled="session.changingScene.value || undefined" data-testid="study-another-scene" @click="changeScene" />
+          <StudyMenuItem v-if="changeable?.scene" :icon="mdiMovieOpenOutline" :text="t('study.review.context')" data-testid="study-context" @click="openContext" />
+          <StudyMenuItem v-if="!isOfNoWord(card)" :icon="mdiMagnify" :text="t('study.review.openWord')" data-testid="study-open-word" @click="openWord(card.word.headword)" />
+        </template>
+        <hr v-if="framed || (card && !card.kept && (isWord || revealed))" class="nd-menu-divider" />
         <StudyMenuItem v-if="revealed && changeable && !changeable.kanji" :icon="mdiPencilOutline" :text="t('study.review.edit')" data-testid="study-edit-open" @click="openEdit()" />
         <StudyMenuItem v-if="card && !card.kept && card.schedule.state !== 'new'" :icon="mdiEraser" :text="t('study.review.restart')" data-testid="study-restart" @click="act('restart')" />
         <StudyMenuItem v-if="card && !card.kept" :icon="mdiCalendarArrowRight" :text="t('study.later.action')" data-testid="study-later" @click="act('later')" />
@@ -592,48 +593,6 @@ watch(isOver, (over) => {
             @dismiss="session.dismissHelp"
           />
         </template>
-
-        <div v-if="hasTools" class="review__tools">
-          <button
-            v-if="framed"
-            type="button"
-            class="review__tool"
-            :title="compact ? t('ankiDeck.review.replay') : undefined"
-            :disabled="framedSounds.length === 0"
-            data-testid="anki-deck-replay"
-            @click="replay()"
-          >
-            <UiBaseIcon :path="mdiVolumeHigh" w="w-5" h="h-5" size="19" />
-            <span class="review__tool-name">{{ t('ankiDeck.review.replay') }}</span>
-          </button>
-          <button v-if="canKnowAlready" type="button" class="review__tool" :disabled="busy" data-testid="study-known-already" @click="act('known')">
-            <UiBaseIcon :path="mdiCheckAll" w="w-5" h="h-5" size="18" />
-            {{ t('study.review.known') }}
-          </button>
-          <!-- With the cards of this device there is nobody to ask for any of it. -->
-          <template v-if="card && revealed && !card.kept">
-            <button
-              v-if="hasScenes(changeable)"
-              type="button"
-              class="review__tool"
-              :title="compact ? t('study.review.anotherScene') : undefined"
-              :disabled="session.changingScene.value"
-              data-testid="study-another-scene"
-              @click="changeScene"
-            >
-              <UiBaseIcon :path="mdiImageRefreshOutline" w="w-5" h="h-5" size="19" />
-              <span class="review__tool-name">{{ t('study.review.anotherScene') }}</span>
-            </button>
-            <button v-if="changeable?.scene" type="button" class="review__tool" :title="compact ? t('study.review.context') : undefined" data-testid="study-context" @click="openContext">
-              <UiBaseIcon :path="mdiMovieOpenOutline" w="w-5" h="h-5" size="19" />
-              <span class="review__tool-name">{{ t('study.review.context') }}</span>
-            </button>
-            <StudyMoreMenu v-if="!isOfNoWord(card)" id="nd-study-more" :label="t('study.review.more')" button-class="review__tool" test-id="study-more">
-              <SearchDropdownItem v-if="!card.kanji" :text="t('study.review.known')" :icon-path="mdiCheckAll" data-testid="study-known" @click="act('known')" />
-              <SearchDropdownItem v-if="!card.kanji || revealed" :text="t('study.review.openWord')" :icon-path="mdiMagnify" data-testid="study-open-word" @click="openWord(card.word.headword)" />
-            </StudyMoreMenu>
-          </template>
-        </div>
       </template>
     </StudySessionShell>
     <CommonFloatingWindow v-if="isChanging" v-model:folded="folded" data-review-aside data-testid="study-card-window" :title="t(part ? partName(part) : 'study.card.title')" :back="part !== null" @back="part = null" @close="wantsChange = false" @escape="stepBack">
@@ -655,7 +614,7 @@ watch(isOver, (over) => {
     padding-inline-end: calc(min(46vw, 400px) + 16px);
   }
 
-  .review-page.is-changing:not(.is-folded) :deep(:is(.review__tools, .review__grades)) {
+  .review-page.is-changing:not(.is-folded) :deep(.review__grades) {
     display: none;
   }
 }

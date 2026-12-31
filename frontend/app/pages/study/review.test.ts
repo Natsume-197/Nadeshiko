@@ -486,7 +486,8 @@ describe('a card that came in a file from Anki', () => {
   test('is one of here for all that is not how it looks', async () => {
     await mine(cameWith(1));
     await press(' ');
-    for (const one of ['later', 'suspend', 'restart', 'more', 'to-settings']) expect(menu()).toContain(`study-${one}`);
+    for (const one of ['later', 'suspend', 'restart', 'known', 'ignore', 'open-word', 'to-settings'])
+      expect(menu()).toContain(`study-${one}`);
     // What only our design has, by the buttons and by the keys.
     for (const one of ['edit-open', 'another-scene', 'context', 'card-settings'])
       expect(menu()).not.toContain(`study-${one}`);
@@ -501,7 +502,7 @@ describe('a card that came in a file from Anki', () => {
 
   test('of a word they know goes with a press, before its answer', async () => {
     await mine(cameWith(1, { schedule: studyCard().schedule }));
-    expect(at('study-known-already').exists()).toBe(true);
+    expect(at('study-known').exists()).toBe(true);
     await press('k');
     expect(words.bodies['POST /cards/actions']).toMatchObject([{ action: 'known' }]);
   });
@@ -509,10 +510,11 @@ describe('a card that came in a file from Anki', () => {
   test('of no word has nothing that is done with a word', async () => {
     await mine([ofNoWord()]);
     expect(drawn()?.html).toContain('食べる');
-    expect(menu()).not.toContain('study-known-already');
+    expect(menu()).not.toContain('study-known');
+    expect(menu()).not.toContain('study-ignore');
     await press(' ');
-    expect(menu()).not.toContain('study-more');
-    expect(read('study-suspend')).toBe('Pause');
+    expect(menu()).not.toContain('study-open-word');
+    expect(read('study-suspend')).toBe('Suspend');
     for (const key of ['k', 'i']) await press(key);
     expect(words.calls).not.toContain('POST /cards/actions');
     await press('3');
@@ -528,7 +530,7 @@ describe('a card that came in a file from Anki', () => {
         .findAll('button')
         .map((one) => one.text());
     await press(' ');
-    expect([at('study-slipping').attributes('aria-label'), help()]).toEqual(['Leech', ['', 'Pause']]);
+    expect([at('study-slipping').attributes('aria-label'), help()]).toEqual(['Leech', ['', 'Suspend']]);
     await press('3');
     await press(' ');
     expect(at('study-slipping').attributes('aria-label')).toContain('this word');

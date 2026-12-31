@@ -57,7 +57,7 @@ test('many cards go 500 at a time, and one Undo takes back all of them', async (
   await cards.act('suspend', all);
 
   expect(actions()).toEqual(['suspend 500', 'suspend 500', 'suspend 200']);
-  expect(line?.message).toBe('1,200 cards paused');
+  expect(line?.message).toBe('1,200 cards suspended');
   expect(cards.changes.value).toBe(1);
 
   sent = [];
@@ -118,7 +118,7 @@ test('there is no Undo when nothing changed: done already, as after a lost answe
 
   answer = acted({ paused: some });
   await cards.act('suspend', some);
-  expect(line).toEqual({ message: '2 cards paused' });
+  expect(line).toEqual({ message: '2 cards suspended' });
 
   answer = acted({ undo: [] });
   await cards.act('restart', some);
@@ -126,7 +126,7 @@ test('there is no Undo when nothing changed: done already, as after a lost answe
 
   answer = acted({ cards: 0 });
   expect(await cards.act('suspend', one)).toEqual(one);
-  expect(line).toEqual({ message: '0 cards paused' });
+  expect(line).toEqual({ message: '0 cards suspended' });
 });
 
 test('nothing done leaves nothing to undo', async () => {

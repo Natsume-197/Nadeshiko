@@ -4511,6 +4511,7 @@
       "edit": "編集",
       "more": "その他の操作",
       "known": "もう知っている",
+      "ignore": "無視する",
       "suspend": "この単語を休止",
       "restart": "忘れたことにする",
       "remove": "削除",
@@ -4527,6 +4528,7 @@
       "retry": "再試行",
       "did": {
         "known": "{word}：既知にしました",
+        "ignore": "{word}：無視にしました",
         "suspend": "{word}：休止しました",
         "restart": "{word}：新しいカードに戻しました",
         "remove": "{word}：削除しました",

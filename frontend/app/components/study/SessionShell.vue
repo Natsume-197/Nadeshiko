@@ -301,15 +301,7 @@ onBeforeUnmount(() => {
   display: flex;
   flex: 1;
   flex-direction: column;
-  padding: 4px 12px 16px;
-}
-
-.review :deep(.review__tools) {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 6px;
-  margin-top: 12px;
+  padding: 4px 12px 2px;
 }
 
 .review :deep(.review__tool) {
@@ -324,19 +316,6 @@ onBeforeUnmount(() => {
   color: var(--ink-muted);
   font-size: 14px;
   font-weight: 600;
-}
-
-/* On a phone the tools stay on one line. */
-@media (max-width: 430px) {
-  .review :deep(.review__tools) {
-    gap: 0;
-  }
-
-  .review :deep(.review__tool) {
-    gap: 5px;
-    padding: 0 7px;
-    font-size: 13px;
-  }
 }
 
 .review :deep(.review__tool:disabled) {
@@ -395,7 +374,7 @@ onBeforeUnmount(() => {
   }
 }
 
-/* A phone on its side: next to the tools, the card may be left with too little. */
+/* A phone on its side: next to the help with a word, the card may be left with too little. */
 @media (min-height: 320px) and (max-height: 480px) {
   .review.is-card .review__body {
     overflow: hidden auto;
@@ -435,30 +414,11 @@ onBeforeUnmount(() => {
 }
 
 .review.is-compact .review__body {
-  padding: 2px 8px 6px;
+  padding: 2px 8px;
 }
 
 .review.is-compact .review__grades {
   padding: 6px 8px calc(8px + env(safe-area-inset-bottom));
-}
-
-.review.is-compact :deep(.review__tools) {
-  gap: 0 6px;
-  margin-top: 4px;
-}
-
-/* Only the icon, whose name a pointer over it says. */
-.review.is-compact :deep(.review__tool-name) {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
-
-.review.is-compact :deep(.review__tool) {
-  min-width: 48px;
 }
 
 .review__wait {

@@ -563,7 +563,7 @@ describe('a selection', () => {
 
     await press('study-cards-suspend');
     expect(at('study-cards-selected').exists()).toBe(false);
-    expect(line?.message).toBe('120 cards paused');
+    expect(line?.message).toBe('120 cards suspended');
     expect(cards.filter(({ standing }) => standing === 'paused')).toHaveLength(120);
 
     await undo();
@@ -581,7 +581,7 @@ describe('a selection', () => {
     click('study-cards-suspend', 2);
     await flushPromises();
     expect(requests.mock.calls.filter(([path]) => path.endsWith('/actions'))).toHaveLength(1);
-    expect(line?.message).toBe('50 cards paused');
+    expect(line?.message).toBe('50 cards suspended');
   });
 
   test('leaves the keyboard at the list', async () => {
@@ -622,7 +622,7 @@ describe('a selection', () => {
     });
     await press('study-cards-suspend');
     expect(at('study-cards-selected').text()).toBe('700 selected');
-    expect(line?.message).toBe('500 cards paused');
+    expect(line?.message).toBe('500 cards suspended');
 
     await undo();
     expect(cards.every(({ standing }) => standing === 'young')).toBe(true);
@@ -688,8 +688,8 @@ describe('one card', () => {
 
     expect(at('study-card-state').text()).toContain('paused');
     expect(at('study-card-resume').exists()).toBe(true);
-    expect(line?.message).toBe('1 card paused');
-    expect(at('study-card-1:かな:reading').text()).toContain('Paused');
+    expect(line?.message).toBe('1 card suspended');
+    expect(at('study-card-1:かな:reading').text()).toContain('Suspended');
   });
 
   test('its buttons wait until it was read again, and a double click presses only the first', async () => {

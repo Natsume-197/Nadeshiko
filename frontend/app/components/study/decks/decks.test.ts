@@ -291,7 +291,7 @@ describe('the table', () => {
   test('a paused source says so, and can go on', async () => {
     const paused = { ...N5, active: false };
     const page = table([{ ...IMMERSION, sources: [paused] }]);
-    expect(at(page, 'study-source-22').get('.source__name').text()).toContain('Paused');
+    expect(at(page, 'study-source-22').get('.source__name').text()).toContain('Suspended');
     expect(at(page, 'study-source-pause').exists()).toBe(false);
     await at(page, 'study-source-resume').trigger('click');
     expect(page.emitted('active')).toEqual([[paused, true]]);

@@ -109,9 +109,10 @@ const answers = computed(() => {
   display: grid;
   grid-auto-columns: minmax(0, 1fr);
   align-content: end;
-  gap: 4px 10px;
+  /* What is left is as far from its button as from the card, which has the room of the shell over it. */
+  gap: 12px 10px;
   /* The same with the answer: neither the card nor the buttons move. */
-  min-height: 70px;
+  min-height: 78px;
 }
 
 .grade-bar.is-revealed {
