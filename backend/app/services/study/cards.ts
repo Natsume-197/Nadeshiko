@@ -142,21 +142,25 @@ export async function loadCardsByKey(db: Db, userId: number, keys: readonly stri
  * after weeks. */
 export type OnCard = 'out' | 'begun' | 'young' | 'mature';
 
-/** The words that no source has to give, because of a card of the reader. */
+/** The words that no source has to give, because of a card of the reader, and the last answer to each one that they read. */
 export async function wordsOnCards(
   db: Db,
   userId: number,
-): Promise<{ reading: Map<number, OnCard>; writing: Map<number, OnCard> }> {
-  const rows: Array<{ word_id: number; writing: boolean; says: OnCard }> = await db.query(
+): Promise<{ reading: Map<number, OnCard>; writing: Map<number, OnCard>; answeredAt: Map<number, number> }> {
+  const rows: Array<{ word_id: number; writing: boolean; says: OnCard; at: Date | null }> = await db.query(
     `SELECT word_id, (kind=2 AND word_id>0) AS writing, CASE WHEN bool_or(removed_at IS NULL AND state = 2 AND interval_days >= ${KNOWN_INTERVAL_DAYS}) THEN 'mature'
                           WHEN bool_or(removed_at IS NULL AND state >= 2) THEN 'young'
-                          WHEN bool_or(removed_at IS NULL) THEN 'begun' ELSE 'out' END AS says
+                          WHEN bool_or(removed_at IS NULL) THEN 'begun' ELSE 'out' END AS says, max(last_review_at) AS at
        FROM "StudyCard" c WHERE user_id = $1 AND NOT ${isFree()} GROUP BY word_id, (kind=2 AND word_id>0)`,
     [userId],
   );
   const result = { reading: new Map<number, OnCard>(), writing: new Map<number, OnCard>() };
-  for (const row of rows) result[row.writing ? 'writing' : 'reading'].set(row.word_id, row.says);
-  return result;
+  const answeredAt = new Map<number, number>();
+  for (const { word_id: id, writing, says, at } of rows) {
+    result[writing ? 'writing' : 'reading'].set(id, says);
+    if (!writing && at) answeredAt.set(id, at.getTime());
+  }
+  return { ...result, answeredAt };
 }
 
 /** Writes back the schedule of cards already in the table. */

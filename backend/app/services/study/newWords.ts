@@ -288,21 +288,45 @@ export async function newWordsToday(
   return only === null ? words : words.filter(({ deckId }) => deckId === only);
 }
 
-/** How many new words come later today, in the decks that bring none until their reviews are done. The `supply` has given
+/** The new words that come later today, in the decks that bring none until their reviews are done. The `supply` has given
  * the ones of now already. */
-export async function countNewLater(
+export async function newWordsLater(
   supply: Supply,
   day: Day,
   held: ReadonlyMap<number | null, number>,
   only: number | null,
-): Promise<number> {
-  let count = 0;
+): Promise<NewWord[]> {
+  const words: NewWord[] = [];
   for (const deckId of only === null ? inOrder(day.decks) : [only]) {
     if (!opensToday(day, deckId)) continue;
     const room = newLeftIn(day, deckId) - (held.get(deckId) ?? 0);
-    if (room > 0) count += (await supply.take(deckId, room)).length;
+    if (room > 0) words.push(...(await supply.take(deckId, room)));
   }
-  return count;
+  return words;
+}
+
+/** Words beyond the ones of today, about `count` among these decks: each is for the place of one of its deck that goes
+ * without an answer. The `supply` has given the ones of today already. Two cards of one word never share a session, so a
+ * word with another card that can still come up is left out. */
+export async function wordsInReserve(
+  db: DataSource,
+  userId: number,
+  supply: Supply,
+  { settings }: Day,
+  decks: ReadonlySet<number | null>,
+  count: number,
+): Promise<NewWord[]> {
+  if (count === 0) return [];
+  const words: NewWord[] = [];
+  for (const deckId of decks) words.push(...(await supply.take(deckId, Math.ceil(count / decks.size))));
+  const begun: Array<{ word_id: number }> = await db.query(
+    `SELECT word_id FROM "StudyCard"
+      WHERE user_id = $1 AND word_id = ANY($2::int[]) AND state > 0 AND removed_at IS NULL AND due_at < $3`,
+    // Whoever goes ahead has the reviews of tomorrow too.
+    [userId, words.map(({ wordId }) => wordId), startOfDay(settings, todayOf(settings) + 2)],
+  );
+  const comeUp = new Set(begun.map((row) => row.word_id));
+  return words.filter(({ wordId }) => !comeUp.has(wordId));
 }
 
 /** The new words of a day to come, once the days before it have taken theirs. Not in the decks where too many reviews

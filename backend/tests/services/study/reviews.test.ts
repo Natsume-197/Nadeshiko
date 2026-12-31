@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { User } from '@app/models';
 import { actOnCards } from '@app/services/study/actions';
@@ -316,6 +317,18 @@ describe('starting a card over', () => {
     const { undo } = await restart();
     expect(await restart()).toMatchObject({ cards: 1, undo: [] });
     await undoReviews(TestDataSource, reader.id, undo);
+
+    expect(await cardOf(keyOf(TABERU))).toEqual(before);
+  });
+
+  it('is undone by the id that its page gave it, which did not wait for the reply', async () => {
+    await save(knew(TABERU, now - 20 * DAY));
+    const before = await cardOf(keyOf(TABERU));
+    const undoneBy = randomUUID();
+
+    const { undo } = await actOnCards(TestDataSource, reader.id, 'restart', [keyOf(TABERU)], { undoneBy });
+    expect(undo).toEqual([undoneBy]);
+    await undoReview(TestDataSource, reader.id, undoneBy);
 
     expect(await cardOf(keyOf(TABERU))).toEqual(before);
   });

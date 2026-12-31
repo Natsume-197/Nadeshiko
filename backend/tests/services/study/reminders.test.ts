@@ -127,7 +127,7 @@ describe('a reader whose hour has come', () => {
   });
 
   it('is told of the deck of their Anki with the rest', async () => {
-    vi.spyOn(ankiDeck, 'deckWaiting').mockResolvedValue({ learning: 0, due: 5, fresh: 2, minutes: 4 });
+    vi.spyOn(ankiDeck, 'deckWaiting').mockResolvedValue({ learning: 0, later: 3, due: 5, fresh: 2, minutes: 4 });
     await due();
     const { minutes } = await summaryModule.studySummary(
       TestDataSource,

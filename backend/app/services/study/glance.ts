@@ -21,12 +21,12 @@ export async function studyGlance(
   if (!has?.words && !has?.anki) return null;
   const [here, inAnki] = await Promise.all([
     has.words ? studyWaiting(db, reader, settings) : null,
-    has.anki ? deckWaiting(db, reader.id) : { due: 0, fresh: 0, minutes: 0 },
+    has.anki ? deckWaiting(db, reader.id) : { due: 0, later: 0, fresh: 0, minutes: 0 },
   ]);
   const { due = 0, later = 0, newLeft = 0 } = here?.counts ?? {};
   return {
     minutes: here?.behind ? null : (here?.minutes ?? 0) + inAnki.minutes,
-    due: due + later + inAnki.due,
+    due: due + later + inAnki.due + inAnki.later,
     fresh: newLeft + inAnki.fresh,
     picture: here && (await pictureFor(db, reader, here)),
   };

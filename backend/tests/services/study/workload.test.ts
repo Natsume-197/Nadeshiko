@@ -419,6 +419,12 @@ describe('"Not today"', () => {
     expect(await card(YABAI)).toMatchObject({ state: 0, due_at: await tomorrow() });
   });
 
+  it('counts for the day it was said on, however late it arrives', async () => {
+    await actOnCards(TestDataSource, reader.id, 'later', [keyOf(TABERU)], { at: now - DAY });
+
+    expect(keysOf(await next())).toContain(keyOf(TABERU));
+  });
+
   it('never brings a word closer', async () => {
     await save(knew(TABERU, now));
     const before = await card(TABERU);

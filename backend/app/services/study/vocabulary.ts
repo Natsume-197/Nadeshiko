@@ -17,8 +17,18 @@ interface WordState {
   suspended: number;
 }
 
+/** The words that the profile has as known by a card of here. It follows them some minutes behind, so by now the card may
+ * say another thing. */
+export async function knownByCards(db: Db, userId: number): Promise<Set<number>> {
+  const [stored]: Array<{ word_ids: number[]; states: number[] }> = await db.query(
+    `SELECT word_ids, states FROM "UserVocabularySource" WHERE user_id = $1 AND source = 'nadeshiko'`,
+    [userId],
+  );
+  return new Set(stored?.word_ids.filter((_, i) => stored.states[i] === VOCAB_STATE.KNOWN));
+}
+
 /** When the reader said that they do not know each word, for the ones they said it of. */
-async function wordsNotKnown(db: Db, userId: number): Promise<Map<number, number>> {
+export async function wordsNotKnown(db: Db, userId: number): Promise<Map<number, number>> {
   const rows: Array<{ word_id: number; updated_at: Date }> = await db.query(
     `SELECT word_id, updated_at FROM "UserVocabularyMark" WHERE user_id = $1 AND state = ${VOCAB_STATE.UNKNOWN}`,
     [userId],

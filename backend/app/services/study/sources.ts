@@ -39,6 +39,7 @@ import { wordsInAnki } from './theirAnki';
 import { whatTheyUnderstand } from './unlock';
 import { wordsSaid } from './actions';
 import { wordsOnCards } from './cards';
+import { knownByCards, wordsNotKnown } from './vocabulary';
 import { HOUR_MS } from '@brigadasos/nadeshiko-shared/studyDay';
 
 /**
@@ -541,17 +542,28 @@ export async function wordStandings(
   userId: number,
   vocabulary: Pick<CachedUserVocabulary, 'knownSet' | 'ignoredSet'>,
 ): Promise<(id: number, practice?: KanjiSelection['skill']) => WordStanding> {
-  const [onCard, elsewhere, said] = await Promise.all([
+  const [onCard, elsewhere, said, notKnown, heard] = await Promise.all([
     wordsOnCards(db, userId),
     studiedElsewhere(db, userId),
     wordsSaid(db, userId, VOCAB_STATE.KNOWN).then((ids) => new Set(ids)),
+    wordsNotKnown(db, userId),
+    knownByCards(db, userId),
   ]);
-  const recognition = (id: number): WordStanding => {
+  const sayOf = (id: number) => {
     const says = onCard.reading.get(id);
+    // They said that they do not know it, and have not answered it since.
+    const isDenied = (notKnown.get(id) ?? 0) > (onCard.answeredAt.get(id) ?? 0);
+    return says === 'mature' && isDenied ? 'young' : says;
+  };
+  const recognition = (id: number): WordStanding => {
+    const says = sayOf(id);
     if (vocabulary.ignoredSet.has(id)) return 'out';
+    // The profile has yet to hear of its last answers, or never will: it has no kanji.
+    const isAhead = says !== undefined && says !== 'out' && heard.has(id) !== (says === 'mature');
+    if (isAhead && !said.has(id)) return says;
     if (vocabulary.knownSet.has(id)) return says === 'mature' && !said.has(id) ? says : 'known';
-    // They said that they do not know it, whatever its card says. The profile has no kanji.
-    if (says === 'mature' && id > 0) return 'young';
+    // They failed it later in another app.
+    if (says === 'mature') return 'young';
     if (says) return says;
     if (elsewhere.learning.has(id)) return 'young';
     // What their Anki will bring is not left for a source.

@@ -1,15 +1,19 @@
 import type { Request } from 'express';
 import { parseStudyCardKey } from '@brigadasos/nadeshiko-shared/study';
+import type { StudyHome } from '@brigadasos/nadeshiko-shared/studyApi';
 import { isTimeZone } from '@brigadasos/nadeshiko-shared/studyDay';
 import { AppDataSource } from '@config/database';
+import { logger } from '@config/log';
 import { AccessDeniedError, InvalidRequestError } from '@app/errors';
 import { assertUser } from '@app/middleware/authentication';
 import type { User } from '@app/models';
 import { readPositiveInt } from '@app/controllers/readRequestInt';
+import { studyHome } from '@app/services/study/home';
 import { loadStudySettings, updateStudySettings, type StudySettings } from '@app/services/study/settings';
+import { endCatchUp } from '@app/services/study/workload';
 import { recordOf } from '@brigadasos/nadeshiko-shared/records';
 
-/** Reading requests to the study area: what its controllers share. */
+/** Reading requests to the study area, and what several of them answer: what its controllers share. */
 
 export type Body = Record<string, unknown>;
 
@@ -56,4 +60,22 @@ export async function settingsFor(userId: number, timeZone: unknown): Promise<St
   if (!isTimeZone(timeZone) || !settings.options.autoTimeZone || timeZone === settings.timeZone) return settings;
   if (!settings.started) return { ...settings, timeZone };
   return updateStudySettings(AppDataSource, userId, { timeZone });
+}
+
+/** What saves something done to a card answers with the start page too, when the page asks: whoever goes back to it finds
+ * it as it is after that. */
+export async function withHome<Answer extends object>(
+  req: Request,
+  user: User,
+  answer: Answer,
+): Promise<Answer & { home?: StudyHome }> {
+  if (bodyOf(req).home !== true) return answer;
+  try {
+    const settings = await endCatchUp(AppDataSource, user.id, await loadStudySettings(AppDataSource, user.id));
+    return { ...answer, home: await studyHome(AppDataSource, user, settings) };
+  } catch (err) {
+    // It is saved all the same, and the page asks for the rest.
+    logger.error({ err, userId: user.id }, 'Could not say how the start page is after an answer');
+    return answer;
+  }
 }

@@ -77,7 +77,7 @@ async function viewOf(
     whole: row?.whole ?? false,
     leaving: deck.leaving,
     counts,
-    minutes: estimateMinutes(pace, counts.due, counts.fresh),
+    minutes: estimateMinutes(pace, counts.due + counts.later, counts.fresh),
     nextDueAt: today?.nextDueAt ?? null,
     // Without its list, what is known of tomorrow is only what was failed today.
     tomorrow: next?.until ? { due: next.counts.due + next.counts.later, fresh: next.counts.fresh } : null,
@@ -100,12 +100,12 @@ export async function deckState(db: DataSource, userId: number): Promise<AnkiDec
 export async function deckWaiting(
   db: DataSource,
   userId: number,
-): Promise<{ due: number; learning: number; fresh: number; minutes: number }> {
+): Promise<{ due: number; learning: number; later: number; fresh: number; minutes: number }> {
   const decks = await loadDecks(db, userId);
   const today = await Promise.all(decks.map((deck) => deckToday(db, userId, deck)));
-  const { due, learning, fresh } = sumOf(today.flatMap((one) => one?.counts ?? []));
-  if (due + fresh === 0) return { due, learning, fresh, minutes: 0 };
-  return { due, learning, fresh, minutes: estimateMinutes(await studyPace(db, userId), due, fresh) };
+  const { due, learning, later, fresh } = sumOf(today.flatMap((one) => one?.counts ?? []));
+  if (due + later + fresh === 0) return { due, learning, later, fresh, minutes: 0 };
+  return { due, learning, later, fresh, minutes: estimateMinutes(await studyPace(db, userId), due + later, fresh) };
 }
 
 /** Takes the ones that could never come out of the decks here, and those of here that were only for them. */

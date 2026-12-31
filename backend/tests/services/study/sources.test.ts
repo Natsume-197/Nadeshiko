@@ -581,6 +581,62 @@ describe('progress through a source', () => {
     expect(await words()).toEqual({ all: 4, total: 4, known: 2, mature: 0, young: 0, left: 1, out: 1 });
   });
 
+  it('goes by the last answers at once, though the vocabulary of the reader hears of them minutes later', async () => {
+    const LONG = 'interval_days = 30, state = 2';
+    const words = async () => {
+      const vocabulary = await getCachedUserVocabulary(TestDataSource, reader.id, Date.now());
+      const [source] = await describeSources(TestDataSource, reader, vocabulary);
+      const { known, mature, young, left } = source?.words ?? {};
+      return { known, mature, young, left };
+    };
+    /** As now, and as it is once their vocabulary knows. */
+    const nowAndLater = async () => {
+      const now = await words();
+      await syncStudyVocabulary(TestDataSource, reader.id);
+      expect(await words()).toEqual(now);
+      return now;
+    };
+    const setCard = (word: SeedWord, set: string) =>
+      TestDataSource.query(`UPDATE "StudyCard" SET ${set} WHERE word_id = $1`, [word.id]);
+    await wordSet('jlpt-n5', {}, [TABERU, NOMU, KAO, KININARU]);
+    await seedSource(reader.id, { kind: 'word_set', list: 'jlpt-n5' });
+    await saveReviews(TestDataSource, reader.id, [knew(TABERU, Date.now() - DAY), knew(NOMU, Date.now() - DAY)]);
+    expect(await nowAndLater()).toEqual({ known: 0, mature: 0, young: 2, left: 2 });
+
+    await setCard(TABERU, LONG);
+    await setCard(NOMU, LONG);
+    expect(await nowAndLater()).toEqual({ known: 0, mature: 2, young: 0, left: 2 });
+    // One is failed.
+    await saveReviews(TestDataSource, reader.id, [failed(TABERU, Date.now())]);
+    expect(await nowAndLater()).toEqual({ known: 0, mature: 1, young: 1, left: 2 });
+    // They say that they do not know the other one, until they answer it again.
+    await setManualMark(TestDataSource, reader.id, NOMU.id, VOCAB_STATE.UNKNOWN);
+    expect(await nowAndLater()).toEqual({ known: 0, mature: 0, young: 2, left: 2 });
+    await setCard(NOMU, `${LONG}, last_review_at = now() + interval '1 minute'`);
+    expect(await nowAndLater()).toEqual({ known: 0, mature: 1, young: 1, left: 2 });
+    // What they say that they know is not learned here, however its card goes.
+    await setManualMark(TestDataSource, reader.id, TABERU.id, VOCAB_STATE.KNOWN);
+    await setCard(TABERU, LONG);
+    expect(await nowAndLater()).toEqual({ known: 1, mature: 1, young: 0, left: 2 });
+  });
+
+  it('leaves to another app what was answered there after the last time here', async () => {
+    const at = Date.now();
+    await wordSet('jlpt-n5', {}, [TABERU]);
+    await seedSource(reader.id, { kind: 'word_set', list: 'jlpt-n5' });
+    await saveReviews(TestDataSource, reader.id, [knew(TABERU, at - DAY)]);
+    await TestDataSource.query(`UPDATE "StudyCard" SET interval_days = 30 WHERE word_id = $1`, [TABERU.id]);
+    await TestDataSource.query(
+      `INSERT INTO "UserVocabularySource" (user_id, source, word_ids, states, observed_at)
+       VALUES ($1, 'anki', $2::int[], $3::smallint[], $4::bigint[])`,
+      [reader.id, [TABERU.id], [VOCAB_STATE.LEARNING], [at]],
+    );
+    await syncStudyVocabulary(TestDataSource, reader.id);
+    const vocabulary = await getCachedUserVocabulary(TestDataSource, reader.id, at);
+    const [source] = await describeSources(TestDataSource, reader, vocabulary);
+    expect(source?.words).toMatchObject({ mature: 0, young: 1 });
+  });
+
   it('is done with a word the reader took out of it, and has it still to come once the deck it was in is gone', async () => {
     const progress = async () => {
       const vocabulary = await getCachedUserVocabulary(TestDataSource, reader.id, reader.vocabularyRevision);

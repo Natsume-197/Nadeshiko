@@ -37,7 +37,7 @@ import { loadLooks } from './own/looks';
 import { describeOwn, hasOwnScene, loadOwn, ownAddress, type OwnRow, type OwnScene } from './own/scenes';
 import { loadStudySettings, todayOf, type StudySettings } from './settings';
 import { byDeck, loadDecks, ownSettings } from './decks';
-import { countNewLater, loadSupply, type NewWord, newWordsToday } from './newWords';
+import { loadSupply, type NewWord, newWordsLater, newWordsToday, wordsInReserve } from './newWords';
 import { sceneCounts } from './sources';
 import { countedAs } from './spokenWords';
 import { countsOf, type Day, daysOf, isEarly, loadDay, roomForReviews, roomsForAnswers } from './waiting';
@@ -147,7 +147,9 @@ export const wordsOf = (have: readonly string[]): number[] =>
 
 /** What a page asks for besides the cards it holds, by their words. */
 interface Asked {
-  taken: readonly number[];
+  held: readonly number[];
+  /** Words that it has too and take nothing of today. */
+  apart: readonly number[];
   /** Today, tomorrow and its end, when the reviews of tomorrow come too. */
   days: [string, string, string] | null;
   /** Only the cards of one deck. */
@@ -164,7 +166,8 @@ interface DueLeft {
   rooms: ReadonlyMap<number | null, number>;
 }
 
-async function countDue(db: DataSource, userId: number, day: Day, { taken, days, deck }: Asked): Promise<DueLeft> {
+async function countDue(db: DataSource, userId: number, day: Day, asked: Asked): Promise<DueLeft> {
+  const { held: words, apart, days, deck } = asked;
   const { settings, by, waiting } = day;
   const rows: Array<{ deck: number | null; learning: number; reviews: number; held: number }> = await db.query(
     `SELECT deck_id AS deck, count(DISTINCT word_id) FILTER (WHERE NOT held AND state <> 2)::int AS learning,
@@ -174,9 +177,9 @@ async function countDue(db: DataSource, userId: number, day: Day, { taken, days,
               WHERE user_id = $1
                 AND (${reviewsNow('$3::timestamptz', '$4::timestamptz', '$5::timestamptz')}
                      OR state IN (1, 3) AND ${learningDue(settings)})
-                AND ${inDeck('$6')} AND ${comesUp(settings)}) card
+                AND ${inDeck('$6')} AND word_id <> ALL($7::int[]) AND ${comesUp(settings)}) card
       GROUP BY deck_id`,
-    [userId, taken, ...(days ?? NO_DAYS), deck],
+    [userId, words, ...(days ?? NO_DAYS), deck, apart],
   );
   const total = (of: 'learning' | 'reviews' | 'held') => rows.reduce((sum, row) => sum + row[of], 0);
   const learning = total('learning');
@@ -201,7 +204,7 @@ async function dueSlots(
   db: DataSource,
   userId: number,
   day: Day,
-  { taken, days, deck }: Asked,
+  { held, apart, days, deck }: Asked,
   rooms: DueLeft['rooms'],
   limit: number,
 ): Promise<Slot[]> {
@@ -210,7 +213,7 @@ async function dueSlots(
   const cards = `"StudyCard" c
      WHERE c.user_id = $1 AND c.word_id <> ALL($2::int[]) AND ${inDeck('$4')} AND ${comesUp(settings)}`;
   const reviews = `${cards} AND ${reviewsNow('$5::timestamptz', '$6::timestamptz', '$7::timestamptz')}`;
-  const args = [userId, taken, limit, deck];
+  const args = [userId, [...held, ...apart], limit, deck];
   const roomForAll = rooms.get(0);
   const inRoom = rooms.size > 0 && roomForAll === undefined;
   const [learning, due]: [StudyCardRow[], StudyCardRow[]] = await Promise.all([
@@ -398,7 +401,11 @@ function fixedScene(slot: Slot, recent: readonly number[], { options }: StudySet
 
 /** The next cards of a session, complete: word, scene and schedule. `have` are the cards the page still holds, each with
  * its deck in `inDecks`; `more` is how many would come after these. `ahead` brings tomorrow's reviews forward. `deck`
- * leaves only the cards of one. */
+ * leaves only the cards of one.
+ *
+ * A page also has the ones that it may need before it can ask for them: `reserve` new words beyond the ones of today, for
+ * the places of those that go without an answer and, with the last of the reviews, `soon` of the ones that wait for them.
+ * `apart` are the cards that it has and take no place of today: in reserve, or put away and still to be saved. */
 export async function nextStudyCards(
   db: DataSource,
   reader: StudyReader,
@@ -406,13 +413,18 @@ export async function nextStudyCards(
   options: {
     have: readonly string[];
     inDecks?: ReadonlyArray<number | null>;
+    apart?: readonly string[];
     limit: number;
+    reserve?: number;
+    soon?: number;
     locale: 'en' | 'es';
     ahead?: boolean;
     deck?: number | null;
   },
 ): Promise<{
   cards: StudySessionCard[];
+  reserve: StudySessionCard[];
+  soon: StudySessionCard[];
   counts: StudyCounts;
   more: number;
   moreByKind: CardsLeft;
@@ -424,24 +436,24 @@ export async function nextStudyCards(
   decks: Array<{ id: number; settings: DeckSettings }>;
   load: Array<[number, number]>;
 }> {
-  const { have, inDecks = [], limit, locale, ahead = false, deck = null } = options;
+  const { have, inDecks = [], apart = [], limit, reserve = 0, soon = 0, locale, ahead = false, deck = null } = options;
   const [decks, context, load] = await Promise.all([
     loadDecks(db, reader.id),
     sceneReader(db, reader),
     loadDayLoad(db, reader.id, settings, 120),
   ]);
   const day = await loadDay(db, reader.id, settings, decks);
-  const asked: Asked = { taken: wordsOf(have), days: ahead ? daysOf(settings) : null, deck };
+  const asked: Asked = { held: wordsOf(have), apart: wordsOf(apart), days: ahead ? daysOf(settings) : null, deck };
   const [held, left, supply] = await Promise.all([
     newHeld(db, reader.id, have, inDecks),
     countDue(db, reader.id, day, asked),
-    loadSupply(db, reader, context.vocabulary, day, { have: asked.taken }),
+    loadSupply(db, reader, context.vocabulary, day, { have: [...asked.held, ...asked.apart], more: reserve }),
   ]);
   const [due, words] = await Promise.all([
     dueSlots(db, reader.id, day, asked, left.rooms, limit),
     newWordsToday(supply, day, held, deck),
   ]);
-  const newLater = await countNewLater(supply, day, held, deck);
+  const later = await newWordsLater(supply, day, held, deck);
   const dueLeft = left.learning + left.reviews;
   const newLeft = words.length;
   const { newPlace } = settings.options;
@@ -457,10 +469,8 @@ export async function nextStudyCards(
   );
   // Two readings of a word are two cards, which never share a session.
   const inHand = new Set(due.map((slot) => slot.wordId));
-  const fresh = await newSlots(
-    db,
-    words.slice(0, wanted).filter(({ wordId }) => !inHand.has(wordId)),
-  );
+  const isFree = ({ wordId }: NewWord) => !inHand.has(wordId);
+  const fresh = await newSlots(db, words.slice(0, wanted).filter(isFree));
   const reviews = due.slice(0, Math.max(0, limit - fresh.length));
 
   // Fewer than asked for means there are no more.
@@ -471,14 +481,26 @@ export async function nextStudyCards(
   const reviewsAfter = (deckId: number) =>
     (left.reviewsOf.get(deckId) ?? 0) -
     reviews.filter((slot) => slot.deckId === deckId && slot.schedule.state === 'review').length;
+  const more = dueAfter + newAfter;
+
+  const opening = more === 0 ? later.slice(0, soon).filter(isFree) : [];
+  const beginsIn = new Set([...held.keys(), ...[...words, ...opening].map(({ deckId }) => deckId)]);
+  const spare = await wordsInReserve(db, reader.id, supply, day, beginsIn, reserve);
+  const dealt = dealCards(reviews, fresh, newPlace);
+  const [inReserve, first] = await Promise.all([newSlots(db, spare), newSlots(db, opening)]);
+  const complete = await completeCards(db, [...dealt, ...inReserve, ...first], context, locale);
+  const byKey = new Map(complete.map((card) => [card.key, card]));
+  const cardsOf = (slots: readonly Slot[]) => slots.flatMap(({ key }) => byKey.get(key) ?? []);
   return {
-    cards: await completeCards(db, dealCards(reviews, fresh, newPlace), context, locale),
+    cards: cardsOf(dealt),
+    reserve: cardsOf(inReserve),
+    soon: cardsOf(first),
     counts: countsOf(day, newLeft, deck),
-    more: dueAfter + newAfter,
+    more,
     moreByKind: { fresh: newAfter, learning: learningAfter, reviews: dueAfter - learningAfter },
     // Tomorrow's cards are no part of today.
     done: ahead ? 0 : (deck === null ? day.waiting.all : day.waiting.of(deck)).finished,
-    newLater,
+    newLater: later.length,
     rooms: Object.fromEntries(
       Object.entries(roomsForAnswers(day, ahead)).map(([id, free]) => [id, { free, more: reviewsAfter(Number(id)) }]),
     ),
@@ -623,7 +645,8 @@ export async function completeCards(
       },
     ];
   });
-  const learning = slots.flatMap(({ row }) => (row && (row.state === 1 || row.state === 3) ? row.id : []));
+  /** A word failed today is still being learned, unless it was started over. */
+  const failable = slots.flatMap(({ row }) => (row && row.state !== 2 ? row.id : []));
   const now = Date.now();
   const [words, scenes, slipping, failures] = await Promise.all([
     describeStudyWords(
@@ -633,8 +656,7 @@ export async function completeCards(
     ),
     scenesOf(requests),
     slippingCards(db, slots, settings.options.slipAt),
-    // A word failed today is still being learned.
-    loadFailures(db, settings, learning, now),
+    loadFailures(db, settings, failable, now),
   ]);
   // Replace a stale automatic example only in this response. Never rewrite the card or review log.
   for (const request of requests) {

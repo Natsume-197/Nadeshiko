@@ -69,16 +69,17 @@ async function studyList(scenes: ReadonlyArray<[number, number]>) {
 }
 
 const save = (...reviews: Parameters<typeof saveReviews>[2]) => saveReviews(TestDataSource, reader.id, reviews);
-const next = async (have: string[] = [], limit = 12, inDecks = have.map(() => deck)) =>
+const ask = async (options: Partial<Parameters<typeof nextStudyCards>[3]>) =>
   nextStudyCards(TestDataSource, reader, await loadStudySettings(TestDataSource, reader.id), {
-    have,
-    inDecks,
-    limit,
+    have: [],
+    limit: 12,
     locale: 'en',
+    ...options,
   });
+const next = (have: string[] = [], limit = 12, inDecks = have.map(() => deck)) => ask({ have, inDecks, limit });
 /** The first scene asked for in one of the searches. */
 const asked = (call: number) => (pickScenes.mock.calls[call]?.[1] as SceneRequest[] | undefined)?.[0];
-const keys = (session: Awaited<ReturnType<typeof next>>) => session.cards.map((card) => card.key);
+const keys = (session: Pick<Awaited<ReturnType<typeof next>>, 'cards'>) => session.cards.map((card) => card.key);
 const makeDue = (word: { id: number }, ago = MINUTE) =>
   TestDataSource.query(`UPDATE "StudyCard" SET due_at = $3 WHERE user_id = $1 AND word_id = $2`, [
     reader.id,
@@ -413,6 +414,97 @@ describe('new words', () => {
     reader.vocabularyRevision += 1;
 
     expect(keys(await next())).toEqual([]);
+  });
+});
+
+describe('the cards that a page has beforehand', () => {
+  const inOrder = [KAO, TABERU, NOMU, YABAI];
+  const all = () => studyList(inOrder.map(({ id }, at) => [id, 40 - at]));
+
+  it('are the words after the ones of today, whole, and only when it asks for them', async () => {
+    await all();
+    await updateStudySettings(TestDataSource, reader.id, { newPerDay: 1 });
+
+    const dealt = await ask({ reserve: 2 });
+    expect(keys(dealt)).toEqual([keyOf(KAO)]);
+    expect(keys({ cards: dealt.reserve })).toEqual([keyOf(TABERU), keyOf(NOMU)]);
+    expect(dealt.reserve[0]).toMatchObject({ deck, word: { headword: '食べる' }, schedule: { state: 'new' } });
+    // They are no part of the day.
+    expect(dealt).toMatchObject({ more: 0, counts: { newLeft: 1 } });
+
+    expect(await next()).toMatchObject({ reserve: [], soon: [] });
+  });
+
+  it('take a place of today only once they are in the hand, where one was put away and may not be saved yet', async () => {
+    await all();
+    await updateStudySettings(TestDataSource, reader.id, { newPerDay: 2 });
+    const hand = { have: [keyOf(NOMU)], inDecks: [deck] };
+
+    // The first one was known, and the third is there for it: the second one has still its place.
+    const dealt = await ask({ ...hand, apart: [keyOf(KAO)], reserve: 2 });
+    expect(keys(dealt)).toEqual([keyOf(TABERU)]);
+    expect(keys({ cards: dealt.reserve })).toEqual([keyOf(YABAI)]);
+
+    const apart = [keyOf(KAO), keyOf(YABAI)];
+    expect(await ask({ ...hand, apart, limit: 0, reserve: 2 })).toMatchObject({ cards: [], reserve: [], more: 1 });
+  });
+
+  it('come from the decks that have words today, as many of each', async () => {
+    await all();
+    const { deck: other } = await seedDeck(reader.id);
+    const save = [YABAI, NOMU].map(({ id, kana }) => ({
+      wordId: id,
+      reading: kana[0] ?? '',
+      origin: 'word' as const,
+      deckId: other,
+    }));
+    await addCards(TestDataSource, reader.id, save);
+    await updateStudySettings(TestDataSource, reader.id, { newPerDay: 1 });
+
+    const { cards, reserve } = await ask({ reserve: 2 });
+    expect(cards.map((card) => [card.key, card.deck])).toEqual([
+      [keyOf(YABAI), other],
+      [keyOf(KAO), deck],
+    ]);
+    expect(reserve.map((card) => [card.key, card.deck])).toEqual([
+      [keyOf(NOMU), other],
+      [keyOf(TABERU), deck],
+    ]);
+  });
+
+  it('leave out a word with another card that can come up today', async () => {
+    await TestDataSource.query(`INSERT INTO dict.kanji(character,stroke_count,meanings_en,kun_readings)
+      VALUES ('食',9,'{eat}','{た.べる}'), ('飲',12,'{drink}','{の.む}') ON CONFLICT (character) DO NOTHING`);
+    ({ deck } = await seedDeck(reader.id, [
+      { kind: 'kanji', kanji: { name: 'Custom', characters: '食飲', unit: 'word', skill: 'writing' } },
+    ]));
+    await updateStudySettings(TestDataSource, reader.id, { newPerDay: 1 });
+    const inReserve = async () => keys({ cards: (await ask({ reserve: 2 })).reserve });
+    const writing = (word: SeedWord) => keyOf(word).replace(':reading', ':writing');
+    const [second] = await inReserve();
+    const word = second === writing(NOMU) ? NOMU : TABERU;
+    expect(second).toBe(writing(word));
+    expect(keys(await next())).toEqual([writing(word === NOMU ? TABERU : NOMU)]);
+
+    await save(knew(word, now - 9 * DAY));
+    await makeDue(word);
+    expect(await inReserve()).toEqual([]);
+    await makeDue(word, -9 * DAY);
+    expect(await inReserve()).toEqual([second]);
+  });
+
+  it('include the first words that wait for the reviews, with the last of those', async () => {
+    await all();
+    await save(knew(TABERU, now - 9 * DAY, { deckId: deck }), knew(NOMU, now - 9 * DAY, { deckId: deck }));
+    await makeDue(TABERU, 2 * DAY);
+    await makeDue(NOMU);
+    await updateStudySettings(TestDataSource, reader.id, { options: { pauseNewAbove: 1 } });
+
+    expect(await ask({ limit: 1, soon: 5, reserve: 5 })).toMatchObject({ more: 1, newLater: 2, soon: [], reserve: [] });
+    const last = await ask({ soon: 1, reserve: 5 });
+    expect(keys(last)).toEqual([keyOf(TABERU), keyOf(NOMU)]);
+    expect(last).toMatchObject({ more: 0, newLater: 2 });
+    expect(keys({ cards: last.soon })).toEqual([keyOf(KAO)]);
   });
 });
 
@@ -920,6 +1012,12 @@ describe('a word that keeps being failed', () => {
     // Taken back, it was failed twice.
     await undoReview(TestDataSource, reader.id, last.clientId);
     expect((await card()).minutes).toBe(9);
+  });
+
+  it('says so of a word that was started over after that too', async () => {
+    await failing(1, { failsToday: 2 });
+    await actOnCards(TestDataSource, reader.id, 'restart', [keyOf(TABERU)]);
+    expect((await next()).cards).toMatchObject([{ schedule: { state: 'new' }, failed: 1 }]);
   });
 
   it('counts the failures of the day of each answer, however late it arrives', async () => {

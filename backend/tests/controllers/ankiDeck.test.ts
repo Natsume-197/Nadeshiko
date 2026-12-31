@@ -284,6 +284,14 @@ describe('a deck that comes', () => {
     expect(await waiting()).toMatchObject({ due: 3, fresh: 1 });
   });
 
+  it('counts there the ones that come back in a few minutes, as the start page does', async () => {
+    await sync(anki, { days: [[1, 2, '3n']] });
+    await review(await answer(1, 3), await answer(2, 1), await answer(3, 4));
+    expect(await view()).toMatchObject({ counts: { due: 0, fresh: 0, later: 1 }, minutes: 1 });
+    const { waiting } = (await request(app).get('/v1/user/study/waiting')).body;
+    expect(waiting).toEqual({ minutes: 1, due: 1, fresh: 0, picture: null });
+  });
+
   it('brings only what changed the next time', async () => {
     await sync(anki);
     const card = await answer(1, 3);
@@ -473,6 +481,24 @@ describe('answers given here', () => {
     expect((await done(anki, written)).status).toBe(204);
     expect((await done(anki, [{ id: first.clientId, refused: 'gone' }])).status).toBe(204);
     expect(await view()).toMatchObject({ waiting: 0, refused: 0, counts: { due: 1, done: 1 } });
+  });
+
+  it('bring the start page as it is after them, and after taking one back, when the page asks', async () => {
+    const first = await answer(1, 3);
+    const home = async () => (await request(app).get('/v1/user/study?home=1')).body;
+    for (const [path, body, done] of [
+      ['reviews', { reviews: [first] }, 1],
+      ['undo', { clientId: first.clientId }, 0],
+    ] as const) {
+      expect((await site.post(path, body)).body).not.toHaveProperty('home');
+      const saved = await site.post(path, { ...body, home: true });
+      expect(saved.status).toBe(200);
+      expect(saved.body.home).toEqual(await home());
+      expect(saved.body.home).toMatchObject({
+        summary: { today: { answers: done } },
+        anki: { decks: [{ name: 'Mining', counts: { done } }] },
+      });
+    }
   });
 
   it('stay when the snapshot that follows does not have them, and are not counted twice when it has', async () => {

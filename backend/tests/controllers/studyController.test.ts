@@ -6,21 +6,10 @@ import { seedCoreFixtures } from '../fixtures/core';
 import { request } from '../helpers/http';
 import { useRawQueriesAgainstTestDb } from '../helpers/rawQuery';
 import { setupTestSuite, TestDataSource } from '../helpers/setup';
-import {
-  DAY,
-  failed,
-  KAO,
-  keyOf,
-  knew,
-  MINUTE,
-  NOMU,
-  seedEpisodes,
-  seedTitle,
-  seedWords,
-  TABERU,
-} from '../helpers/studyFixtures';
+import { DAY, failed, KAO, keyOf, knew, MINUTE, NOMU, seedTitle, seedWords, TABERU } from '../helpers/studyFixtures';
 
-const { attribute, pickScenes, requestStudyVocabulary, search } = vi.hoisted(() => ({
+const { attribute, pickScenes, requestStudyVocabulary, search, summaryFails } = vi.hoisted(() => ({
+  summaryFails: { now: false },
   attribute: vi.fn(),
   pickScenes: vi.fn(),
   requestStudyVocabulary: vi.fn(),
@@ -30,6 +19,12 @@ vi.mock('@app/services/study/scenes', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@app/services/study/scenes')>()),
   pickScenes,
 }));
+vi.mock('@app/services/study/summary', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@app/services/study/summary')>();
+  const studySummary: typeof actual.studySummary = (...args) =>
+    summaryFails.now ? Promise.reject(new Error('the base is busy')) : actual.studySummary(...args);
+  return { ...actual, studySummary };
+});
 vi.mock('@app/services/search/segmentDocument/wordAttributionLookup', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@app/services/search/segmentDocument/wordAttributionLookup')>()),
   attributeTokensOnDemand: attribute,
@@ -283,6 +278,28 @@ describe('a deck of kana', () => {
   });
 });
 
+it('a session brings the cards that its page asks for beforehand, and does not deal the ones it has apart', async () => {
+  await TestDataSource.query(
+    `INSERT INTO "WordSet" (slug, name, rule_json, word_ids, word_count) VALUES ('jlpt-n5', 'N5', '{}', $1::int[], 3)
+     ON CONFLICT (slug) DO UPDATE SET word_ids = EXCLUDED.word_ids, word_count = 3`,
+    [[TABERU.id, NOMU.id, KAO.id]],
+  );
+  await call('post', '/decks', {
+    name: 'N5',
+    sources: [{ kind: 'word_set', list: 'jlpt-n5' }],
+    settings: { newPerDay: 1 },
+  });
+  const deal = async (body: object) => (await call('post', '/session', { have: [], locale: 'en', ...body })).body;
+  const keys = (cards: Array<{ key: string }>) => cards.map((card) => card.key);
+
+  const first = await deal({ reserve: 2 });
+  expect(first).toMatchObject({ cards: [{}], reserve: [{}, {}], soon: [], more: 0 });
+  const [known = '', spare = ''] = [...keys(first.cards), ...keys(first.reserve)];
+  const next = await deal({ apart: [known, spare] });
+  expect(keys(next.cards)).toEqual([keys(first.reserve)[1]]);
+  expect(await deal({ limit: 0 })).toMatchObject({ cards: [], more: 1 });
+});
+
 describe('a reader who starts with a Study button', () => {
   it('has their reviews on their own clock from the first answer', async () => {
     await call('post', '/cards', { words: [{ wordId: TABERU.id }], from: 'word' });
@@ -442,6 +459,53 @@ describe('answers', () => {
 
     const rows = await TestDataSource.query(`SELECT segment_id FROM "StudyReview" WHERE user_id = $1`, [reader.id]);
     expect(rows).toEqual([{ segment_id: segments[0]?.id }]);
+  });
+});
+
+describe('the start page, with each thing done to a card', () => {
+  const home = async () => (await call('get', '?home=1')).body;
+  beforeEach(async () => {
+    const words = [TABERU, NOMU, KAO].map(({ id }) => ({ wordId: id }));
+    expect((await call('post', '/cards', { words, from: 'word' })).status).toBe(201);
+  });
+
+  it('has all that it shows', async () => {
+    const { settings, summary } = (await call('get')).body;
+    const calendar = (await call('get', '/stats/calendar')).body;
+    const anki = (await request(app).get('/v1/user/anki/deck')).body;
+    expect(await home()).toEqual({ settings, summary, calendar, anki });
+    await call('patch', '/settings', { options: { calendar: false, forecast: false } });
+    expect((await home()).calendar).toBeNull();
+  });
+
+  it('comes as it is after it, when the page asks', async () => {
+    const mine = knew(TABERU, Date.now());
+    const seen = [];
+    for (const [path, body] of [
+      ['/reviews', { reviews: [mine] }],
+      ['/cards/actions', { action: 'suspend', keys: [keyOf(NOMU)] }],
+      ['/undo', { clientId: mine.clientId }],
+    ] as const) {
+      const saved = await call('post', path, { ...body, home: true });
+      expect(saved.status).toBe(200);
+      expect(saved.body.home, path).toEqual(await home());
+      const { today, counts } = saved.body.home.summary;
+      seen.push([today.answers, counts.newLeft]);
+    }
+    expect(seen).toEqual([
+      [1, 2],
+      [1, 1],
+      [0, 2],
+    ]);
+  });
+
+  it('does not come unasked, and what was done is saved also when it cannot be said', async () => {
+    expect((await call('post', '/reviews', { reviews: [knew(TABERU, Date.now())] })).body).not.toHaveProperty('home');
+    summaryFails.now = true;
+    const saved = await call('post', '/reviews', { reviews: [knew(NOMU, Date.now())], home: true });
+    summaryFails.now = false;
+    expect([saved.status, saved.body.results[0].status, saved.body.home]).toEqual([200, 'saved', undefined]);
+    expect((await home()).summary.today.answers).toBe(2);
   });
 });
 
@@ -748,6 +812,8 @@ describe('a request that makes no sense', () => {
     ['post', '/cards/actions', { action: 'suspend', keys: [NUL_KEY] }],
     ['post', '/reviews', { reviews: [{ ...knew(TABERU, Date.now()), key: NUL_KEY }] }],
     ['post', '/session', { have: [NUL_KEY] }],
+    ['post', '/session', { apart: [NUL_KEY] }],
+    ['post', '/session', { reserve: 'all' }],
     ['patch', '/cards', { key: NUL_KEY, note: 'x' }],
   ] as const)('is refused, not an error of ours: %s %s', async (method, path, body) => {
     expect((await call(method, path, body)).status).toBe(400);

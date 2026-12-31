@@ -1,10 +1,11 @@
+import { randomUUID } from 'node:crypto';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { User } from '@app/models';
 import { seedCoreFixtures } from '../fixtures/core';
 import { request } from '../helpers/http';
 import { useRawQueriesAgainstTestDb } from '../helpers/rawQuery';
 import { setupTestSuite, TestDataSource } from '../helpers/setup';
-import { KAO, keyOf, knew, NOMU, seedWords, TABERU } from '../helpers/studyFixtures';
+import { DAY, KAO, keyOf, knew, NOMU, seedWords, TABERU } from '../helpers/studyFixtures';
 
 const pickScenes = vi.hoisted(() => vi.fn());
 vi.mock('@app/services/study/scenes', async (importOriginal) => ({
@@ -152,6 +153,19 @@ it('makes no card for a list that is behind, where a session gets one', async ()
 
   expect((await send('post', '/cards/actions', { action: 'suspend', keys: [key] })).body).toMatchObject({ cards: 1 });
   expect(await cards()).toBe(3);
+});
+
+it('takes the time and the id of what a session did before it could tell', async () => {
+  await send('post', '/reviews', { reviews: [knew(TABERU, Date.now() - 20 * DAY)] });
+  const undoneBy = randomUUID();
+  const act = (body: object) => send('post', '/cards/actions', { keys: [keyOf(TABERU)], ...body });
+
+  expect((await act({ action: 'restart', undoneBy, at: Date.now() - DAY })).body.undo).toEqual([undoneBy]);
+  const { reviews } = (await get({ key: keyOf(TABERU) }, '/detail')).body;
+  const at = Math.max(...reviews.map((review: { at: number }) => review.at));
+  expect(Date.now() - at).toBeGreaterThanOrEqual(DAY);
+  // What makes no sense counts as now, and as no id.
+  expect((await act({ action: 'later', at: 'x', undoneBy: 'x' })).status).toBe(200);
 });
 
 it('changes nothing when someone else has signed in since the page was opened', async () => {

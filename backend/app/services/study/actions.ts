@@ -16,6 +16,10 @@ interface Which extends GivenBy {
   /** Only cards that exist: a page that lists them can be behind, and one moved to another word would get a copy under
    * the old one. */
   existing?: boolean;
+  /** When the reader did it, if that was not now: a review tells it once it can. */
+  at?: number;
+  /** The id that undoes it, for one card started over in a page that has given it one already. */
+  undoneBy?: string;
 }
 
 /** The cards with these keys, creating the ones a list was showing and nobody had reviewed yet. */
@@ -23,11 +27,11 @@ async function existingCards(
   db: Db,
   userId: number,
   keys: readonly string[],
-  { existing = false, ...by }: Which,
+  { existing = false, deckId, sourceId }: Which,
 ): Promise<StudyCardRow[]> {
   const found = existing
     ? await loadCardsByKey(db, userId, keys)
-    : await givenCards(db, userId, new Map(keys.map((key) => [key, by])));
+    : await givenCards(db, userId, new Map(keys.map((key) => [key, { deckId, sourceId }])));
   return [...found.values()];
 }
 
@@ -38,14 +42,14 @@ const ACTION_SQL = {
   restore: 'removed_at = NULL, suspended_at = NULL',
 };
 
-/** Leaves these cards for the next study day. Only the date moves: the interval and the history stay as they are, so
- * `today`, which plays the history again, takes it back. */
-async function putOffCards(db: Db, userId: number, rows: readonly StudyCardRow[]): Promise<void> {
+/** Leaves these cards for the study day after the one of `at`. Only the date moves: the interval and the history stay as
+ * they are, so `today`, which plays the history again, takes it back. */
+async function putOffCards(db: Db, userId: number, rows: readonly StudyCardRow[], at?: number): Promise<void> {
   const settings = await loadStudySettings(db, userId);
   await db.query(`UPDATE "StudyCard" SET due_at = GREATEST(due_at, $3) WHERE user_id = $1 AND id = ANY($2::bigint[])`, [
     userId,
     rows.map((row) => row.id),
-    startOfDay(settings, todayOf(settings) + 1),
+    startOfDay(settings, todayOf(settings, at) + 1),
   ]);
 }
 
@@ -122,9 +126,19 @@ export async function actOnCards(
   return changeStudy(dataSource, userId, async (db) => {
     const rows = await existingCards(db, userId, keys, which);
     if (rows.length === 0) return { cards: 0, undo: [], ...resting };
-    if (action === 'restart') return { cards: rows.length, undo: await restartCards(db, userId, rows), ...resting };
+    if (action === 'restart') {
+      const { at = Date.now(), undoneBy } = which;
+      const undo = await restartCards(
+        db,
+        userId,
+        rows,
+        () => new Date(at),
+        undoneBy && rows.length === 1 ? [undoneBy] : [],
+      );
+      return { cards: rows.length, undo, ...resting };
+    }
     if (action === 'later') {
-      await putOffCards(db, userId, rows);
+      await putOffCards(db, userId, rows, which.at);
     } else if (action === 'today') {
       await rebuildCards(db, userId, rows, await loadRules(db, userId));
     } else {

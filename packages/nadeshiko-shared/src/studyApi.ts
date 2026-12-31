@@ -1,4 +1,4 @@
-import type { AnkiDrawnCards } from './ankiDeck';
+import type { AnkiDeckState, AnkiDrawnCards } from './ankiDeck';
 import type { FsrsVersion } from './fsrs';
 import type { NewWordsPlace, StudyRules, StudySchedule } from './study';
 import { studyWeekday } from './studyDay';
@@ -937,6 +937,16 @@ export interface StudyHistory {
 /** `GET /v1/user/study/stats/calendar`: the days of the last year, and what comes in the next ones. */
 export interface StudyCalendar extends Pick<StudyHistory, 'day' | 'since' | 'streak' | 'days'> {
   coming: Array<{ day: number; due: number }>;
+}
+
+/** `GET /v1/user/study?home=1`: all that the start page shows. What saves something done to a card answers with it too, as
+ * it is after that, when its body has `home`. */
+export interface StudyHome {
+  settings: StudySettings;
+  summary: StudySummary;
+  /** Null for who wants none of its charts there. */
+  calendar: StudyCalendar | null;
+  anki: AnkiDeckState;
 }
 
 /** How many words were known at the end of the day before the range, and every `span` days from there on. */

@@ -5,7 +5,7 @@ import { AppDataSource } from '@config/database';
 import { InsufficientPermissionsError, InvalidRequestError, NotFoundError } from '@app/errors';
 import { assertUser } from '@app/middleware/authentication';
 import { readDeckAnswers, readFileName, readHeldCards } from '@app/controllers/ankiDeckRequest';
-import { assertReader, bodyOf, isUuid, readId } from '@app/controllers/studyRequest';
+import { assertReader, bodyOf, isUuid, readId, withHome } from '@app/controllers/studyRequest';
 import { endAnswering, saveAnswers, undoAnswer } from '@app/services/anki/deck/answers';
 import { chooseDeck, deckState, resumeDeck } from '@app/services/anki/deck/choice';
 import { type DeckFile, findFile, sweepTrashSoon } from '@app/services/anki/deck/files';
@@ -85,19 +85,20 @@ export async function startAnkiDeckSession(req: Request, res: Response): Promise
 }
 
 export async function saveAnkiDeckReviews(req: Request, res: Response): Promise<void> {
-  const { id } = assertOwner(req);
+  const user = assertOwner(req);
   const body = bodyOf(req);
-  const results = await saveAnswers(AppDataSource, id, readDeckAnswers(body));
+  const results = await saveAnswers(AppDataSource, user.id, readDeckAnswers(body));
   // With these the reader has stopped.
-  if (body.done === true) await endAnswering(AppDataSource, id);
-  res.json({ results });
+  if (body.done === true) await endAnswering(AppDataSource, user.id);
+  res.json(await withHome(req, user, { results }));
 }
 
 export async function undoAnkiDeckReview(req: Request, res: Response): Promise<void> {
-  const { id } = assertOwner(req);
+  const user = assertOwner(req);
   const { clientId } = bodyOf(req);
   if (!isUuid(clientId)) throw new InvalidRequestError('Expected a review');
-  res.json({ undone: await undoAnswer(AppDataSource, id, clientId.toLowerCase()) });
+  const undone = await undoAnswer(AppDataSource, user.id, clientId.toLowerCase());
+  res.json(await withHome(req, user, { undone }));
 }
 
 export async function endAnkiDeckSession(req: Request, res: Response): Promise<void> {

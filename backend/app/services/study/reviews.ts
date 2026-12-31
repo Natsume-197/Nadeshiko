@@ -174,15 +174,16 @@ export const loadRules = async (db: Db, userId: number): Promise<ByDeck> =>
 
 /** Starts these cards over, now or at another moment, but after all they have been answered. It is written in their
  * history, so an export or a rebuild does not bring the old one back. A new card has nothing to start over: asking twice
- * writes it once. */
+ * writes it once. Returns the ids that undo it, which can be `given`. */
 export async function restartCards(
   db: Db,
   userId: number,
   rows: readonly StudyCardRow[],
   at: (row: StudyCardRow) => Date | null = () => new Date(),
+  given: readonly string[] = [],
 ): Promise<string[]> {
   const started = rows.filter((row) => row.state !== 0);
-  const ids = started.map(() => randomUUID());
+  const ids = started.map((_, i) => given[i] ?? randomUUID());
   await db.query(
     `INSERT INTO "StudyReview" (user_id, client_id, card_id, reviewed_at, rating, state_before)
      SELECT $1, v.client_id, v.card_id, GREATEST(v.at, last.at + interval '1 millisecond'), ${RATING_RESTART}, v.state

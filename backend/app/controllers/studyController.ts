@@ -29,6 +29,7 @@ import {
   settingsFor,
   textOf,
   UNWRITABLE,
+  withHome,
   type Body,
 } from '@app/controllers/studyRequest';
 import { actOnCards, changeDeck, editCard, moveCard, type CardEdit } from '@app/services/study/actions';
@@ -39,6 +40,7 @@ import { deckForSaved } from '@app/services/study/deckChanges';
 import { assertDeck } from '@app/services/study/decks';
 import { countStudyCards, exportStudyDecks, exportStudyPage } from '@app/services/study/export';
 import { studyGlance } from '@app/services/study/glance';
+import { studyHome } from '@app/services/study/home';
 import { writingSceneParts } from '@app/services/study/kanji';
 import { askForMoreWords } from '@app/services/study/moreWords';
 import { settleReminder } from '@app/services/study/reminders';
@@ -72,7 +74,12 @@ const segmentIds = (publicIds: ReadonlyArray<string | null | undefined>) =>
 export async function getStudy(req: Request, res: Response): Promise<void> {
   const user = assertUser(req);
   const settings = await endCatchUp(AppDataSource, user.id, await settingsFor(user.id, req.query.timeZone));
-  res.json({ settings, summary: await studySummary(AppDataSource, user, settings) });
+  const isAll = req.query.home !== undefined;
+  res.json(
+    isAll
+      ? await studyHome(AppDataSource, user, settings)
+      : { settings, summary: await studySummary(AppDataSource, user, settings) },
+  );
 }
 
 /** What waits today, for the header and the home page. */
@@ -98,20 +105,28 @@ const givenBy = ({ deck, source }: Body): GivenBy => ({ deckId: readId(deck), so
 const readHeldDecks = (raw: unknown, have: readonly string[]): Array<number | null> =>
   Array.isArray(raw) && raw.length === have.length ? raw.map(readId) : [];
 
+/** How many cards of a kind a page asks for. */
+function readCount(raw: unknown, fallback = 0): number {
+  const count = readBoundedInt(raw, { fallback, min: 0, max: 30 });
+  if (count === null) throw new InvalidRequestError('Expected whole numbers of cards');
+  return count;
+}
+
 export async function startStudySession(req: Request, res: Response): Promise<void> {
   const user = assertReader(req);
   const body = bodyOf(req);
   const have = readKeys(body.have ?? [], STUDY_SESSION_MAX_HELD);
   const inDecks = readHeldDecks(body.decks, have);
-  const limit = readBoundedInt(body.limit, { fallback: SESSION_BATCH_SIZE, min: 1, max: 30 });
-  if (limit === null) throw new InvalidRequestError('limit must be a whole number');
   let settings = await endCatchUp(AppDataSource, user.id, await settingsFor(user.id, body.timeZone));
   // The day they asked for the reviews of tomorrow on: a page left open overnight does not bring another day forward.
   const ahead = body.ahead === todayOf(settings);
   const next = await nextStudyCards(AppDataSource, user, settings, {
     have,
     inDecks,
-    limit,
+    apart: readKeys(body.apart ?? [], STUDY_SESSION_MAX_HELD),
+    limit: readCount(body.limit, SESSION_BATCH_SIZE),
+    reserve: readCount(body.reserve),
+    soon: readCount(body.soon),
     locale: localeOf(body.locale),
     ahead,
     deck: await deckOf(user.id, body.deck),
@@ -167,7 +182,7 @@ export async function saveStudyReviews(req: Request, res: Response): Promise<voi
     read.map(({ segment, ...review }) => ({ ...review, segmentId: segments.get(segment ?? '') ?? null })),
   );
   if (vocabularyChanged) await requestStudyVocabulary(user.id);
-  res.json({ results });
+  res.json(await withHome(req, user, { results }));
 }
 
 export async function undoStudyReview(req: Request, res: Response): Promise<void> {
@@ -185,7 +200,7 @@ export async function undoStudyReview(req: Request, res: Response): Promise<void
   if (!isUuid(clientId)) throw new InvalidRequestError('Invalid review id');
   const undone = await undoReview(AppDataSource, user.id, clientId.toLowerCase());
   if (undone) await requestStudyVocabulary(user.id);
-  res.json({ undone });
+  res.json(await withHome(req, user, { undone }));
 }
 
 /** The end of a session: the vocabulary catches up with it, and the page gets what comes next. */
@@ -294,13 +309,16 @@ export async function actOnStudyCards(req: Request, res: Response): Promise<void
   const body = bodyOf(req);
   const action = CARD_ACTIONS.find((name) => name === body.action) as CardAction | undefined;
   if (!action) throw new InvalidRequestError('Unknown action');
+  const { at, undoneBy } = body;
   const result = await actOnCards(AppDataSource, user.id, action, readKeys(body.keys, CARDS_PER_REQUEST), {
     existing: body.existing === true,
+    ...(typeof at === 'number' && at > 0 && { at: Math.min(at, Date.now()) }),
+    ...(isUuid(undoneBy) && { undoneBy: undoneBy.toLowerCase() }),
     ...givenBy(body),
   });
   if (action !== 'known' && action !== 'ignore' && action !== 'unmark')
     await syncStudyVocabulary(AppDataSource, user.id);
-  res.json(result);
+  res.json(await withHome(req, user, result));
 }
 
 /** Puts cards in another deck. */
