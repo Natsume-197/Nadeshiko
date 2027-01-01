@@ -149,25 +149,17 @@ describe('who can study', () => {
   });
 });
 
-describe('what searches the sentences', () => {
-  it.each([
-    ['get', ''],
-    ['get', '/sample'],
-    ['post', '/session'],
-    ['post', '/ahead'],
-    ['post', '/finish'],
-    ['post', '/more'],
-    ['post', '/scenes'],
-    ['get', '/sentence'],
-    ['get', '/export'],
-    ['post', '/sources/count'],
-    ['get', '/listen'],
-  ] as const)('waits its turn with every other search: %s %s', (method, path) => {
-    const layer = router.stack.find(
-      ({ route }) => route?.path === `/v1/user/study${path}` && route.stack.some((step) => step.method === method),
-    );
+describe('a request of a reader', () => {
+  /** They hold a whole delivery in memory, or keep the parser busy for a second or two. */
+  const CAPPED = ['/texts/:id', '/files'];
 
-    expect(layer?.route?.stack.some(({ handle }) => 'inFlight' in handle)).toBe(true);
+  it('is never refused because others are asking at the same time', () => {
+    const capped = router.stack
+      .filter(({ route }) => String(route?.path).startsWith('/v1/user/study'))
+      .filter(({ route }) => route?.stack.some(({ handle }) => 'inFlight' in handle))
+      .map(({ route }) => String(route?.path).replace('/v1/user/study', ''));
+
+    expect(capped).toEqual(CAPPED);
   });
 });
 
