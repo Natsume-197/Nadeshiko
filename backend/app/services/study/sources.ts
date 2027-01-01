@@ -235,11 +235,9 @@ export function isStudyWord({ pos, jlpt, name }: Pick<WordTraits, 'pos' | 'jlpt'
   return pos.includes('exp') ? content.some((tag) => tag.startsWith('v')) : content.length > 0;
 }
 
-/** Words in the order to learn them: the ones our scenes say most first. In kana are the ones that a card shows like
- * that (`wordSummaries`). */
-async function inStudyOrder(db: Db, counts: ReadonlyMap<number, number>, keepAll: boolean): Promise<SourceWords> {
-  if (counts.size === 0) return NO_WORDS;
-  const rows: WordTraits[] = await db.query(
+/** What the dictionary says of some words. In kana are the ones that a card shows like that (`wordSummaries`). */
+const lookUp = (db: Db, ids: readonly number[]): Promise<WordTraits[]> =>
+  db.query(
     `SELECT w.id, w.source = 'jmnedict' AS name, j.word_id IS NOT NULL AS jlpt, f.rank,
             (SELECT array_agg(DISTINCT tag) FROM dict.sense s CROSS JOIN LATERAL unnest(s.pos) AS tag
               WHERE s.word_id = w.id AND s.lang = 'eng') AS pos,
@@ -251,9 +249,33 @@ async function inStudyOrder(db: Db, counts: ReadonlyMap<number, number>, keepAll
        LEFT JOIN dict.frequency f ON f.word_id = w.id
       WHERE w.id = ANY($1::int[]) AND w.active
         AND EXISTS (SELECT 1 FROM dict.form k WHERE k.word_id = w.id AND k.kana AND k.active)`,
-    [[...counts.keys()]],
+    [ids],
   );
-  const words = rows
+
+/** What the dictionary says of the words already looked up. Null for one that is not in it. */
+export type KnownTraits = Map<number, WordTraits | null>;
+
+/** The same, looking up only the words that are not among the `known`, which keep them. */
+async function traitsOf(db: Db, ids: readonly number[], known: KnownTraits): Promise<WordTraits[]> {
+  const unknown = ids.filter((id) => !known.has(id));
+  if (unknown.length > 0) {
+    const found = await lookUp(db, unknown);
+    for (const id of unknown) known.set(id, null);
+    for (const word of found) known.set(word.id, word);
+  }
+  return ids.flatMap((id) => known.get(id) ?? []);
+}
+
+/** Words in the order to learn them: the ones our scenes say most first. */
+async function inStudyOrder(
+  db: Db,
+  counts: ReadonlyMap<number, number>,
+  keepAll: boolean,
+  known?: KnownTraits,
+): Promise<SourceWords> {
+  if (counts.size === 0) return NO_WORDS;
+  const ids = [...counts.keys()];
+  const words = (await (known ? traitsOf(db, ids, known) : lookUp(db, ids)))
     .filter((word) => (keepAll && !word.name) || isStudyWord(word))
     .sort(
       (a, b) =>
@@ -330,14 +352,15 @@ async function mediaWords(db: Db, mediaId: number, episode: number | null): Prom
   return inStudyOrder(db, bucketCounts(res.aggregations?.words), false);
 }
 
-/** The same words, counted in the sentences of a title that is already read. */
-export function titleStudyWords(db: Db, { ids }: TitleCorpus): Promise<SourceWords> {
+/** The same words, counted in the sentences of a title that is already read. `known` is for who goes over many titles, which
+ * say mostly the same words. */
+export function titleStudyWords(db: Db, { ids }: TitleCorpus, known?: KnownTraits): Promise<SourceWords> {
   const counts = new Map<number, number>();
   for (const id of ids) {
     const wordId = spokenWord(id);
     counts.set(wordId, (counts.get(wordId) ?? 0) + 1);
   }
-  return inStudyOrder(db, counts, false);
+  return inStudyOrder(db, counts, false, known);
 }
 
 async function textWords(db: Db, textId: number): Promise<SourceWords> {

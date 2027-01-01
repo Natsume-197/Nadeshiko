@@ -6,7 +6,7 @@ import type { TitleCorpus } from '@app/services/media/titleInsights';
 import { requestEpisodeFiguresRefresh } from '@app/workers/episodeFiguresQueue';
 import type { Db } from './db';
 import { sentencePacker, type Sentences } from './opening';
-import { titleStudyWords, wordsAt, type SourceWords } from './sources';
+import { type KnownTraits, titleStudyWords, wordsAt, type SourceWords } from './sources';
 
 /**
  * The words to study of each sentence of a title, which are the same for every reader, packed in one row of
@@ -182,10 +182,21 @@ async function currentKey(db: Db): Promise<string> {
   return `v${VERSION}:${frequency}:${dictionary}`;
 }
 
+/** What a pass over many titles has looked up of their words, to look each one up once. Another dictionary or frequency
+ * list begins anew. */
+export interface WordsOfPass {
+  key: string;
+  known: KnownTraits;
+}
+
 /** Packs the sentences of a title and stores them. A title deleted meanwhile is skipped. */
-export async function storeSentences(db: Db, mediaId: number, corpus: TitleCorpus): Promise<void> {
+export async function storeSentences(db: Db, mediaId: number, corpus: TitleCorpus, pass?: WordsOfPass): Promise<void> {
   const key = await currentKey(db);
-  const data = encodeSentences(corpus, await titleStudyWords(db, corpus));
+  if (pass && pass.key !== key) {
+    pass.key = key;
+    pass.known.clear();
+  }
+  const data = encodeSentences(corpus, await titleStudyWords(db, corpus, pass?.known));
   await db.query(
     `INSERT INTO "MediaStudySentences" (media_id, data, figures_key, computed_at)
      SELECT $1, $2, $3, clock_timestamp() WHERE EXISTS (SELECT 1 FROM "Media" WHERE id = $1)

@@ -121,6 +121,37 @@ describe('the stored sentences of a title', () => {
     expect(await storedSentences(TestDataSource, show.id)).toBeNull();
   });
 
+  it('of many titles look each word up once, and give the same as one by one', async () => {
+    const { media: other } = await seedTitle();
+    const titles: Array<[number, typeof SAID]> = [
+      [show.id, SAID],
+      [other.id, { 1: [[B.id, WA.id], [A.id]] }],
+    ];
+    const stored = async () =>
+      (await TestDataSource.query('SELECT media_id, data FROM "MediaStudySentences" ORDER BY media_id')) as unknown[];
+    for (const [id, said] of titles) await storeSentences(TestDataSource, id, corpusOf(said));
+    const oneByOne = await stored();
+    const query = vi.spyOn(TestDataSource, 'query');
+    const asked = () =>
+      query.mock.calls
+        .filter(([sql]) => sql.includes('FROM dict.word w'))
+        .map(([, values]) => (values as [number[]])[0].toSorted());
+
+    const pass = { key: '', known: new Map() };
+    for (const [id, said] of titles) await storeSentences(TestDataSource, id, corpusOf(said), pass);
+
+    expect(asked()).toEqual([[WA.id, A.id, B.id, C.id]]);
+    expect(await stored()).toEqual(oneByOne);
+
+    // With another dictionary nothing of before counts.
+    pass.key = 'old';
+    pass.known.set(A.id, null);
+    await storeSentences(TestDataSource, show.id, corpusOf(SAID), pass);
+    expect(asked()).toHaveLength(2);
+    expect(await stored()).toEqual(oneByOne);
+    query.mockRestore();
+  });
+
   it('are not stored for a title that was deleted meanwhile', async () => {
     await storeSentences(TestDataSource, 2_000_000_000, corpusOf(SAID));
     expect(await storedSentences(TestDataSource, 2_000_000_000)).toBeNull();
