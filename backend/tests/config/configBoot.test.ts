@@ -4,7 +4,7 @@ import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const backendRoot = path.resolve(__dirname, '../..');
@@ -76,5 +76,32 @@ describe('@config/config dotenv bootstrap', () => {
       db: 'nadeshiko_local',
       env: 'local',
     });
+  });
+});
+
+describe('the address of the word model', () => {
+  const MODEL = 'someone--nadeshiko-word-model-reader-read';
+  async function read(url: string): Promise<string> {
+    vi.stubEnv('WORD_MODEL_URL', url);
+    vi.resetModules();
+    return (await import('@config/config')).config.WORD_MODEL_URL;
+  }
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.resetModules();
+  });
+
+  it.each(['', `https://${MODEL}.modal.run`, `https://${MODEL}.us-east.modal.run`])('can be "%s"', async (url) => {
+    expect(await read(url)).toBe(url);
+  });
+
+  it.each([
+    `http://${MODEL}.modal.run`,
+    `https://${MODEL}.modal.run.example.com`,
+    `https://example.com/${MODEL}.modal.run`,
+    'https://notmodal.run',
+  ])('cannot be "%s", where the key would go to someone else', async (url) => {
+    await expect(read(url)).rejects.toThrow('WORD_MODEL_URL');
   });
 });
