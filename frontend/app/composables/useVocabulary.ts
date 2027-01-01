@@ -127,6 +127,12 @@ export interface UnmatchedItem {
   createdAt: string;
 }
 
+/** The bars of a title in a list. */
+export type TitleCoverage = Pick<MediaComprehensionStats, 'knownWordPct' | 'uniqueWordPct'>;
+
+/** Titles in one request for their bars, the most that the server takes. */
+const COVERAGE_BATCH = 200;
+
 export interface MediaComprehensionStats {
   mediaPublicId: string;
   /** Percentage (0..100, 1 decimal) of countable word occurrences in this title that the reader knows. */
@@ -291,6 +297,10 @@ export function useVocabulary() {
   const autoRefreshAttempted = useState<boolean>('vocab-anki-auto-refresh-tried', () => false);
   const mediaComprehension = useState<Record<string, MediaComprehensionStats>>('vocab-media-comprehension', () => ({}));
   const mediaComprehensionRev = useState<number>('vocab-media-comprehension-rev', () => -1);
+  /** Per title, how much of its words the reader knows: its bars wherever titles are listed. Null for a title
+   * whose words the server has not stored yet. Reset with revision. */
+  const mediaCoverage = useState<Record<string, TitleCoverage | null>>('vocab-media-coverage', () => ({}));
+  const mediaCoverageRev = useState<number>('vocab-media-coverage-rev', () => -1);
   /** Per title, its episodes' comprehension keyed by episode number; reset with revision or Plus access. */
   const episodeComprehension = useState<Record<string, Record<string, EpisodeComprehensionStats>>>(
     'vocab-episode-comprehension',
@@ -1141,6 +1151,35 @@ export function useVocabulary() {
     });
   }
 
+  /** Keeps what the server said of some titles, also when it came with the titles themselves. */
+  function keepMediaCoverage(
+    mediaPublicIds: readonly string[],
+    coverage: Readonly<Record<string, TitleCoverage>>,
+  ): void {
+    const rev = overview.value?.revision ?? -1;
+    const kept = mediaCoverageRev.value === rev ? mediaCoverage.value : {};
+    mediaCoverageRev.value = rev;
+    mediaCoverage.value = { ...kept, ...Object.fromEntries(mediaPublicIds.map((id) => [id, coverage[id] ?? null])) };
+  }
+
+  async function loadMediaCoverage(mediaPublicIds: readonly string[]): Promise<void> {
+    if (!user.isLoggedIn || !overview.value?.enabled || !hasProfile.value) return;
+    if (mediaCoverageRev.value !== (overview.value.revision ?? -1)) keepMediaCoverage([], {});
+    const missing = [...new Set(mediaPublicIds)].filter((id) => id && !(id in mediaCoverage.value));
+    for (let i = 0; i < missing.length; i += COVERAGE_BATCH) {
+      const batch = missing.slice(i, i + COVERAGE_BATCH);
+      try {
+        const { coverage } = await $fetch<{ coverage: Record<string, TitleCoverage> }>(
+          '/v1/search/comprehension/media/coverage',
+          { method: 'POST', body: { mediaPublicIds: batch } },
+        );
+        keepMediaCoverage(batch, coverage);
+      } catch {
+        // Non-fatal: the titles are listed without their bars, and the next look asks again.
+      }
+    }
+  }
+
   async function loadMediaComprehension(mediaPublicIds: readonly string[]): Promise<void> {
     if (!user.isLoggedIn || !overview.value?.enabled || !hasProfile.value) return;
     const rev = overview.value.revision;
@@ -1323,6 +1362,9 @@ export function useVocabulary() {
     isEnabled,
     hasProfile,
     mediaComprehension,
+    mediaCoverage,
+    keepMediaCoverage,
+    loadMediaCoverage,
     episodeComprehension,
     episodeComprehensionTotals,
     loadEpisodeComprehension,

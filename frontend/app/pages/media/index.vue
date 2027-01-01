@@ -12,7 +12,7 @@ import {
 import { useTimeoutFn } from '@vueuse/core';
 import type { Category, Media, MediaListResponse } from '@brigadasos/nadeshiko-sdk';
 import { userStore } from '@/stores/auth';
-import { useVocabulary } from '~/composables/useVocabulary';
+import { type TitleCoverage, useVocabulary } from '~/composables/useVocabulary';
 import { handleApiError } from '~/utils/apiError';
 import { DEFAULT_OG_IMAGE_PATH } from '~/utils/metaTags';
 import { reportError } from '~/utils/reportError';
@@ -200,7 +200,7 @@ const byCoverage = computed(() => user.isLoggedIn && (sortByCoverage.value || mi
 function fetchCatalogPage(cursor: string | undefined) {
   const request = { query: searchQuery.value || undefined, take: pageSize, ...apiFilters.value, cursor };
   if (!byCoverage.value || !requestFetch) return sdk.listMedia(request);
-  return requestFetch<Pick<MediaListResponse, 'media' | 'filters' | 'pagination'>>(
+  return requestFetch<Pick<MediaListResponse, 'media' | 'filters' | 'pagination'> & { coverage?: Record<string, TitleCoverage> }>(
     '/v1/search/comprehension/media/catalog',
     {
       method: 'POST',
@@ -220,9 +220,10 @@ const {
   overview: vocabOverview,
   isEnabled: vocabEnabled,
   hasProfile: vocabHasProfile,
-  mediaComprehension,
+  mediaCoverage,
+  keepMediaCoverage,
   loadOverview: loadVocabOverview,
-  loadMediaComprehension,
+  loadMediaCoverage,
 } = useVocabulary();
 
 const requestFetch =
@@ -245,11 +246,11 @@ const {
     const raw = await fetchCatalogPage(pageCursor.value);
     const list = raw?.media ?? [];
 
-    // Fetch personal comprehension during SSR as well so logged-in readers get 0 ms first paint with zero layout shift.
+    // Fetch personal coverage during SSR as well so logged-in readers get 0 ms first paint with zero layout shift.
     // On the server each personal request gives up after a short wait; the browser asks again after mount.
     const personalTimeout = import.meta.server ? 1000 : undefined;
     let ssrOverview: typeof vocabOverview.value = null;
-    let ssrMediaComp: Record<string, (typeof mediaComprehension.value)[string]> | null = null;
+    let ssrCoverage: Record<string, TitleCoverage> | null = null;
     if (requestFetch && user.isLoggedIn && list.length > 0) {
       try {
         const ov =
@@ -264,15 +265,15 @@ const {
               ov.counts.ignored > 0 ||
               Boolean(ov.frequencyBootstrapRank));
           if (hasProf) {
-            const compRes = await requestFetch<{ media: Record<string, (typeof mediaComprehension.value)[string]> }>(
-              '/v1/search/comprehension/media',
-              {
-                method: 'POST',
-                body: { mediaPublicIds: list.map((m) => m.publicId) },
-                timeout: personalTimeout,
-              },
-            );
-            ssrMediaComp = compRes?.media ?? null;
+            // The titles by coverage come with it.
+            ssrCoverage =
+              ('coverage' in raw && raw.coverage) ||
+              (
+                await requestFetch<{ coverage: Record<string, TitleCoverage> }>(
+                  '/v1/search/comprehension/media/coverage',
+                  { method: 'POST', body: { mediaPublicIds: list.map((m) => m.publicId) }, timeout: personalTimeout },
+                )
+              ).coverage;
           }
         }
       } catch {
@@ -286,7 +287,7 @@ const {
       hasMore: raw?.pagination?.hasMore ?? false,
       cursor: raw?.pagination?.cursor ?? null,
       ssrOverview,
-      ssrMediaComp,
+      ssrCoverage,
     };
   },
   {
@@ -298,7 +299,7 @@ const {
       hasMore: false,
       cursor: null as string | null,
       ssrOverview: null as typeof vocabOverview.value,
-      ssrMediaComp: null as Record<string, (typeof mediaComprehension.value)[string]> | null,
+      ssrCoverage: null as Record<string, TitleCoverage> | null,
     }),
   },
 );
@@ -309,11 +310,11 @@ const syncFromResponse = () => {
   if (initialResponse.value?.ssrOverview) {
     vocabOverview.value = initialResponse.value.ssrOverview;
   }
-  if (initialResponse.value?.ssrMediaComp) {
-    mediaComprehension.value = {
-      ...mediaComprehension.value,
-      ...initialResponse.value.ssrMediaComp,
-    };
+  if (initialResponse.value?.ssrCoverage) {
+    keepMediaCoverage(
+      media.value.map((m) => m.publicId),
+      initialResponse.value.ssrCoverage,
+    );
   }
 };
 
@@ -430,23 +431,13 @@ const filteredMedia = computed(() => {
   // The catalogue already comes filtered and ordered by coverage. My list is whole here, so the page does it.
   if (!myListOnly.value) return list;
 
+  const coverageOf = (m: Media) => mediaCoverage.value[m.publicId]?.knownWordPct ?? -1;
   if (minCoverage.value > 0 && vocabEnabled.value && vocabHasProfile.value) {
-    const comp = mediaComprehension.value;
-    list = list.filter((m) => {
-      const stats = comp[m.publicId];
-      return stats && stats.totalRated > 0 && stats.knownWordPct >= minCoverage.value;
-    });
+    list = list.filter((m) => coverageOf(m) >= minCoverage.value);
   }
 
   if (sortByCoverage.value && vocabEnabled.value && vocabHasProfile.value) {
-    const comp = mediaComprehension.value;
-    return [...list].sort((a, b) => {
-      const sa = comp[a.publicId];
-      const sb = comp[b.publicId];
-      const pctA = sa && sa.totalRated > 0 ? sa.knownWordPct : -1;
-      const pctB = sb && sb.totalRated > 0 ? sb.knownWordPct : -1;
-      return pctB - pctA;
-    });
+    return [...list].sort((a, b) => coverageOf(b) - coverageOf(a));
   }
 
   return list;
@@ -499,6 +490,7 @@ const loadMore = async () => {
   const outcome = await fetchNextPage(async (cursor) => {
     try {
       const raw = await fetchCatalogPage(cursor ?? undefined);
+      if ('coverage' in raw && raw.coverage) keepMediaCoverage(Object.keys(raw.coverage), raw.coverage);
       return {
         media: raw?.media ?? [],
         hasMore: raw?.pagination?.hasMore ?? false,
@@ -701,20 +693,29 @@ watch([searchQuery, ...filterKeys.map((key) => () => filters.value[key])], () =>
   scrollToTop();
 });
 
+/** The bars of the titles here. */
+function loadBars() {
+  const ids = filteredMedia.value.map((m) => m.publicId);
+  if (!vocabEnabled.value || !vocabHasProfile.value || ids.length === 0) return;
+  void loadMediaCoverage(ids);
+}
+
 onMounted(async () => {
   if (user.isLoggedIn) void loadTracker();
   await loadVocabOverview();
-  if (vocabEnabled.value && vocabHasProfile.value && filteredMedia.value.length > 0) {
-    void loadMediaComprehension(filteredMedia.value.map((m) => m.publicId));
-  }
+  loadBars();
 });
 
 watch(
-  () => [filteredMedia.value.map((m) => m.publicId).join(','), vocabEnabled.value, vocabHasProfile.value] as const,
-  ([, enabled, hasProf]) => {
-    if (import.meta.client && enabled && hasProf && filteredMedia.value.length > 0) {
-      void loadMediaComprehension(filteredMedia.value.map((m) => m.publicId));
-    }
+  () =>
+    [
+      filteredMedia.value.map((m) => m.publicId),
+      vocabEnabled.value,
+      vocabHasProfile.value,
+      vocabOverview.value?.revision,
+    ].join(),
+  () => {
+    if (import.meta.client) loadBars();
   },
 );
 </script>
@@ -960,22 +961,22 @@ watch(
               <MediaCountLabel v-else :media="mediaInfo" />
             </h3>
             <div
-              v-if="vocabEnabled && vocabHasProfile && mediaComprehension[mediaInfo.publicId]?.totalRated"
+              v-if="vocabEnabled && vocabHasProfile && mediaCoverage[mediaInfo.publicId]"
               class="mt-1 flex flex-col items-center gap-1 w-full max-w-[140px]"
             >
               <p class="text-xs text-ink-muted tabular-nums">
                 <span
                   class="font-medium"
-                  :class="mediaComprehension[mediaInfo.publicId]!.knownWordPct >= 80 ? 'text-emerald-400' : 'text-ink'"
+                  :class="mediaCoverage[mediaInfo.publicId]!.knownWordPct >= 80 ? 'text-emerald-400' : 'text-ink'"
                 >
-                  {{ mediaComprehension[mediaInfo.publicId]!.knownWordPct }}%
+                  {{ mediaCoverage[mediaInfo.publicId]!.knownWordPct }}%
                 </span>
               </p>
               <div class="h-1 w-full overflow-hidden rounded-full bg-white/10">
                 <div
                   class="h-full rounded-full transition-all"
-                  :class="mediaComprehension[mediaInfo.publicId]!.knownWordPct >= 80 ? 'bg-emerald-400/80' : 'bg-sky-400/70'"
-                  :style="{ width: `${mediaComprehension[mediaInfo.publicId]!.knownWordPct}%` }"
+                  :class="mediaCoverage[mediaInfo.publicId]!.knownWordPct >= 80 ? 'bg-emerald-400/80' : 'bg-sky-400/70'"
+                  :style="{ width: `${mediaCoverage[mediaInfo.publicId]!.knownWordPct}%` }"
                 />
               </div>
             </div>

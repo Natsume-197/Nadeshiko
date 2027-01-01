@@ -386,6 +386,15 @@ out-of-memory kill there never touches the API.
   title's sentences held in memory. The catalogue by a reader's coverage adds up
   the words stored per title (`title-words`), which each process also holds in
   memory (about 15 MB for 280 titles) and checks for changes every 5 minutes.
+- **Sentences for the deck builder:** each title's sentences, as the places of
+  their words in binary, are one row of `MediaStudySentences`
+  (`app/services/study/showSentences.ts`): what «You will understand X%» counts
+  over, without asking Elasticsearch. They follow the title figures: the same
+  job, the nightly pass and `title_figures` in `data:sync` write both from one
+  reading, so the first release with them goes once over every title. Until a
+  title has its row, the first count that wants a share of it reads its sentences
+  from the index and stores them, and the page says that they are being prepared.
+  Each process keeps the ones in use in memory, up to 32 MB.
 - **Kanji page sentences:** a kanji page's 8 example sentences and its sentence
   and title counts are stored in `KanjiStoredSentences`
   (`app/services/dictionary/kanjiSentences.ts`). The nightly pass rebuilds every

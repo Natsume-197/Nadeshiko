@@ -27,10 +27,12 @@ const reader = (known: number[], ignored: number[] = []) => ({
   ignoredSet: new Set(ignored),
 });
 
+const share = (knownWordPct: number, uniqueWordPct = knownWordPct) => ({ knownWordPct, uniqueWordPct });
+
 describe('catalogue coverage', () => {
   it('gives each title the same coverage as its own page', async () => {
     const rows: Stored = new Map();
-    const expected = new Map<number, number | undefined>();
+    const expected = new Map<number, object | null>();
     const known = new Set(Array.from({ length: 40 }, (_, i) => i * 2));
     const ignored = new Set([4, 7, 11]);
     for (let title = 1; title <= 6; title++) {
@@ -44,7 +46,8 @@ describe('catalogue coverage', () => {
         for (const id of ids) counts[id] = (counts[id] ?? 0) + 1;
       }
       rows.set(title, { at: '1', data: words(counts) });
-      expected.set(title, mediaComprehension(builder.build(new Map()), known, ignored)?.knownWordPct);
+      const own = mediaComprehension(builder.build(new Map()), known, ignored);
+      expected.set(title, own && share(own.knownWordPct, own.uniqueWordPct));
     }
 
     const coverage = await new CatalogCoverage().of(database(rows).ds, { knownSet: known, ignoredSet: ignored });
@@ -59,7 +62,7 @@ describe('catalogue coverage', () => {
       [3, { at: '1', data: words({ 9: 2 }) }],
     ]);
 
-    expect(await new CatalogCoverage().of(database(rows).ds, reader([5], [9]))).toEqual(new Map([[1, 100]]));
+    expect(await new CatalogCoverage().of(database(rows).ds, reader([5], [9]))).toEqual(new Map([[1, share(100)]]));
   });
 
   it('reads the rows once, then only the ones that changed', async () => {
@@ -73,9 +76,9 @@ describe('catalogue coverage', () => {
 
     expect(await coverage.of(ds, reader([5]))).toEqual(
       new Map([
-        [1, 50],
-        [2, 100],
-        [3, 0],
+        [1, share(50)],
+        [2, share(100)],
+        [3, share(0)],
       ]),
     );
     rows.set(1, { at: '2', data: words({ 5: 3, 8: 1 }) });
@@ -86,8 +89,8 @@ describe('catalogue coverage', () => {
     await vi.waitFor(async () =>
       expect(await coverage.of(ds, reader([5]))).toEqual(
         new Map([
-          [1, 75],
-          [2, 100],
+          [1, share(75, 50)],
+          [2, share(100)],
         ]),
       ),
     );
@@ -109,7 +112,7 @@ describe('catalogue coverage', () => {
     const coverage = new CatalogCoverage();
 
     await expect(coverage.of(ds, reader([5]))).rejects.toThrow('db down');
-    expect(await coverage.of(ds, reader([5]))).toEqual(new Map([[1, 100]]));
+    expect(await coverage.of(ds, reader([5]))).toEqual(new Map([[1, share(100)]]));
   });
 });
 

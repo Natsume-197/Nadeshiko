@@ -5710,6 +5710,8 @@
         "interjection": "感叹词",
         "other": "其他"
       },
+      "preparing": "正在准备句子…",
+      "countFailed": "无法统计。",
       "noWords": "没有这样的单词",
       "toLearn": "要学 {count} 个",
       "episodes": "{count} 集",

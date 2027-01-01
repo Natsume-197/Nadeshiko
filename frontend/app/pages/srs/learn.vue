@@ -70,6 +70,7 @@ const player = usePlayerStore();
 useSeoMeta({ title: () => t('study.title') });
 
 const start = useStudy();
+const { loadOverview } = useVocabulary();
 /** The only deck to study. Whether it has cards of their Anki is known when they come from the start page. */
 const only = readId(deck) ?? undefined;
 const deckHere = start.summary.value?.decks.find(({ id }) => id === only);
@@ -84,6 +85,8 @@ const session = useStudySession({
   rounds: rounds.session,
   home: behind.ready,
   first: takeFirstCards(account.userId, fullPath),
+  // How much of each title they know is counted again wherever it shows next.
+  learned: () => void loadOverview(true),
 });
 /** Tomorrow's cards are no part of them. */
 const round = computed(() => (ahead !== undefined ? null : rounds.view.value));

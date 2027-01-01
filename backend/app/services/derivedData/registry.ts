@@ -261,7 +261,7 @@ export const DERIVED_DATA: readonly RegistryEntry<DerivedDataContext>[] = [
   },
   {
     // Each title's grammar counts, reference vocabulary charts and words (to order the catalogue by a reader's
-    // coverage), stored so a visit reads them instead of querying Elasticsearch
+    // coverage), and its sentences for the deck builder, stored so a visit reads them instead of querying Elasticsearch
     // (`app/services/media/storedFigures.ts`). Refreshed between releases like the episode figures.
     name: 'title_figures',
     dependsOn: ['segment_index', 'word_frequency', 'grammar'],

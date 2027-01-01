@@ -97,6 +97,7 @@ import { listTiers, getAdminUserQuota, updateAdminUserQuota } from '@app/control
 import { getAnnouncement, updateAnnouncement } from '@app/controllers/announcementController';
 import {
   listMedia,
+  getMediaCoverage,
   listMediaForReader,
   createMedia,
   getMedia,
@@ -1282,13 +1283,21 @@ router.post(
   searchInFlightLimit,
   getMediaComprehension,
 );
+// These two go without the limit of the searches: what they say of the reader comes from memory. The catalogue asks
+// Elasticsearch only for the figures of a title just added, with a limit of its own (`fillCatalogStats`).
 router.post(
   '/v1/search/comprehension/media/catalog',
   noCache,
   setRouteTemplate('/v1/search/comprehension/media/catalog'),
   requireSessionAuth,
-  searchInFlightLimit,
   listMediaForReader,
+);
+router.post(
+  '/v1/search/comprehension/media/coverage',
+  noCache,
+  setRouteTemplate('/v1/search/comprehension/media/coverage'),
+  requireSessionAuth,
+  getMediaCoverage,
 );
 router.post(
   '/v1/search/comprehension/media/episodes',

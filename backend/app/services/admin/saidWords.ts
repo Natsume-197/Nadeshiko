@@ -11,6 +11,7 @@ import { wordSummaries } from '@app/services/dictionary/vocabulary';
 import { BY_HAND } from '@app/services/search/segmentDocument/saidWords';
 import { SegmentIndexer } from '@app/services/search/segmentDocument/SegmentIndexer';
 import { forgetShowWords } from '@app/services/study/sources';
+import { requestEpisodeFiguresRefresh } from '@app/workers/episodeFiguresQueue';
 import { DOUBTS, SURE } from './modelTitles';
 
 /** What our model changed in the words of a title (`SegmentSaidWord`), what it doubts and what another version of it says
@@ -200,4 +201,5 @@ export async function chooseSaidWord(
     if (failed > 0) throw new Error(`${failed} sentence(s) could not be sent to search`);
   }
   forgetShowWords(mediaId);
+  await requestEpisodeFiguresRefresh('reindex', [mediaId]);
 }

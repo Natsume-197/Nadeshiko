@@ -34,12 +34,12 @@ const { ideas, percentOf, loaded, failed: noIdeas, load } = useShowIdeas(kinds);
 const { query, results, searched, loading, failed } = useMediaSearch('study:title-search-failed', () =>
   kind.value === 'all' ? kinds : [kind.value],
 );
-const { loadMediaComprehension } = useVocabulary();
+const { loadMediaCoverage } = useVocabulary();
 const loadIdeas = () => load(kind.value === 'all' ? null : kind.value);
 onMounted(loadIdeas);
 watch(kind, loadIdeas);
 watch(results, (found) => {
-  if (found.length > 0 && !props.fromZero) void loadMediaComprehension(found.map(({ publicId }) => publicId));
+  if (found.length > 0 && !props.fromZero) void loadMediaCoverage(found.map(({ publicId }) => publicId));
 });
 
 const isSearching = computed(() => searched.value !== '' || (query.value.trim() !== '' && loading.value));
@@ -75,7 +75,8 @@ const what = (source: SourceName) => {
           </span>
           <b>{{ sourceTitle(source) }}</b>
           <small><span>{{ what(source) }}</span><strong v-if="!fromZero && percent !== null">{{ formatPercent(Math.round(percent) / 100) }}</strong></small>
-          <StudySourceBar v-if="!fromZero" :total="100" :mature="percent ?? 0" class="show__bar" />
+          <StudySourceBar v-if="!fromZero && percent !== null" :total="100" :mature="percent" class="show__bar" />
+          <span v-else-if="!fromZero" class="show__bar" aria-hidden="true" />
         </button>
       </li>
     </ul>
@@ -234,6 +235,7 @@ const what = (source: SourceName) => {
 }
 
 .show__bar {
+  display: block;
   height: 4px;
   margin-top: 4px;
 }

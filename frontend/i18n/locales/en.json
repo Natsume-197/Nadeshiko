@@ -5710,6 +5710,8 @@
         "interjection": "Interjections",
         "other": "Others"
       },
+      "preparing": "Preparing its sentences…",
+      "countFailed": "This could not be counted.",
       "noWords": "No words like that",
       "toLearn": "{count} to learn",
       "episodes": "{count} episode | {count} episodes",

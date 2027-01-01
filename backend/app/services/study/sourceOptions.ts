@@ -6,6 +6,7 @@ import {
   SOURCE_ORDERS,
   SOURCE_SCENES,
   SOURCE_WORDS,
+  type SourceCover,
   type SourceOptions,
   withoutPlus,
   WORD_KINDS,
@@ -21,7 +22,9 @@ import {
   type StudyShow,
   type WantedSource,
 } from './sources';
-import { shareAfter, soon, unlockOrder, wordsForShare, type Unlocking } from './unlock';
+import { shareAfter, type Unlocking, wordsForShare } from './opening';
+import { storedSentences } from './showSentences';
+import { soon, unlockOrder } from './unlock';
 
 /** Which words of a source its reader studies, and which of them go first. */
 
@@ -127,18 +130,84 @@ function unlocking(
   ids: readonly number[],
   said?: readonly number[],
 ): Promise<Unlocking | null> {
-  if (takesAll(options)) return unlockOrder(db, userId, understood, [show], undefined, said);
+  if (takesAll(options)) return unlockOrder(db, userId, understood, show, undefined, said);
   const { order: _order, scenes: _scenes, byEpisode: _by, episode: _episode, listAt: _list, ...which } = options;
-  return unlockOrder(db, userId, understood, [show], { key: JSON.stringify(which), ids: new Set(ids) }, said);
+  return unlockOrder(db, userId, understood, show, { key: JSON.stringify(which), ids: new Set(ids) }, said);
 }
 
-/** The words of a source that its reader wants, and how many it has in all. */
+/** How the words of a show open its sentences for its reader, in the order that they would learn them. */
+export interface Covering {
+  order: Unlocking;
+  /** The words that they could want of it. */
+  ids: readonly number[];
+  understood: ReadonlySet<number>;
+}
+
+async function covering(
+  db: DataSource,
+  userId: number,
+  understood: ReadonlySet<number>,
+  show: StudyShow,
+  source: WantedSource,
+  words: SourceWords,
+  ids: readonly number[],
+): Promise<Covering | null> {
+  // By the words that open the most sentences only when they go first too: it takes fewer of them.
+  const said = source.options.order === 'usual' ? undefined : mostRepeated(words, ids);
+  const order = await unlocking(db, userId, understood, show, source, ids, said);
+  return order && { order, ids, understood };
+}
+
+/** The same for a show whose reader has not chosen a share of it, in case they do. Null when its sentences are not at hand:
+ * then they are read once they choose one. */
+export async function coveringAtHand(
+  db: DataSource,
+  userId: number,
+  understood: () => Promise<ReadonlySet<number>>,
+  source: WantedSource,
+): Promise<Covering | null> {
+  const show = showOf(source);
+  if (!show || 'textId' in show || !(await storedSentences(db, show.mediaId))) return null;
+  const { usual: amount } = SOURCE_AMOUNTS.cover;
+  const asked: WantedSource = { ...source, options: { ...source.options, what: 'cover', amount, skip: 0 } };
+  const words = await sourceWords(db, source);
+  return covering(db, userId, await understood(), show, asked, words, await chosenWords(db, asked, words));
+}
+
+/** How many words each share of the show takes, from 0 to 100, and how many of them are still to learn. */
+export function everyShare({ order, ids, understood }: Covering, isLeft: (id: number) => boolean): SourceCover {
+  // What the reader understands already stays: it says how far they are.
+  const stays = ids.filter((id) => understood.has(id));
+  const left = [stays.filter(isLeft).length];
+  for (const [i, id] of order.words.entries()) left.push((left[i] ?? 0) + Number(isLeft(id)));
+  const all = ids.filter(isLeft).length;
+  const most = shareAfter(order, order.words.length);
+  const cover: SourceCover = { now: shareAfter(order), total: [], left: [] };
+  for (let share = 0; share <= 100; share++) {
+    // All of them when they are not enough to understand so much.
+    const needed = share <= most ? wordsForShare(order, share) : null;
+    cover.total.push(needed === null ? ids.length : stays.length + needed);
+    cover.left.push(needed === null ? all : (left[needed] ?? 0));
+  }
+  return cover;
+}
+
+/** The words of a source that its reader wants, and how many it has in all. For who wants a share of a show, also how its
+ * words open it; `waiting` when its sentences could not be read, or not in `patience` ms, and then they are all of them. */
 export async function wantedWords(
   db: DataSource,
   userId: number,
   understood: () => Promise<ReadonlySet<number>>,
   source: WantedSource,
-): Promise<GivenWords & { all: number; practiceOf: (id: number) => KanjiSelection['skill'] | undefined }> {
+  patience?: number,
+): Promise<
+  GivenWords & {
+    all: number;
+    practiceOf: (id: number) => KanjiSelection['skill'] | undefined;
+    covering?: Covering;
+    waiting?: true;
+  }
+> {
   const words = await sourceWords(db, source);
   const ids = source.kanji ? words.ids : await chosenWords(db, source, words);
   // Only kanji studied in their words writes those words; any other source teaches to read them.
@@ -151,14 +220,15 @@ export async function wantedWords(
   const show = showOf(source);
   if (what !== 'cover' || !show) return wanted;
   const known = await understood();
-  // By the words that open the most sentences only when they go first too: it takes fewer of them.
-  const said = source.options.order === 'usual' ? undefined : mostRepeated(words, ids);
-  const order = await unlocking(db, userId, known, show, source, ids, said);
-  // All of them while the sentences cannot be read, and when they are not enough to understand so much.
-  if (!order || shareAfter(order, order.words.length) < amount) return wanted;
+  const reading = covering(db, userId, known, show, source, words, ids);
+  const found = patience === undefined ? await reading : await soon(reading, patience);
+  if (!found) return { ...wanted, waiting: true };
+  const { order } = found;
+  // All of them when they are not enough to understand so much.
+  if (shareAfter(order, order.words.length) < amount) return { ...wanted, covering: found };
   const needed = new Set(order.words.subarray(0, wordsForShare(order, amount)));
   // What the reader understands already stays: it says how far they are.
-  return { ...wanted, ids: ids.filter((id) => needed.has(id) || known.has(id)) };
+  return { ...wanted, ids: ids.filter((id) => needed.has(id) || known.has(id)), covering: found };
 }
 
 /** Words in the order that a place for each of them gives, the ones without one last. */

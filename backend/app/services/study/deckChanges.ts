@@ -18,10 +18,9 @@ import { changeStudy, type Db } from './db';
 import { assertDeck, insertDeck } from './decks';
 import { studiedNow, viewOfEpisodes, withEpisodes } from './episodes';
 import { cardsOfAnkiDeck, clearForgotten, forgetDeck, rememberAt } from './forget';
-import { understoodShow } from './opens';
 import type { StudyReader } from './session';
-import { chosenOptions, optionsFor, wantedWords } from './sourceOptions';
-import { findTarget, showOf, type SourceRef, sourceWords, wordStandings } from './sources';
+import { chosenOptions, coveringAtHand, everyShare, optionsFor, wantedWords } from './sourceOptions';
+import { findTarget, type SourceRef, sourceWords, wordStandings } from './sources';
 import { clearLeftTexts } from './texts';
 import { whatTheyUnderstand } from './unlock';
 
@@ -330,6 +329,10 @@ export async function orderSources(
   });
 }
 
+/** How long a count waits for the sentences of a show that nobody has read yet. The reading goes on by itself, and the proxy
+ * in front of us gives an answer 10 seconds at most. */
+const COUNT_PATIENCE_MS = 2_500;
+
 /** What some options leave of each source, and of all of them together. */
 export async function countSources(
   db: DataSource,
@@ -350,7 +353,7 @@ export async function countSources(
   for (const [i, asked] of sources.entries()) {
     const whole = optionsFor(plus, { ...(found[i] as (typeof found)[number]), options: asked.options });
     const source = studiedNow(whole);
-    const { all, ids, practiceOf } = await wantedWords(db, userId, understand, source);
+    const { all, ids, practiceOf, ...read } = await wantedWords(db, userId, understand, source, COUNT_PATIENCE_MS);
     const kinds = Object.fromEntries(WORD_KINDS.map((kind) => [kind, 0])) as CountedSource['kinds'];
     for (const place of (await sourceWords(db, source)).kinds) kinds[WORD_KINDS[place] ?? 'other'] += 1;
     for (const id of ids) together.add(id);
@@ -359,14 +362,19 @@ export async function countSources(
       if (stage === 'left') open.add(id);
       return stage;
     });
-    const show = source.options.what === 'cover' ? showOf(source) : null;
+    const covering = read.covering ?? (read.waiting ? null : await coveringAtHand(db, userId, understand, source));
+    const cover = covering?.order.total
+      ? everyShare(covering, (id) => standing(id, practiceOf(id)) === 'left')
+      : undefined;
     counted.push({
       all,
       total: ids.length,
       left: how.filter((one) => one === 'left').length,
       known: how.filter((one) => one === 'out' || one === 'known' || one === 'mature').length,
       kinds,
-      understood: show && ((await understoodShow(db, userId, vocabulary, show))?.now ?? null),
+      understood: source.options.what === 'cover' ? (cover?.now ?? null) : null,
+      ...(cover && { cover }),
+      ...(read.waiting && { waiting: true as const }),
       ...viewOfEpisodes(whole),
     });
   }

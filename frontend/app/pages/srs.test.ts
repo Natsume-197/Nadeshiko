@@ -92,6 +92,7 @@ vi.stubGlobal('useRuntimeConfig', () => site);
 vi.stubGlobal('useLeaveOnSignOut', useLeaveOnSignOut);
 vi.stubGlobal('useI18n', () => studyI18n);
 vi.stubGlobal('useLocalePath', () => (path: string) => path);
+vi.stubGlobal('useVocabulary', () => ({ loadOverview: vi.fn() }));
 vi.stubGlobal('useRouter', () => router);
 vi.stubGlobal('useRoute', () => route);
 vi.stubGlobal('useLoginModal', () => ({ isLoginModalOpen: ref(false), openLoginModal: vi.fn() }));

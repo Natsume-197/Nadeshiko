@@ -101,12 +101,18 @@ watch(
     nextTick(measureSynopsis);
   },
 );
-const { isEnabled: vocabEnabled, hasProfile: vocabHasProfile, mediaComprehension } = useVocabulary();
+const { isEnabled: vocabEnabled, hasProfile: vocabHasProfile, mediaComprehension, mediaCoverage } = useVocabulary();
 
 const comp = computed(() =>
   vocabEnabled.value && vocabHasProfile.value ? mediaComprehension.value[props.mediaInfo.publicId] : undefined,
 );
-const uniquePct = computed(() => uniqueCoverage(comp.value));
+/** The bars: in a list the ones that come for all its titles at once, and on its own page with its other figures. */
+const coverage = computed(() => {
+  if (!vocabEnabled.value || !vocabHasProfile.value) return undefined;
+  const listed = props.overview ? undefined : mediaCoverage.value[props.mediaInfo.publicId];
+  return listed ?? (comp.value?.totalRated ? comp.value : undefined);
+});
+const uniquePct = computed(() => uniqueCoverage(coverage.value));
 
 function coverageFillClass(pct: number): string {
   if (pct >= 85) return 'bg-[#24735c] dark:bg-[#84c9a8]';
@@ -305,21 +311,21 @@ function onEdit() {
         </NuxtLink>
 
         <div
-          v-if="comp?.totalRated && (!overview || user.isLoggedIn)"
+          v-if="coverage && (!overview || user.isLoggedIn)"
           data-testid="media-card-coverage"
           class="flex w-full flex-col gap-2"
         >
           <div class="flex w-full flex-col gap-1">
             <div class="flex items-baseline justify-between gap-1.5">
               <span class="truncate text-ink-muted">{{ t('mediaEpisodes.coverage') }}</span>
-              <span class="shrink-0 font-semibold text-ink">{{ decimal.format(comp.knownWordPct) }}%</span>
+              <span class="shrink-0 font-semibold text-ink">{{ decimal.format(coverage.knownWordPct) }}%</span>
             </div>
             <div class="h-1.5 w-full overflow-hidden rounded-full bg-black/10 dark:bg-white/15">
               <div
                 data-testid="media-card-coverage-bar"
                 class="h-full rounded-full"
-                :class="coverageFillClass(comp.knownWordPct)"
-                :style="{ width: `${Math.min(100, comp?.knownWordPct ?? 0)}%` }"
+                :class="coverageFillClass(coverage.knownWordPct)"
+                :style="{ width: `${Math.min(100, coverage.knownWordPct)}%` }"
               />
             </div>
           </div>

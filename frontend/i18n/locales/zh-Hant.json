@@ -5710,6 +5710,8 @@
         "interjection": "感嘆詞",
         "other": "其他"
       },
+      "preparing": "正在準備句子…",
+      "countFailed": "無法統計。",
       "noWords": "沒有這樣的單字",
       "toLearn": "要學 {count} 個",
       "episodes": "{count} 集",

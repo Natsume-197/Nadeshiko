@@ -323,6 +323,45 @@ describe('counting the words of some sources before they are added', () => {
     expect(await count(source)).toMatchObject({ sources: [{ understood: 50 }] });
     expect(await count(episode())).toMatchObject({ sources: [{ understood: null }] });
   });
+
+  it('says what every share of a show would take, the same as when it is asked for', async () => {
+    says(...Array.from({ length: 7 }, () => [A]), [B, E], [C, D], [D]);
+    await know(E);
+    await saveReviews(TestDataSource, reader.id, [knew(D, Date.now(), { deckId: deck })]);
+    const whole = { kind: 'media' as const, media: show.publicId };
+    for (const chosen of [{}, { order: 'said' as const }, { without: ['adverb' as const] }]) {
+      const ask = async (amount: number) =>
+        (await count({ ...whole, options: { ...options, ...chosen, what: 'cover', amount } })).sources[0];
+      const cover = (await ask(80))?.cover;
+      expect([cover?.total.length, cover?.left.length]).toEqual([101, 101]);
+      for (const share of [1, 10, 11, 70, 80, 81, 90, 99, 100]) {
+        const one = await ask(share);
+        expect([share, cover?.now, cover?.total[share], cover?.left[share]]).toEqual([
+          share,
+          one?.understood,
+          one?.total,
+          one?.left,
+        ]);
+      }
+      // The sentences were stored when they were read, so it is there before they choose a share.
+      expect((await count({ ...whole, options: { ...options, ...chosen } })).sources[0]).toMatchObject({
+        understood: null,
+        cover,
+      });
+    }
+  });
+
+  it('says that it waits for the sentences of a show, and counts them once they are read', async () => {
+    const whole = { kind: 'media' as const, media: show.publicId };
+    const source = { ...whole, options: { ...options, what: 'cover' as const, amount: 50 } };
+    corpus.mockRejectedValueOnce(new Error('no connection'));
+    const [waiting] = (await count(source)).sources;
+    expect(waiting).toMatchObject({ waiting: true, total: 5, understood: null });
+    expect(waiting?.cover).toBeUndefined();
+    const [read] = (await count(source)).sources;
+    expect(read).toMatchObject({ total: 1, left: 1, understood: 0 });
+    expect(read?.waiting).toBeUndefined();
+  });
 });
 
 describe('how much of a show is understood after its next words', () => {
