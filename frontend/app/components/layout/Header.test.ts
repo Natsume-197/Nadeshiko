@@ -52,7 +52,7 @@ import StudyHeaderLink from '../study/HeaderLink.vue';
 
 vi.stubGlobal('useFormat', () => ({ formatNumber: String }));
 const waiting = ref<{ due: number; fresh: number; minutes: number | null } | null>(null);
-vi.stubGlobal('useStudyWaiting', () => ({ waiting, load: vi.fn() }));
+vi.stubGlobal('useStudyWaiting', () => ({ waiting, prepare: vi.fn(), load: vi.fn() }));
 
 const mounted: { unmount: () => void }[] = [];
 

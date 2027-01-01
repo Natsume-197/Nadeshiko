@@ -3,7 +3,8 @@
 const { t } = useI18n();
 const { formatNumber } = useFormat();
 const localePath = useLocalePath();
-const { waiting } = useStudyWaiting();
+const { waiting, prepare } = useStudyWaiting();
+onServerPrefetch(prepare);
 
 const has = computed(() => (waiting.value ? waiting.value.due + waiting.value.fresh > 0 : false));
 /** The start page is where a reader with a pile chooses how to go about it. */
@@ -22,7 +23,7 @@ const counts = computed(() => {
 
 <template>
   <section v-if="has && waiting" class="study-strip" :aria-label="t('study.title')" data-testid="home-study">
-    <img v-if="waiting.picture" :src="waiting.picture" alt="" class="study-strip__picture" />
+    <img v-if="waiting.picture" :src="waiting.picture" alt="" width="112" height="63" class="study-strip__picture" />
     <div class="study-strip__text">
       <p class="study-strip__title">
         {{ waiting.minutes === null ? t('study.title') : t('study.strip.title', { time: t('study.minutes', { count: formatNumber(waiting.minutes) }) }) }}

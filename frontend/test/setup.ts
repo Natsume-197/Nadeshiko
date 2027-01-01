@@ -68,6 +68,7 @@ Object.assign(globalThis, {
   effectScope: vue.effectScope,
   onScopeDispose: vue.onScopeDispose,
   onMounted: vue.onMounted,
+  onServerPrefetch: vue.onServerPrefetch,
   onBeforeUnmount: vue.onBeforeUnmount,
   onUnmounted: vue.onUnmounted,
   provide: vue.provide,

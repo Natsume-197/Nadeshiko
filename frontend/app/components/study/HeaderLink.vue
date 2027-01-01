@@ -9,9 +9,10 @@ const { t } = useI18n();
 const { formatNumber } = useFormat();
 const localePath = useLocalePath();
 const route = useRoute();
-const { waiting, load } = useStudyWaiting();
+const { waiting, prepare, load } = useStudyWaiting();
 const account = userStore();
 
+onServerPrefetch(prepare);
 onMounted(load);
 watch([() => account.userId, () => route.path], load);
 

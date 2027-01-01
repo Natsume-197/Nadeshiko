@@ -161,7 +161,7 @@ function selectRecentCategory(category: Category | null): void {
                     <div class="nd-page px-4 md:px-0">
                         <LayoutSystemAnnouncementBanner />
                         <SearchBaseInputSegment />
-                        <ClientOnly><StudyHomeStrip /></ClientOnly>
+                        <StudyHomeStrip />
                         <!-- Match the gap above the search bar; bottom padding separates sections. -->
                         <div class="pt-3 pb-2 xl:pb-4">
                             <div class="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] dark:text-white/80 gap-8 xl:gap-10 items-start">

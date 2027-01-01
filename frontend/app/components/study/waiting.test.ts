@@ -131,6 +131,21 @@ describe('what waits today, outside the study area', () => {
     });
   });
 
+  test('comes with the page, and is asked again only once something is done, whatever the clock of the server says', async () => {
+    states.set('nd-study-waiting', ref({ ...glance, due: 5, fresh: 0 }));
+    states.set('nd-study-waiting-for', ref({ reader: '7', at: Date.now() + 5 * 60_000 }));
+    const { header } = await show();
+    expect(header.text()).toBe('Review5');
+    expect(fetch).not.toHaveBeenCalled();
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    const answer = sendChange('/reviews', {});
+    save?.();
+    await answer;
+    route.path = '/en/media';
+    await flushPromises();
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
   test('is of the reader who is signed in', async () => {
     const { header } = await show();
     served = null;

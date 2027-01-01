@@ -130,6 +130,9 @@ export default defineNuxtConfig({
   vite: {
     server: {
       allowedHosts: true,
+      // Vite has one address for the style of a component, as CSS for the page and as a module for the code, and the
+      // browser keeps only the last. Without this, a tab that is opened again takes the module for CSS and has no styles.
+      headers: { Vary: 'Origin, Sec-Fetch-Dest' },
     },
     optimizeDeps: {
       include: ['@unhead/vue'],

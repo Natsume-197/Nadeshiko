@@ -104,9 +104,11 @@ watch(isAuth, () => void vocabularyMoved.check());
                 </div>
 
                 <div class="xl:hidden flex items-center gap-2 max-[359px]:gap-1">
+                    <StudyHeaderLink v-if="isAuth" variant="mobile" />
                     <ClientOnly>
-                        <StudyHeaderLink v-if="isAuth" variant="mobile" />
                         <NotificationsNotificationBell v-if="isAuth" variant="mobile" />
+                        <!-- Its place, so that what is before it does not move. -->
+                        <template #fallback><span v-if="isAuth" class="size-9" /></template>
                     </ClientOnly>
                     <button type="button"
                         class="relative size-9 flex justify-center items-center rounded-lg bg-white/10 text-white hover:bg-white/20 focus:outline-none focus:bg-white/20"
