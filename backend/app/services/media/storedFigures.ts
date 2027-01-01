@@ -1,6 +1,6 @@
 import type { DataSource } from 'typeorm';
 import { logger } from '@config/log';
-import { pendingSentences, storeSentences } from '@app/services/study/showSentences';
+import { pendingSentences, storeSentences, type WordsOfPass } from '@app/services/study/showSentences';
 import { countTitleKanji } from './countTitleKanji';
 import { episodeWords, topWordIds, type EpisodeWords } from './episodePrep';
 import { grammarCounts } from './grammarCounts';
@@ -183,7 +183,11 @@ export async function storeFigures<T>(
  * Rebuild a title's stored figures: the title-wide ones, every episode row someone already opened, and its packed
  * sentences (`showSentences.ts`). A row that fails is logged and left as it was; the count of failures is returned.
  */
-export async function refreshStoredFigures(ds: DataSource, mediaId: number): Promise<{ failed: number }> {
+export async function refreshStoredFigures(
+  ds: DataSource,
+  mediaId: number,
+  pass?: WordsOfPass,
+): Promise<{ failed: number }> {
   const rows: Array<{ kind: string; part: string }> = await ds.query(
     'SELECT kind, part FROM "MediaStoredFigures" WHERE media_id = $1 AND part <> \'\'',
     [mediaId],
@@ -208,7 +212,7 @@ export async function refreshStoredFigures(ds: DataSource, mediaId: number): Pro
     }
   }
   try {
-    await storeSentences(ds, mediaId, await corpus());
+    await storeSentences(ds, mediaId, await corpus(), pass);
   } catch (error) {
     failed++;
     logger.warn({ err: error, mediaId }, 'Could not store the sentences of a title');
@@ -242,11 +246,13 @@ export async function refreshAllStoredFigures(
   const ids = onlyPending
     ? await pendingStoredFigures(ds)
     : ((await ds.query('SELECT id FROM "Media" ORDER BY id')) as Array<{ id: number }>).map((row) => Number(row.id));
+  // The titles say mostly the same words: each one is looked up once in the dictionary, not once per title.
+  const pass: WordsOfPass = { key: '', known: new Map() };
   let refreshed = 0;
   let failed = 0;
   for (const [index, mediaId] of ids.entries()) {
     if (index > 0 && pauseMs > 0) await new Promise((resolve) => setTimeout(resolve, pauseMs));
-    const result = await refreshStoredFigures(ds, mediaId);
+    const result = await refreshStoredFigures(ds, mediaId, pass);
     if (result.failed > 0) failed++;
     else refreshed++;
   }
