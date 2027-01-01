@@ -1,4 +1,5 @@
 import { parseStudyCardKey, targetCharacter, writingCue } from '@brigadasos/nadeshiko-shared/study';
+import type { SourceOptions } from '@brigadasos/nadeshiko-shared/studyApi';
 import type { estypes } from '@elastic/elasticsearch';
 import { client, INDEX_NAME } from '@config/elasticsearch';
 import { Media, type User } from '@app/models';
@@ -53,6 +54,13 @@ export interface StudyScene {
   unknown: number;
 }
 
+/** The title of the source of a card, for one that takes its scenes only from there, or from anywhere else. */
+export interface SceneTitle {
+  scenes: Exclude<SourceOptions['scenes'], 'any'>;
+  mediaId: number;
+  publicId: string;
+}
+
 export interface SceneRequest {
   key: string;
   wordId: number;
@@ -66,6 +74,7 @@ export interface SceneRequest {
   count?: number;
   /** Days between reviews of the card: the scene grows with the word. */
   days?: number;
+  title?: SceneTitle;
 }
 
 export interface SceneReader {
@@ -75,8 +84,6 @@ export interface SceneReader {
   vocabulary: Pick<CachedUserVocabulary, 'knownSet' | 'ignoredSet'>;
   /** Words they are learning well enough here to follow a sentence with them. */
   familiar: ReadonlySet<number>;
-  /** The titles they study, for a reader who wants scenes of their own shows before any other. */
-  own?: ReadonlySet<number>;
   /** Every title they take or took words from: a word of one is said there, however it is written. */
   studied?: ReadonlySet<number>;
 }
@@ -106,10 +113,8 @@ const HARD = { characters: 20, speed: 6.5 };
 const GROWN_DAYS = 90;
 /** Less than an unknown word costs. */
 const MOST_SIZE_COST = 2.9;
-/** A scene of a show the reader watches is worth a little more, or more than anything but one they have not seen lately
- * if they want those first. */
+/** A scene of a show the reader watches is worth a little more. */
 const WATCHED_WORTH = 2;
-const FIRST_WORTH = 100;
 
 function sizeCost({ characters, durationMs }: Pick<Candidate, 'characters' | 'durationMs'>, days: number): number {
   const grown = Math.min(1, Math.log1p(Math.max(0, days)) / Math.log1p(GROWN_DAYS));
@@ -129,7 +134,6 @@ export function sceneCost(
   watched: ReadonlySet<number>,
   recent: readonly number[],
   days = 0,
-  worth = WATCHED_WORTH,
 ): number {
   const { quality, unknown } = scene;
   const seen = recent.indexOf(scene.id);
@@ -137,7 +141,7 @@ export function sceneCost(
     Math.min(unknown, 6) * 3 +
     quality * 4 +
     sizeCost(scene, days) -
-    (watched.has(scene.mediaId) ? worth : 0) +
+    (watched.has(scene.mediaId) ? WATCHED_WORTH : 0) +
     // Seen lately: only when there is nothing else, and then the one seen longest ago.
     (seen === -1 ? 0 : 1000 - seen)
   );
@@ -209,7 +213,6 @@ function sampleQuery(
   saying: estypes.QueryDslQueryContainer,
   seed: number,
   watched: ReadonlySet<number>,
-  first: boolean,
   meanings: string[] = [],
 ): estypes.QueryDslQueryContainer {
   return {
@@ -234,8 +237,7 @@ function sampleQuery(
               },
             ]
           : []),
-        // With 3, all of theirs are in the sample before any other.
-        ...(watched.size > 0 ? [{ filter: { terms: { mediaId: [...watched] } }, weight: first ? 3 : 0.5 }] : []),
+        ...(watched.size > 0 ? [{ filter: { terms: { mediaId: [...watched] } }, weight: 0.5 }] : []),
       ],
       score_mode: 'sum',
       boost_mode: 'replace',
@@ -309,7 +311,6 @@ export async function segmentIdsOf(db: Db, publicIds: Iterable<string>): Promise
   return new Map(rows.map((row) => [row.public_id, row.id]));
 }
 
-/** Scenes for a batch of cards. A word with none is left out: its card shows the dictionary's example instead. */
 /** Which scenes a reader can be shown. */
 async function scenesFor(
   user: SceneReader['user'],
@@ -323,16 +324,43 @@ async function scenesFor(
   };
 }
 
+/** The sources, of these, that say which title the scenes of their cards come from. */
+export async function sceneTitles(
+  db: Db,
+  userId: number,
+  sourceIds: Iterable<number | null>,
+): Promise<Map<number, SceneTitle>> {
+  const ids = [...new Set(sourceIds)].filter((id) => id !== null && id > 0);
+  if (ids.length === 0) return new Map();
+  const rows: Array<SceneTitle & { id: number }> = await db.query(
+    `SELECT s.id, s.options->>'scenes' AS scenes, m.id AS "mediaId", m.public_id AS "publicId"
+       FROM "StudySource" s JOIN "Media" m ON m.id = s.media_id
+      WHERE s.user_id = $1 AND s.id = ANY($2::int[]) AND s.removed_at IS NULL AND s.options->>'scenes' IN ('only', 'not')`,
+    [userId, ids],
+  );
+  return new Map(rows.map(({ id, ...title }) => [id, title]));
+}
+
+/** Whether a scene is from where its card takes them. */
+export const isFrom = (title: SceneTitle, { media }: Pick<StudyScene, 'media'>): boolean =>
+  (media.publicId === title.publicId) === (title.scenes === 'only');
+
+function withTitle(filters: Filters, title?: SceneTitle): Filters {
+  if (!title) return filters;
+  const where = title.scenes === 'only' ? 'filter' : 'must_not';
+  return { ...filters, [where]: [...filters[where], { term: { mediaId: title.mediaId } }] };
+}
+
 /** How many scenes there are for a card of this word. */
 export async function countScenes(
   db: Parameters<typeof writtenForms>[0],
   user: SceneReader['user'],
-  { wordId, reading }: { wordId: number; reading: string },
+  { wordId, reading, title }: { wordId: number; reading: string; title?: SceneTitle },
 ): Promise<number> {
   const [forms, watched] = await Promise.all([writtenForms(db, [wordId]), loadWatchedMediaContext(user.id)]);
   const written = forms.get(wordId) ?? [];
   if (written.length === 0) return 0;
-  const filters = await scenesFor(user, watched);
+  const filters = withTitle(await scenesFor(user, watched), title);
   const count = async (query: estypes.QueryDslQueryContainer) =>
     (await client.count({ index: INDEX_NAME, query })).count;
   const counted = await count(sayingWord(wordId, written, filters));
@@ -366,7 +394,27 @@ async function writingMeanings(db: Parameters<typeof writtenForms>[0], requests:
   return result;
 }
 
+/** Scenes for a batch of cards. A word with none is left out: its card shows the dictionary's example instead. One that
+ * its own title never says in a scene that can be shown takes it from another. */
 export async function pickScenes(
+  db: Parameters<typeof writtenForms>[0],
+  requests: readonly SceneRequest[],
+  reader: SceneReader,
+): Promise<Map<string, StudyScene[]>> {
+  const scenes = await findScenes(db, requests, reader);
+  const without = requests.filter(
+    ({ key, segmentId, title }) => title?.scenes === 'only' && !segmentId && !scenes.has(key),
+  );
+  if (without.length === 0) return scenes;
+  const others = await findScenes(
+    db,
+    without.map((request) => ({ ...request, title: undefined })),
+    reader,
+  );
+  return new Map([...scenes, ...others]);
+}
+
+async function findScenes(
   db: Parameters<typeof writtenForms>[0],
   requests: readonly SceneRequest[],
   reader: SceneReader,
@@ -379,8 +427,7 @@ export async function pickScenes(
   ]);
   const exclusions = await scenesFor(reader.user, watched);
 
-  const { own } = reader;
-  const shows = own ? new Set([...own, ...watched.watchedMediaIds]) : watched.watchedMediaIds;
+  const shows = watched.watchedMediaIds;
   const sampled = requests.filter((request) => !request.segmentId && forms.get(request.wordId)?.length);
   const response =
     sampled.length === 0
@@ -391,10 +438,9 @@ export async function pickScenes(
             {},
             sampleSearch(
               sampleQuery(
-                sayingWord(request.wordId, forms.get(request.wordId) ?? [], exclusions),
+                sayingWord(request.wordId, forms.get(request.wordId) ?? [], withTitle(exclusions, request.title)),
                 request.seed,
                 shows,
-                own !== undefined,
                 meanings.get(request.wordId),
               ),
             ),
@@ -434,13 +480,7 @@ export async function pickScenes(
       const saying = uncounted && tokensOfUncounted(tokens, uncounted, parseStudyCardKey(request.key)?.reading);
       if (saying?.length === 0) return [];
       const cost =
-        sceneCost(
-          { ...candidate, unknown: reader.personalized ? unknown : 0 },
-          shows,
-          recent,
-          request.days,
-          own ? FIRST_WORTH : WATCHED_WORTH,
-        ) +
+        sceneCost({ ...candidate, unknown: reader.personalized ? unknown : 0 }, shows, recent, request.days) +
         (Array.isArray(hit.matched_queries) && hit.matched_queries.includes('writingMeaning') ? -9 : 0) +
         (isAsWritten(text) ? 0 : NOT_AS_WRITTEN) +
         (uncounted && isGuess(tokens, uncounted, saying ?? []) ? NOT_AS_WRITTEN : 0) +
@@ -461,10 +501,9 @@ export async function pickScenes(
         {},
         sampleSearch(
           sampleQuery(
-            sayingAsWritten(word, exclusions, parseStudyCardKey(request.key)?.reading),
+            sayingAsWritten(word, withTitle(exclusions, request.title), parseStudyCardKey(request.key)?.reading),
             request.seed,
             shows,
-            own !== undefined,
           ),
           'tokens',
         ),
@@ -500,12 +539,11 @@ export async function pickScenes(
             sayingWord(
               request.wordId,
               [(forms.get(request.wordId) ?? []).find(hasKanji) ?? ''].filter(Boolean),
-              exclusions,
+              withTitle(exclusions, request.title),
               false,
             ),
             request.seed,
             shows,
-            own !== undefined,
             meanings.get(request.wordId),
           ),
         ),
@@ -551,19 +589,18 @@ export async function pickScenes(
   if (!studied || unseen.length === 0) return scenes;
   const { responses } = await client.msearch({
     index: INDEX_NAME,
-    searches: unseen.flatMap(({ wordId }) => [
-      {},
-      sampleSearch({
-        bool: {
-          filter: [
-            ...exclusions.filter,
-            { terms: { mediaId: [...studied] } },
-            { terms: { wordIds: countedAs(wordId) } },
-          ],
-          must_not: exclusions.must_not,
-        },
-      }),
-    ]),
+    searches: unseen.flatMap(({ wordId, title }) => {
+      const { filter, must_not } = withTitle(exclusions, title);
+      return [
+        {},
+        sampleSearch({
+          bool: {
+            filter: [...filter, { terms: { mediaId: [...studied] } }, { terms: { wordIds: countedAs(wordId) } }],
+            must_not,
+          },
+        }),
+      ];
+    }),
   });
   const lines = unseen.map((request, i) => pickOf(request, rankHits(request, responses[i])));
   for (const [key, list] of await readScenes(lines, exclusions, unknownIn, forms)) scenes.set(key, list);

@@ -682,7 +682,7 @@ describe('the windows', () => {
     ['front', 'study-set-front', 'Sentence', { front: 'sentence' }],
     ['front', 'study-set-front-reading', 'When it is new', { frontReading: 'new' }],
     ['scene', 'study-set-picture', 'Also before, covered', { picture: 'covered' }],
-    ['scene', 'study-set-scenes', 'From my shows first', { scenes: 'mine' }],
+    ['scene', 'study-set-scenes', 'Always the same one', { scenes: 'same' }],
     ['answer', 'study-set-translation', null, { hideTranslation: true }],
     ['answer', 'study-set-pitch', null, { pitch: false }],
     ['answer', 'study-set-rank', null, { rank: true }],

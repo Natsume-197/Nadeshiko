@@ -4691,7 +4691,6 @@
       "scenesLevel": "レベルに合ったシーン",
       "scenesLevelAbout": "知らない単語はその1語だけ",
       "scenesNew": "毎回新しいシーン",
-      "scenesMine": "見ている作品のシーンを優先",
       "scenesSame": "いつも同じシーン",
       "frontSound": "答えの前",
       "frontReading": "表の単語のふりがな",
@@ -5631,6 +5630,12 @@
       "topWords": "上位",
       "firstWords": "最初の",
       "skip": "最初を飛ばす",
+      "scenes": {
+        "label": "シーン",
+        "any": "すべての作品から",
+        "only": "この作品だけ",
+        "not": "この作品以外から"
+      },
       "first": {
         "label": "先に出す単語",
         "useful": "役立つ順",

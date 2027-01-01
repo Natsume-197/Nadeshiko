@@ -1056,6 +1056,27 @@ describe('a word that keeps being failed', () => {
 });
 
 describe('the scene of a card', () => {
+  it('is from where its source says, also when the last one was not', async () => {
+    const { media } = await seedTitle(['食べる']);
+    const { deck: id, sources } = await seedDeck(reader.id, [
+      { kind: 'media', media: media.publicId, options: { scenes: 'not' } },
+    ]);
+    deck = id;
+    await updateStudySettings(TestDataSource, reader.id, { options: { scenes: 'same' } });
+    await save(knew(TABERU, now - 9 * DAY, { segmentId: 31, sourceId: sources[0], deckId: deck }));
+    await makeDue(TABERU);
+    const from = (publicId: string) =>
+      new Map([[keyOf(TABERU), [{ wordTokens: [0], media: { publicId }, segment: { publicId: 's' } }]]]);
+    pickScenes.mockResolvedValueOnce(from(media.publicId)).mockResolvedValueOnce(from('other'));
+    const { cards } = await next();
+    expect(asked(0)).toMatchObject({
+      segmentId: 31,
+      title: { scenes: 'not', mediaId: media.id, publicId: media.publicId },
+    });
+    expect(asked(1)).toMatchObject({ segmentId: null, title: { scenes: 'not' } });
+    expect(cards[0]?.scene?.media.publicId).toBe('other');
+  });
+
   it('replaces an unmarked automatic example at display time and leaves pinned examples alone', async () => {
     await updateStudySettings(TestDataSource, reader.id, { options: { scenes: 'same' } });
     await save(knew(TABERU, now - 9 * DAY, { segmentId: 31 }));
@@ -1082,17 +1103,21 @@ describe('the scene of a card', () => {
     expect(asked(0)).toMatchObject({ segmentId: 31 });
   });
 
-  it('comes from what they study first, for one who prefers that', async () => {
-    const { media } = await seedTitle(['食べる']);
-    await seedDeck(reader.id, [{ kind: 'media', media: media.publicId }]);
-    await save(knew(TABERU, now - 9 * DAY));
-    await makeDue(TABERU);
-    await next();
-    expect(pickScenes.mock.calls[0]?.[2].own).toBeUndefined();
-    pickScenes.mockClear();
-    await updateStudySettings(TestDataSource, reader.id, { options: { scenes: 'mine' } });
-    await next();
-    expect(pickScenes.mock.calls[0]?.[2]).toMatchObject({ own: new Set([media.id]) });
+  it('is as usual for who had chosen their shows first, which each source says now', async () => {
+    await updateStudySettings(TestDataSource, reader.id, { options: { scenes: 'same', pitch: false } });
+    const profiles = JSON.stringify([{ id: 1, name: 'Mine', look: { scenes: 'mine', pitch: false } }]);
+    await TestDataSource.query(
+      `UPDATE "StudySettings" SET options = options || jsonb_build_object('scenes', 'mine', 'profiles', $2::jsonb)
+        WHERE user_id = $1`,
+      [reader.id, profiles],
+    );
+    const { options } = await loadStudySettings(TestDataSource, reader.id);
+    expect(options).toMatchObject({
+      scenes: 'best',
+      pitch: false,
+      profiles: [{ name: 'Mine', look: { pitch: false } }],
+    });
+    expect(options.profiles[0]?.look).not.toHaveProperty('scenes', 'mine');
   });
 
   it('is picked without looking at what they know, for one who prefers that', async () => {

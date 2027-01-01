@@ -4691,7 +4691,6 @@
       "scenesLevel": "Sesuai levelmu",
       "scenesLevelAbout": "Kata barunya hanya kata itu",
       "scenesNew": "Baru setiap kali",
-      "scenesMine": "Dahulukan dari tontonanku",
       "scenesSame": "Selalu sama",
       "frontSound": "Sebelum jawaban",
       "frontReading": "Cara baca di atas kata",
@@ -5631,6 +5630,12 @@
       "topWords": "Teratas",
       "firstWords": "Yang pertama",
       "skip": "Lewati yang pertama",
+      "scenes": {
+        "label": "Adegan",
+        "any": "Dari judul mana pun",
+        "only": "Hanya dari judul ini",
+        "not": "Dari judul mana pun kecuali ini"
+      },
       "first": {
         "label": "Yang didahulukan",
         "useful": "Yang paling berguna dulu",

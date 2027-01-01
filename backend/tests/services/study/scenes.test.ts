@@ -53,13 +53,6 @@ describe('how well a sentence suits the reader', () => {
     expect(cost({ characters: 60 })).toBeGreaterThan(cost({}));
   });
 
-  it('puts those titles before any other for a reader who wants that, unless the scene was just seen', () => {
-    const first = (scene: Partial<typeof plain>, recent: number[] = []) =>
-      sceneCost({ ...plain, ...scene }, new Set([7]), recent, 0, 100);
-    expect(first({ quality: 2, unknown: 6, characters: 40 })).toBeLessThan(first({ mediaId: 8 }));
-    expect(first({ id: 5 }, [5])).toBeGreaterThan(first({ mediaId: 8, quality: 2, unknown: 6 }));
-  });
-
   it('gets longer and faster as the word settles, but never at the price of an unknown word', () => {
     const easy = { characters: 11, durationMs: 2600 };
     const hard = { characters: 21, durationMs: 3200 };
@@ -260,6 +253,33 @@ describe('picking scenes', () => {
     readable({ 1: TABERU, 2: TABERU, 3: TABERU, 4: TABERU });
 
     expect((await pickScenes(db, [request({ count: 3 })], reader())).get('k')).toHaveLength(3);
+  });
+
+  it('takes them only from the title of the source, or from any but that one', async () => {
+    const title = (scenes: 'only' | 'not') => ({ scenes, mediaId: 7, publicId: 'm' });
+    const here = { term: { mediaId: 7 } };
+    msearch.mockResolvedValue({ responses: [sampled([{ id: 1, wordIds: [TABERU] }])] });
+    readable({ 1: TABERU });
+    const queryOf = (call: number) => msearch.mock.calls[call]?.[0].searches[1].query.function_score.query.bool;
+    await pickScenes(db, [request({ title: title('only') })], reader());
+    expect(queryOf(0).filter).toContainEqual(here);
+    expect(queryOf(0).must_not).not.toContainEqual(here);
+    await pickScenes(db, [request({ title: title('not') })], reader());
+    expect(queryOf(1).must_not).toContainEqual(here);
+    expect(queryOf(1).filter).not.toContainEqual(here);
+  });
+
+  it('takes one from another title when its own has none, but never from the title it leaves out', async () => {
+    const title = (scenes: 'only' | 'not') => ({ scenes, mediaId: 7, publicId: 'm' });
+    const here = JSON.stringify({ term: { mediaId: 7 } });
+    readable({ 1: TABERU });
+    msearch.mockImplementation(async ({ searches }) => ({
+      responses: searches
+        .filter((_: unknown, i: number) => i % 2)
+        .map((search: unknown) => sampled(JSON.stringify(search).includes(here) ? [] : [{ id: 1, wordIds: [TABERU] }])),
+    }));
+    expect((await pickScenes(db, [request({ title: title('only') })], reader())).has('k')).toBe(true);
+    expect((await pickScenes(db, [request({ title: title('not') })], reader())).has('k')).toBe(false);
   });
 
   it('does not search for a scene that is already decided', async () => {

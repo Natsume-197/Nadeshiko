@@ -32,7 +32,7 @@ import {
   type StudyCardRow,
   resolveReadings,
 } from './cards';
-import { pickScenes, RECENT_SCENES, type SceneRequest, type StudyScene } from './scenes';
+import { isFrom, pickScenes, RECENT_SCENES, type SceneRequest, sceneTitles, type StudyScene } from './scenes';
 import { loadLooks } from './own/looks';
 import { describeOwn, hasOwnScene, loadOwn, ownAddress, type OwnRow, type OwnScene } from './own/scenes';
 import { loadStudySettings, todayOf, type StudySettings } from './settings';
@@ -365,14 +365,10 @@ export async function sceneReader(db: DataSource, reader: StudyReader) {
     familiarWords(db, reader.id),
     loadStudySettings(db, reader.id),
     loadDecks(db, reader.id),
-    db.query(
-      `SELECT media_id, active AND deck_id IS NOT NULL AND removed_at IS NULL AS current FROM "StudySource"
-        WHERE user_id = $1 AND media_id IS NOT NULL`,
-      [reader.id],
-    ) as Promise<Array<{ media_id: number; current: boolean }>>,
+    db.query(`SELECT media_id FROM "StudySource" WHERE user_id = $1 AND media_id IS NOT NULL`, [reader.id]) as Promise<
+      Array<{ media_id: number }>
+    >,
   ]);
-  /** The shows that a deck learns from now. */
-  const inDecks = new Set(shows.flatMap((show) => (show.current ? show.media_id : [])));
   return {
     user: reader,
     /** Its scenes are picked by what they know. */
@@ -384,8 +380,6 @@ export async function sceneReader(db: DataSource, reader: StudyReader) {
     /** The decks whose cards show our design, also the ones that came with another. */
     withOurs: new Set<number | null>(decks.flatMap(({ id, own }) => (own.asInAnki === false ? id : []))),
     studied: new Set(shows.map((show) => show.media_id)),
-    inDecks,
-    ...(settings.options.scenes === 'mine' ? { own: inDecks } : {}),
   };
 }
 
@@ -590,21 +584,18 @@ export async function completeCards(
   if (slots.length === 0) return [];
   const { settings, by } = context;
   const cardSettings = new Map(slots.map((slot) => [slot.key, by.settingsOf(slot.deckId)]));
-  /** Each deck may want its scenes from other places, and may not want them picked by what its reader knows. */
+  /** A deck may not want its scenes picked by what its reader knows. */
   async function scenesOf(asked: readonly SceneRequest[]): Promise<Map<string, StudyScene[]>> {
-    const isMine = ({ key }: SceneRequest) => cardSettings.get(key)?.options.scenes === 'mine';
     const isPersonal = ({ key }: SceneRequest) => cardSettings.get(key)?.options.scenes !== 'new';
-    const { own: _own, ...reader } = context;
-    const pick = (mine: boolean, personalized: boolean) => {
-      const some = asked.filter((request) => isMine(request) === mine && isPersonal(request) === personalized);
-      const from = mine ? { own: context.inDecks } : {};
-      return some.length > 0 ? pickScenes(db, some, { ...reader, ...from, personalized }) : [];
+    const pick = (personalized: boolean) => {
+      const some = asked.filter((request) => isPersonal(request) === personalized);
+      return some.length > 0 ? pickScenes(db, some, { ...context, personalized }) : [];
     };
-    const found = await Promise.all([pick(true, false), pick(true, true), pick(false, false), pick(false, true)]);
+    const found = await Promise.all([pick(false), pick(true)]);
     return new Map(found.flatMap((scenes) => [...scenes]));
   }
   const hasItsLook = ({ wordId, deckId }: Slot) => withLooks && (isNoteTarget(wordId) || !context.withOurs.has(deckId));
-  const [looks, own, recent] = await Promise.all([
+  const [looks, own, recent, titles] = await Promise.all([
     loadLooks(
       db,
       slots.flatMap((slot) => (slot.row && hasItsLook(slot) ? slot.row.id : [])),
@@ -617,6 +608,11 @@ export async function completeCards(
     recentScenes(
       db,
       slots.flatMap((slot) => slot.row?.id ?? []),
+    ),
+    sceneTitles(
+      db,
+      context.user.id,
+      slots.map((slot) => slot.sourceId),
     ),
   ]);
   const ownOf = (slot: Slot): OwnRow | undefined => own.get(slot.row?.id ?? '');
@@ -642,6 +638,7 @@ export async function completeCards(
         recent: seen,
         seed: slot.wordId + slot.schedule.reps * 7919,
         days: slot.schedule.state === 'review' ? slot.schedule.intervalDays : 0,
+        title: titles.get(slot.sourceId ?? 0),
       },
     ];
   });
@@ -662,6 +659,20 @@ export async function completeCards(
   for (const request of requests) {
     if (request.segmentId && automatic.has(request.key) && scenes.get(request.key)?.[0]?.wordTokens.length === 0)
       scenes.delete(request.key);
+  }
+  // The last scene of a card may be from before its source said where they come from.
+  const elsewhere = requests.filter(({ key, segmentId, title }) => {
+    const scene = scenes.get(key)?.[0];
+    return segmentId && title && scene && automatic.has(key) && !isFrom(title, scene);
+  });
+  if (elsewhere.length > 0) {
+    const others = await scenesOf(elsewhere.map((request) => ({ ...request, segmentId: null })));
+    for (const { key, title } of elsewhere) {
+      const [other] = others.get(key) ?? [];
+      if (title && other && isFrom(title, other)) scenes.set(key, [other]);
+      // Without one of its title it keeps the one it had. Of a title it leaves out it shows none.
+      else if (title?.scenes === 'not') scenes.delete(key);
+    }
   }
   // A scene that is gone (deleted, reported) or now hidden is replaced by another one.
   const missing = requests.filter((request) => request.segmentId && !scenes.has(request.key));

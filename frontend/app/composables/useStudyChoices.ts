@@ -163,7 +163,6 @@ export function useStudyChoices() {
       (): Array<Choice<StudyOptions['scenes']>> => [
         { value: 'best', label: t('study.settings.scenesLevel'), about: t('study.settings.scenesLevelAbout') },
         { value: 'new', label: t('study.settings.scenesNew') },
-        { value: 'mine', label: t('study.settings.scenesMine') },
         { value: 'same', label: t('study.settings.scenesSame') },
       ],
     ),

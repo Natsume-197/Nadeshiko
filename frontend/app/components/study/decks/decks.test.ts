@@ -557,6 +557,22 @@ describe('the windows', () => {
     expect(page.find('[role="dialog"]').exists()).toBe(false);
   });
 
+  test('a show says which title the scenes of its cards come from', async () => {
+    const { page, deck } = windows([studyDeck({ id: 3, sources: [BOCCHI] })]);
+    page.vm.source(deck(3), BOCCHI);
+    await flushPromises();
+    const select = at(page, 'study-source-scenes').element as HTMLSelectElement;
+    expect([...select.options].map(({ text }) => text)).toEqual([
+      'From any title',
+      'Only from this title',
+      'From any title but this one',
+    ]);
+    select.selectedIndex = 1;
+    await at(page, 'study-source-scenes').trigger('change');
+    await at(page, 'study-source-save').trigger('click');
+    expect(study.setSourceOptions).toHaveBeenLastCalledWith(BOCCHI.id, { ...BOCCHI.options, scenes: 'only' });
+  });
+
   describe('without Plus', () => {
     beforeEach(() => {
       study.summary.value = summary({ plus: false });

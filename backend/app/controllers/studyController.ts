@@ -45,7 +45,7 @@ import { writingSceneParts } from '@app/services/study/kanji';
 import { askForMoreWords } from '@app/services/study/moreWords';
 import { settleReminder } from '@app/services/study/reminders';
 import { saveReviews, undoReview, undoReviews, type IncomingReview } from '@app/services/study/reviews';
-import { pickScenes, segmentIdsOf } from '@app/services/study/scenes';
+import { pickScenes, sceneTitles, segmentIdsOf } from '@app/services/study/scenes';
 import { sentenceWords } from '@app/services/study/sentenceWords';
 import { nextStudyCards, sampleStudyCard, sceneReader, vocabularyOf } from '@app/services/study/session';
 import {
@@ -377,7 +377,7 @@ export async function editStudyCard(req: Request, res: Response): Promise<void> 
 /** Other scenes for a card on screen, without the ones already shown. */
 export async function getStudyScenes(req: Request, res: Response): Promise<void> {
   const user = assertUser(req);
-  const { key, exclude, seed, deck } = bodyOf(req);
+  const { key, exclude, seed, deck, source } = bodyOf(req);
   const card = parseStudyCardKey(key);
   // No scene says a card of no word.
   if (!card || card.kind === 'card' || !Array.isArray(exclude) || exclude.length > 100 || !exclude.every(isPublicId)) {
@@ -387,6 +387,8 @@ export async function getStudyScenes(req: Request, res: Response): Promise<void>
   const recent = [...(await segmentIds(exclude as string[])).values()];
   const reader = await sceneReader(AppDataSource, user);
   const wanted = reader.by.settingsOf(readId(deck)).options.scenes;
+  const sourceId = readId(source) ?? 0;
+  const title = (await sceneTitles(AppDataSource, user.id, [sourceId])).get(sourceId);
   const scenes = await pickScenes(
     AppDataSource,
     [
@@ -396,12 +398,12 @@ export async function getStudyScenes(req: Request, res: Response): Promise<void>
         recent,
         seed: readBoundedInt(seed, { fallback: 1, min: 0, max: 2_000_000_000 }) ?? 1,
         count: 6,
+        title,
       },
     ],
     {
       ...reader,
       personalized: wanted !== 'new',
-      own: wanted === 'mine' ? reader.inDecks : undefined,
     },
   );
   const found = (scenes.get(key as string) ?? []).filter((scene) => !shown.has(scene.segment.publicId));

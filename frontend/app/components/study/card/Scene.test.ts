@@ -44,12 +44,7 @@ test('the scenes are at their level, without Plus too, and they can prefer other
   for (const plus of [true, false]) {
     const page = open(plus);
     expect(page.now()).toBe('best');
-    expect(page.names()).toEqual([
-      'At your level',
-      'A new one each time',
-      'From my shows first',
-      'Always the same one',
-    ]);
+    expect(page.names()).toEqual(['At your level', 'A new one each time', 'Always the same one']);
     await page.choose(1);
     expect(page.saved()).toEqual([{ options: { scenes: 'new' } }]);
     expect(page.note().exists()).toBe(false);

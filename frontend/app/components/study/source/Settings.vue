@@ -24,7 +24,7 @@ const model = defineModel<SourceOptions>({ required: true });
 
 const { t } = useI18n();
 const { formatNumber, formatPercent } = useFormat();
-const { whatOf, firstOf } = useSourceChoices();
+const { whatOf, firstOf, scenes } = useSourceChoices();
 
 const set = (change: Partial<SourceOptions>) => {
   model.value = { ...model.value, ...change };
@@ -128,6 +128,7 @@ watch(kanjiText, (value) => {
   if (characters !== props.source.kanji.characters) patchKanji({ characters });
 });
 const kanjiOnly = field('kanjiOnly');
+const scenesFrom = field('scenes');
 const amount = field('amount');
 const skip = field('skip');
 const most = computed(() => (model.value.what === 'all' ? 0 : SOURCE_AMOUNTS[model.value.what].most));
@@ -248,6 +249,11 @@ function toggle(kind: WordKind) {
       </StudyLine>
       <StudyLine :name="t('study.source.kanjiOnly')">
         <StudySwitch v-model="kanjiOnly" :label="t('study.source.kanjiOnly')" data-testid="study-source-kanji" />
+      </StudyLine>
+    </StudyGroup>
+    <StudyGroup v-if="source.media" :title="t('study.settings.cards')">
+      <StudyLine :name="t('study.source.scenes.label')">
+        <StudySelect v-model="scenesFrom" :options="scenes" :name="t('study.source.scenes.label')" test-id="study-source-scenes" />
       </StudyLine>
     </StudyGroup>
     <StudyGroup v-if="!source.kanji" :title="t('study.source.kinds.title')">

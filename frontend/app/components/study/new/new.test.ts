@@ -429,6 +429,7 @@ describe('a new deck', () => {
             episode: null,
             listAt: null,
             without: ['expression'],
+            scenes: 'any',
           },
         },
       ],

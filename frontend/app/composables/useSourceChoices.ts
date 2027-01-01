@@ -8,7 +8,12 @@ import {
   mdiSwapHorizontal,
   mdiTrendingUp,
 } from '@mdi/js';
-import { type NEW_WORD_ORDERS, type SourceOptions, STARTER_LIST } from '@brigadasos/nadeshiko-shared/studyApi';
+import {
+  type NEW_WORD_ORDERS,
+  SOURCE_SCENES,
+  type SourceOptions,
+  STARTER_LIST,
+} from '@brigadasos/nadeshiko-shared/studyApi';
 import type { SourceName } from '~/utils/study';
 
 export type NewWordOrder = (typeof NEW_WORD_ORDERS)[number];
@@ -86,7 +91,9 @@ export function useSourceChoices() {
     }));
   });
 
-  return { whatOf, firstOf, orders };
+  const scenes = computed(() => SOURCE_SCENES.map((value) => ({ value, label: t(`study.source.scenes.${value}`) })));
+
+  return { whatOf, firstOf, orders, scenes };
 }
 
 /** A deck that mixes the words of its sources says which one is next, and not each of them. */

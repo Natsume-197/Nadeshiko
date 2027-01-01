@@ -259,13 +259,13 @@ export function useStudySession({
   async function changeScene(): Promise<boolean | null> {
     const changed = card.value;
     if (!changed || changingScene.value) return null;
-    const { key, schedule, deck } = changed;
+    const { key, schedule } = changed;
     changingScene.value = true;
     try {
       let extraParts: KanjiExercise[] | undefined;
       if (spareScenes.length === 0) {
         const seed = schedule.reps * 101 + scenesTried.value.length;
-        const { scenes, parts } = await studyApi.scenes(key, scenesTried.value, seed, deck);
+        const { scenes, parts } = await studyApi.scenes(key, scenesTried.value, seed, changed);
         if (current.value?.key !== key) return null;
         spareScenes = scenes;
         extraParts = parts;

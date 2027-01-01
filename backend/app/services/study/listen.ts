@@ -4,7 +4,7 @@ import { isAnkiDeck } from '@brigadasos/nadeshiko-shared/ankiDeck';
 import { type ListedCard, type ListenWords, MOST_WORDS } from '@brigadasos/nadeshiko-shared/studyApi';
 import { describeWords } from './browse';
 import { CARD_COLUMNS, isNotPaused, kindCode, slippingSql, type StudyCardRow } from './cards';
-import { pickScenes, type StudyScene } from './scenes';
+import { pickScenes, sceneTitles, type StudyScene } from './scenes';
 import { FORGETTING, recentScenes, sceneReader, type StudyReader } from './session';
 import { daysOf } from './waiting';
 import { todayOf, type StudySettings, dayOf, startOfDay } from './settings';
@@ -102,7 +102,7 @@ export async function wordsToListen(
     byWord.set(card.word_id, word);
   }
   const first = [...byWord.values()].slice(0, MOST_WORDS);
-  const [recent, context, described] = await Promise.all([
+  const [recent, context, described, titles] = await Promise.all([
     recentScenes(
       db,
       first.flatMap(({ cardIds }) => cardIds),
@@ -112,6 +112,11 @@ export async function wordsToListen(
       db,
       first.map(({ card }) => card),
       locale,
+    ),
+    sceneTitles(
+      db,
+      reader.id,
+      first.map(({ card }) => card.source_id),
     ),
   ]);
   const listed = first.map((word, i) => ({ ...word, described: described[i] as (typeof described)[number] }));
@@ -125,6 +130,7 @@ export async function wordsToListen(
       seed: card.word_id + today * 7919,
       count: SCENES_PER_WORD,
       days: card.state === 2 ? card.interval_days : 0,
+      title: titles.get(card.source_id ?? 0),
     })),
     context,
   );

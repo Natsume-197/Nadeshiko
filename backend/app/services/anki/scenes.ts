@@ -5,8 +5,9 @@ import { formatMs, sentenceValues, tokensToAnkiFurigana } from '@brigadasos/nade
 import { bookChapterName, isAudiobook } from '@brigadasos/nadeshiko-shared/episodeName';
 import type { UserPreferences } from '@app/models/User';
 import type { WordAttributionLookup } from '@app/services/search/segmentDocument/wordAttribution';
+import { loadCardsByKey } from '@app/services/study/cards';
 import { findWords } from '@app/services/study/import/words';
-import { pickScenes, type StudyScene, segmentIdsOf } from '@app/services/study/scenes';
+import { pickScenes, sceneTitles, type StudyScene, segmentIdsOf } from '@app/services/study/scenes';
 import { type StudyReader, sceneReader } from '@app/services/study/session';
 import { config } from '@config/config';
 import { isOnHold } from './hold';
@@ -24,7 +25,9 @@ export async function otherScenes(
   if (typeof found === 'string') return { scenes: [], why: found };
   const shown = await segmentIdsOf(db, exclude);
   const { key, wordId } = found;
-  const request = { key, wordId, recent: [...shown.values()], seed: randomInt(2_000_000_000), count: limit };
+  const source = (await loadCardsByKey(db, reader.id, [key])).get(key)?.source_id ?? 0;
+  const title = (await sceneTitles(db, reader.id, [source])).get(source);
+  const request = { key, wordId, recent: [...shown.values()], seed: randomInt(2_000_000_000), count: limit, title };
   const picked = (await pickScenes(db, [request], await sceneReader(db, reader))).get(key) ?? [];
   const scenes = picked.filter(({ segment }) => !exclude.includes(segment.publicId));
   return { scenes: scenes.map((scene) => sceneOf(scene, reader.preferences, locale)), why: null };

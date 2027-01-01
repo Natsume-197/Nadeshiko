@@ -4691,7 +4691,6 @@
       "scenesLevel": "At your level",
       "scenesLevelAbout": "That word is the only new one",
       "scenesNew": "A new one each time",
-      "scenesMine": "From my shows first",
       "scenesSame": "Always the same one",
       "frontSound": "Before the answer",
       "frontReading": "Reading over the word",
@@ -5631,6 +5630,12 @@
       "topWords": "The top",
       "firstWords": "The first",
       "skip": "Skip the first",
+      "scenes": {
+        "label": "Scenes",
+        "any": "From any title",
+        "only": "Only from this title",
+        "not": "From any title but this one"
+      },
       "first": {
         "label": "What goes first",
         "useful": "Most useful first",

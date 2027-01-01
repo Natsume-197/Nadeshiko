@@ -77,7 +77,7 @@ async function load() {
   failed.value = false;
   try {
     const shown = scenes.value.map((scene) => scene.segment.publicId);
-    const found = (await studyApi.scenes(props.card.key, shown, 1, props.card.deck)).scenes;
+    const found = (await studyApi.scenes(props.card.key, shown, 1, props.card)).scenes;
     scenes.value = [...scenes.value, ...found].slice(0, MOST);
     more.value = found.length === PER_REQUEST && scenes.value.length < MOST;
   } catch (error) {

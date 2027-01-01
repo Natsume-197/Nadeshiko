@@ -4691,7 +4691,6 @@
       "scenesLevel": "符合你的程度",
       "scenesLevelAbout": "只有這個單字是生詞",
       "scenesNew": "每次換新的",
-      "scenesMine": "優先用我在追的作品",
       "scenesSame": "始終相同",
       "frontSound": "顯示答案前",
       "frontReading": "正面單字的假名注音",
@@ -5631,6 +5630,12 @@
       "topWords": "只取前",
       "firstWords": "只取最先的",
       "skip": "跳過前",
+      "scenes": {
+        "label": "場景",
+        "any": "來自任意作品",
+        "only": "僅來自這部作品",
+        "not": "來自這部以外的作品"
+      },
       "first": {
         "label": "先學什麼",
         "useful": "最有用的優先",

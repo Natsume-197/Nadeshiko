@@ -51,7 +51,7 @@ import { cardHistories } from './export';
 import { memoryOfCard } from './memory';
 import { loadTitles, TITLE_SQL } from './own/looks';
 import { describeOwn, hasOwnScene, loadOwn, type OwnScene } from './own/scenes';
-import { countScenes } from './scenes';
+import { countScenes, sceneTitles } from './scenes';
 import { describeStudyCards, type StudyReader, type StudySessionCard } from './session';
 import { loadByDeck } from './decks';
 import { loadStudySettings, startOfDay, type StudySettings, todayOf } from './settings';
@@ -461,11 +461,12 @@ export async function cardDetail(
     [reader.id, await wordsSaid(db, reader.id, VOCAB_STATE.KNOWN), card.wordId, card.reading, kindCode(card.kind)],
   );
   if (!row) return null;
+  const title = (await sceneTitles(db, reader.id, [row.source_id])).get(row.source_id ?? 0);
   const [[described], histories, brought, scenes, position] = await Promise.all([
     describeStudyCards(db, reader, [row], locale),
     cardHistories(db, [row.id]),
     loadOwn(db, reader.id, [row.id]),
-    card.wordId < 0 ? 0 : countScenes(db, reader, card),
+    card.wordId < 0 ? 0 : countScenes(db, reader, { ...card, title }),
     placeOf(db, reader.id, settings, row),
   ]);
   if (!described) return null;

@@ -4691,7 +4691,6 @@
       "scenesLevel": "A tu nivel",
       "scenesLevelAbout": "Solo te falta esa palabra",
       "scenesNew": "Una nueva cada vez",
-      "scenesMine": "Primero las de mis series",
       "scenesSame": "Siempre la misma",
       "frontSound": "Antes de la respuesta",
       "frontReading": "Lectura sobre la palabra",
@@ -5631,6 +5630,12 @@
       "topWords": "Las más comunes",
       "firstWords": "Las primeras",
       "skip": "Saltar las primeras",
+      "scenes": {
+        "label": "Escenas",
+        "any": "De cualquier título",
+        "only": "Solo de este título",
+        "not": "De cualquiera menos este"
+      },
       "first": {
         "label": "Qué va primero",
         "useful": "Las más útiles primero",

@@ -20,8 +20,8 @@ export const FRONT_SOUNDS = ['none', 'new', 'word', 'scene'] as const;
 /** The same with the answer. */
 export const BACK_SOUNDS = ['none', 'scene', 'word', 'both'] as const;
 /** Which scene a card shows: the clearest one it has not shown lately, looking for one where its word is the only new one
- * (`best`) or without looking (`new`), one of the reader's shows before any other, or always the same. */
-export const SCENE_CHOICES = ['best', 'new', 'mine', 'same'] as const;
+ * (`best`) or without looking (`new`), or always the same. Which titles they come from is said by each source. */
+export const SCENE_CHOICES = ['best', 'new', 'same'] as const;
 /** The order due cards come in. */
 export const STUDY_ORDERS = ['due', 'fragile', 'sure', 'hardest', 'easiest', 'common', 'random'] as const;
 /** The order new words come in, when a deck learns from several places: one place and then the next, some of each one,
@@ -351,6 +351,9 @@ export const SOURCE_WORDS = ['all', 'cover', 'times', 'common', 'story'] as cons
 /** Which of them go first. `usual` is the order of its kind: a show gives what opens the most of its sentences, a list
  * what our scenes say most, and a collection keeps the order it was given. `story` is as the words come up in it. */
 export const SOURCE_ORDERS = ['usual', 'story', 'said', 'common', 'random'] as const;
+/** Where the scenes of its cards come from, for a source with a title of its own: any title, that one alone, or any but
+ * that one. */
+export const SOURCE_SCENES = ['any', 'only', 'not'] as const;
 /** What a word can be. Each one counts once, as what the dictionary says of it first. */
 export const WORD_KINDS = [
   'noun',
@@ -378,6 +381,7 @@ export interface SourceOptions {
   kanjiOnly: boolean;
   /** The kinds of word that do not come. */
   without: WordKind[];
+  scenes: (typeof SOURCE_SCENES)[number];
   /** Of a show: the words of the episode they are at come first, and then the ones of the next. Part of Plus. */
   byEpisode: boolean;
   /** The episode they chose, and what their AniList or MyAnimeList said then: once it says another, it decides again. */
@@ -391,6 +395,7 @@ export const DEFAULT_SOURCE_OPTIONS: Readonly<SourceOptions> = {
   order: 'usual',
   kanjiOnly: false,
   without: [],
+  scenes: 'any',
   byEpisode: false,
   episode: null,
   listAt: null,
