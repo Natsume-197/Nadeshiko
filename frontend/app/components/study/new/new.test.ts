@@ -220,6 +220,24 @@ async function open(start: NewDeckStart = {}) {
 const isOpen = () => newDeck.useNewDeck().value !== null;
 const created = () => study.createDeck.mock.calls.at(-1)?.[0] as { name: string; sources: Asked[]; settings?: object };
 
+describe('the bar of a show', () => {
+  test('is filled as far as its number says, and one with no number keeps its place', async () => {
+    // As on the site, where the styles of the window come after the ones of the bar.
+    const styles = document.head.querySelector('style[data-vite-dev-id*="new/Shows.vue"]');
+    document.head.append(styles as Element);
+    const it = await open();
+    await it.press('study-way-show');
+    const bar = it.at('study-show-bocchi').get('.bar');
+    // In a block, what fills it would have no size.
+    expect(getComputedStyle(bar.element).display).toBe('flex');
+    expect(bar.get<HTMLElement>('.bar__mature').element.style.width).toBe('82%');
+    const unknown = it.at('study-show-suzume');
+    expect(unknown.find('.bar').exists()).toBe(false);
+    const place = getComputedStyle(unknown.get('.show__no-bar').element);
+    expect([place.display, place.height]).toEqual(['block', getComputedStyle(bar.element).height]);
+  });
+});
+
 describe('how many words come', () => {
   test('is known as soon as the next step opens, and the share of a show moves it with no more questions', async () => {
     const total = Array.from({ length: 101 }, (_, share) => share * 10);

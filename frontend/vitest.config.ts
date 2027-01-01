@@ -65,6 +65,8 @@ export default defineConfig({
     // Keep non-component tests in node; component tests opt in with @vitest-environment happy-dom.
     environment: 'node',
     setupFiles: ['./test/setup.ts'],
+    // The styles of these reach the page of a test, which checks that one does not undo the other.
+    css: { include: [/\/components\/study\/(new\/Shows|source\/Bar)\.vue/] },
     coverage: {
       provider: 'v8',
       reporter: ['text-summary', 'html'],

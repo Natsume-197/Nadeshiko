@@ -76,7 +76,7 @@ const what = (source: SourceName) => {
           <b>{{ sourceTitle(source) }}</b>
           <small><span>{{ what(source) }}</span><strong v-if="!fromZero && percent !== null">{{ formatPercent(Math.round(percent) / 100) }}</strong></small>
           <StudySourceBar v-if="!fromZero && percent !== null" :total="100" :mature="percent" class="show__bar" />
-          <span v-else-if="!fromZero" class="show__bar" aria-hidden="true" />
+          <span v-else-if="!fromZero" class="show__no-bar" aria-hidden="true" />
         </button>
       </li>
     </ul>
@@ -234,10 +234,15 @@ const what = (source: SourceName) => {
   color: var(--ink);
 }
 
-.show__bar {
-  display: block;
+.show__bar,
+.show__no-bar {
   height: 4px;
   margin-top: 4px;
+}
+
+/* The bar lays out what fills it: only the place without one is a block. */
+.show__no-bar {
+  display: block;
 }
 
 @media (max-width: 860px) {
