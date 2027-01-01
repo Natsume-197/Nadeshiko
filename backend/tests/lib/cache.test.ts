@@ -1,4 +1,4 @@
-import { describe, it, expect, afterEach } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Cache, createCacheNamespace } from '../../lib/cache';
 
 const ns = createCacheNamespace('test');
@@ -205,6 +205,51 @@ describe('Cache eviction', () => {
     expect(Cache.get<number>(bounded, 'b')).toBe(3);
 
     Cache.invalidate(bounded);
+  });
+});
+
+describe('Cache.getOrCompute', () => {
+  /** A value that is worked out until `finish` is called. */
+  function slow(value: string) {
+    let finish!: () => void;
+    const done = new Promise<void>((resolve) => (finish = resolve));
+    const compute = vi.fn(() => done.then(() => value));
+    return { compute, finish: () => finish() };
+  }
+  const ask = (compute: () => Promise<string>) => Cache.getOrCompute(ns, 'k', 1000, compute);
+
+  it('works a value out once for all who ask for it meanwhile, and keeps it', async () => {
+    const { compute, finish } = slow('one');
+    const all = Promise.all([ask(compute), ask(compute), ask(compute)]);
+    finish();
+    expect(await all).toEqual(['one', 'one', 'one']);
+    expect(await ask(compute)).toBe('one');
+    expect(compute).toHaveBeenCalledOnce();
+  });
+
+  it('tries again after one that failed', async () => {
+    const failing = vi.fn(() => Promise.reject(new Error('no')));
+    const both = [ask(failing), ask(failing)];
+    await expect(both[0]).rejects.toThrow('no');
+    await expect(both[1]).rejects.toThrow('no');
+    expect(failing).toHaveBeenCalledOnce();
+    expect(await ask(async () => 'now')).toBe('now');
+  });
+
+  it.each([
+    ['delete', () => Cache.delete(ns, 'k')],
+    ['deleteWhere', () => Cache.deleteWhere(ns, () => false)],
+    ['invalidate', () => Cache.invalidate(ns)],
+  ])('does not keep, nor give to others, what %s found half done', async (_name, forget) => {
+    const [before, after] = [slow('before'), slow('after')];
+    const first = ask(before.compute);
+    forget();
+    const second = ask(after.compute);
+    after.finish();
+    expect(await second).toBe('after');
+    before.finish();
+    expect(await first).toBe('before');
+    expect(Cache.get(ns, 'k')).toBe('after');
   });
 });
 

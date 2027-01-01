@@ -5,6 +5,7 @@ import { databaseInitializer } from './database';
 import { emailInitializer } from './email';
 import { masterApiKeyInitializer } from './masterApiKey';
 import { telemetryInitializer } from './telemetry';
+import { studyInitializer } from './study';
 import type { RuntimeContext, RuntimeInitializer } from './types';
 import { workersInitializer } from './workers';
 
@@ -17,6 +18,7 @@ const initializers: RuntimeInitializer[] = [
   // After the database: the suppression gauge it registers reads a table.
   emailInitializer,
   masterApiKeyInitializer,
+  studyInitializer,
   workersInitializer,
 ];
 

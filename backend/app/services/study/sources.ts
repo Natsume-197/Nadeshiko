@@ -20,6 +20,7 @@ import { logger } from '@config/log';
 import { Collection, CollectionVisibility, Episode, Media } from '@app/models';
 import { InvalidRequestError, NotFoundError } from '@app/errors';
 import { Cache, createCacheNamespace } from '@lib/cache';
+import { loadDerivationIndex } from '@app/services/dictionary/derivations';
 import { kanjiFormSql, usuallyKanaSql } from '@app/services/dictionary/vocabulary';
 import { hasPlus } from '@app/services/vocabulary/quota';
 import { loadCurrentWordSets, loadWordSetsMap, type WordSetRecord } from '@app/services/vocabulary/wordSets';
@@ -195,6 +196,19 @@ export async function sceneCounts(): Promise<ReadonlyMap<number, number>> {
     logger.warn({ err: error }, 'Could not count the scenes per word; lists go by dictionary frequency');
     return new Map();
   }
+}
+
+/** Loads what every review needs and no reader has of their own, before the first of them asks for it. */
+export async function prepareStudy(db: DataSource): Promise<void> {
+  const [sets, said] = await Promise.all([
+    loadWordSetsMap(db),
+    sceneCounts(),
+    loadDerivationIndex(db),
+    Media.getMediaInfoMap(),
+  ]);
+  // Without them the lists would stay for hours in the order of the dictionary.
+  if (said.size === 0) return;
+  for (const set of sets.values()) if (STUDY_LISTS.includes(set.slug)) await listWords(db, set);
 }
 
 const CONTENT_POS = /^(?:n|v|adj|adv|pn|num)(?!.*(?:-suf|-pref)$)/;
@@ -436,6 +450,10 @@ export function showOf({ kind, media_id, episode, text_id }: SourceRef): StudySh
   return media_id === null ? null : { mediaId: media_id, episode: kind === 'episode' ? episode : null };
 }
 
+const nameOfList = ({ id, revision }: WordSetRecord): string => `set:${id}:${revision}`;
+const listWords = (db: Db, set: WordSetRecord): Promise<SourceWords> =>
+  Cache.getOrCompute(SOURCE_WORDS, nameOfList(set), 6 * HOUR_MS, () => wordSetWords(db, set));
+
 export async function sourceWords(db: DataSource, source: SourceRef): Promise<SourceWords> {
   const show = showOf(source);
   if (show) return showWords(db, show);
@@ -472,12 +490,10 @@ export async function sourceWords(db: DataSource, source: SourceRef): Promise<So
   if (source.kind === 'word_set') {
     const set = (await loadWordSetsMap(db)).get(source.word_set_id ?? 0);
     if (!set) return NO_WORDS;
-    const name = `set:${set.id}:${set.revision}`;
     const { first } = source;
-    const all = () => Cache.getOrCompute(SOURCE_WORDS, name, 6 * HOUR_MS, () => wordSetWords(db, set));
-    if (first === null) return all();
-    return Cache.getOrCompute(SOURCE_WORDS, `${name}:${first}`, 6 * HOUR_MS, async () =>
-      mostCommon(await all(), first),
+    if (first === null) return listWords(db, set);
+    return Cache.getOrCompute(SOURCE_WORDS, `${nameOfList(set)}:${first}`, 6 * HOUR_MS, async () =>
+      mostCommon(await listWords(db, set), first),
     );
   }
   const id = source.collection_id ?? 0;

@@ -25,6 +25,8 @@ interface CacheEntry {
 
 class AppCache {
   private store = new Map<CacheNamespace, Map<string, CacheEntry>>();
+  /** What `getOrCompute` is working out now. */
+  private computing = new Map<CacheNamespace, Map<string, Promise<unknown>>>();
 
   get<T>(namespace: CacheNamespace, key: string): T | null {
     const nsStore = this.store.get(namespace);
@@ -53,12 +55,34 @@ class AppCache {
     return entry.value as T;
   }
 
+  /**
+   * Works out a value once, whoever asks for it meanwhile: many readers at a server that has just started would each work
+   * out the same. One whose key is deleted meanwhile is from before that, so it is not kept.
+   */
   async getOrCompute<T>(namespace: CacheNamespace, key: string, ttlMs: number, compute: () => Promise<T>): Promise<T> {
     const cached = this.get<T>(namespace, key);
     if (cached !== null) return cached;
-    const value = await compute();
-    this.set(namespace, key, value, ttlMs);
-    return value;
+    const running = this.computing.get(namespace) ?? new Map<string, Promise<unknown>>();
+    this.computing.set(namespace, running);
+    const started = running.get(key);
+    if (started) return started as Promise<T>;
+
+    const isCurrent = () => this.computing.get(namespace)?.get(key) === computed;
+    const computed: Promise<T> = compute().then(
+      (value) => {
+        if (isCurrent()) {
+          running.delete(key);
+          this.set(namespace, key, value, ttlMs);
+        }
+        return value;
+      },
+      (error) => {
+        if (isCurrent()) running.delete(key);
+        throw error;
+      },
+    );
+    running.set(key, computed);
+    return computed;
   }
 
   set<T>(namespace: CacheNamespace, key: string, value: T, ttlMs: number): void {
@@ -75,6 +99,7 @@ class AppCache {
   }
 
   delete(namespace: CacheNamespace, key: string): void {
+    this.computing.get(namespace)?.delete(key);
     const nsStore = this.store.get(namespace);
     if (!nsStore) {
       return;
@@ -87,6 +112,8 @@ class AppCache {
   }
 
   deleteWhere<T>(namespace: CacheNamespace, predicate: (key: string, value: T) => boolean): void {
+    // Their values are not known yet, so any of them could be one of those.
+    this.computing.delete(namespace);
     const nsStore = this.store.get(namespace);
     if (!nsStore) {
       return;
@@ -109,6 +136,7 @@ class AppCache {
   }
 
   invalidate(namespace: CacheNamespace): void {
+    this.computing.delete(namespace);
     this.store.delete(namespace);
   }
 

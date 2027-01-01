@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import type { DataSource } from 'typeorm';
 import { logger } from '@config/log';
+import { Cache, createCacheNamespace } from '@lib/cache';
 import starterList from './starter1500.json';
 
 export interface WordSetRule {
@@ -137,13 +138,11 @@ export const INITIAL_WORD_SET_SEEDS: readonly WordSetSeed[] = [
   },
 ];
 
-let cachedSets: Map<number, WordSetRecord> | null = null;
-let cachedAt = 0;
+const WORD_SETS = createCacheNamespace('wordSets', 1);
 const WORD_SET_CACHE_TTL_MS = 10 * 60 * 1000;
 
 export function resetWordSetCache(): void {
-  cachedSets = null;
-  cachedAt = 0;
+  Cache.invalidate(WORD_SETS);
 }
 
 /** Resolves a declarative `WordSetRule` against `dict.*` into active JMdict word ids: sorted, or in the order of our own
@@ -248,11 +247,11 @@ export async function ensureInitialWordSets(
 }
 
 /** Shared in-memory cache of all Word Sets (`word_ids` loaded once for every user). */
-export async function loadWordSetsMap(dataSource: DataSource): Promise<Map<number, WordSetRecord>> {
-  if (cachedSets && Date.now() - cachedAt < WORD_SET_CACHE_TTL_MS) {
-    return cachedSets;
-  }
+export function loadWordSetsMap(dataSource: DataSource): Promise<Map<number, WordSetRecord>> {
+  return Cache.getOrCompute(WORD_SETS, 'all', WORD_SET_CACHE_TTL_MS, () => readWordSets(dataSource));
+}
 
+async function readWordSets(dataSource: DataSource): Promise<Map<number, WordSetRecord>> {
   const rows: Array<{
     id: number;
     slug: string;
@@ -286,8 +285,6 @@ export async function loadWordSetsMap(dataSource: DataSource): Promise<Map<numbe
     });
   }
 
-  cachedSets = map;
-  cachedAt = Date.now();
   return map;
 }
 
