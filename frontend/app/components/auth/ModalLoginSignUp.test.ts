@@ -3,6 +3,15 @@ import { mount, flushPromises } from '@vue/test-utils';
 import { describe, test, expect, beforeEach, afterEach, vi } from 'vitest';
 import { nextTick, ref } from 'vue';
 
+/** It is off in the site for now. What it does when it is on is tested here too. */
+const welcome = vi.hoisted(() => ({ isOpen: true }));
+vi.mock('~/utils/welcome', async (original) => ({
+  ...(await original<object>()),
+  get WELCOME_IS_OPEN() {
+    return welcome.isOpen;
+  },
+}));
+
 /** Rate-limited sends keep the code field usable. Wrong-browser codes require the email link, not a retry. */
 const sendMagicLink = vi.fn();
 const signInWithCode = vi.fn();
@@ -199,16 +208,22 @@ describe('typing the code from the email', () => {
     await flushPromises();
   }
 
-  test('a new account using an email code enters the localized welcome', async () => {
+  test.each([
+    ['enters the localized welcome', true, '/es/welcome'],
+    ['stays where it is while the welcome is off', false, ''],
+  ])('a new account using an email code %s', async (_, isOpen, where) => {
+    welcome.isOpen = isOpen;
+    destination = '';
     Object.assign(store, {
-      userId: '42',
+      userId: isOpen ? '42' : '43',
       userCreatedAt: '2026-09-01T10:00:00Z',
       sessionCreatedAt: '2026-09-01T10:00:01Z',
     });
     const wrapper = render();
     await sendTo(wrapper);
     await enterCode(wrapper, '123456');
-    expect(destination).toBe('/es/welcome');
+    expect(closeLoginModal).toHaveBeenCalled();
+    expect(destination).toBe(where);
   });
 
   test('signs in and closes on a good code', async () => {

@@ -1,3 +1,5 @@
+import { WELCOME_IS_OPEN } from '~/utils/welcome';
+
 /**
  * Persist signup intent across auth redirects and detect auth transitions from stored account/session
  * identity. Callers supply storage and time.
@@ -226,6 +228,7 @@ export function startWelcome(
   destination: string,
   fromAnki: boolean,
 ): boolean {
+  if (!WELCOME_IS_OPEN) return false;
   const { userId, userCreatedAt, sessionCreatedAt, isImpersonating } = account;
   if (!userId || !userCreatedAt || !sessionCreatedAt || isImpersonating) return false;
   const age = Date.parse(sessionCreatedAt) - Date.parse(userCreatedAt);

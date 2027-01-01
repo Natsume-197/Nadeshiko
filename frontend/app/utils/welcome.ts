@@ -2,6 +2,10 @@ import type { StartLevel } from '@brigadasos/nadeshiko-shared/startLevels';
 import type { WelcomeWord } from '@brigadasos/nadeshiko-shared/welcomeApi';
 import { estimateKnown, WORD_TEST_LENGTH } from '@brigadasos/nadeshiko-shared/wordTest';
 
+/** Off until it is finished: a new account goes on to where it was going. Its page is still there in development, at
+ * `/welcome`, to work on it. */
+export const WELCOME_IS_OPEN = false;
+
 /** Where they may be studying already, by the names that are the same in every language. */
 export const WORD_APPS = { anki: 'Anki', wanikani: 'WaniKani', jpdb: 'jpdb', jiten: 'Jiten' } as const;
 export type WordApp = keyof typeof WORD_APPS;

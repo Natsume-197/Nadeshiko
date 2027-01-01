@@ -8,8 +8,16 @@ vi.stubGlobal('navigateTo', navigateTo);
 vi.stubGlobal('useLocalePath', () => (p: string) => `/en${p}`);
 vi.stubGlobal('userStore', () => store);
 
+const welcome = vi.hoisted(() => ({ isOpen: false }));
+vi.mock('~/utils/welcome', () => ({
+  get WELCOME_IS_OPEN() {
+    return welcome.isOpen;
+  },
+}));
+
 const { default: auth } = await import('./auth');
 const { default: requireAdmin } = await import('./require-admin');
+const { default: welcomePage } = await import('./welcome');
 
 beforeEach(() => {
   navigateTo.mockClear();
@@ -39,5 +47,15 @@ describe('require-admin middleware', () => {
     store.isLoggedIn = true;
     store.isAdmin = true;
     expect((requireAdmin as () => unknown)()).toBeUndefined();
+  });
+});
+
+describe('welcome middleware', () => {
+  test.each([
+    ['leads home while the welcome is off', false, '/en/'],
+    ['lets readers through once it is on', true, undefined],
+  ])('%s', (_, isOpen, where) => {
+    welcome.isOpen = isOpen;
+    expect((welcomePage as () => unknown)()).toBe(where);
   });
 });

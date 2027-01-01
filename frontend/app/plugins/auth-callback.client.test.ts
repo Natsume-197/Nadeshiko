@@ -5,6 +5,14 @@ import { reactive } from 'vue';
 import { AUTH_CALLBACK_PARAM, AUTH_INTENT_KEY, rememberAuthIntent } from '~/utils/authAnalytics';
 
 vi.mock('~/utils/reportError', () => ({ reportEvent: vi.fn() }));
+/** It is off in the site for now. What it does when it is on is tested here too. */
+const welcome = vi.hoisted(() => ({ isOpen: true }));
+vi.mock('~/utils/welcome', async (original) => ({
+  ...(await original<object>()),
+  get WELCOME_IS_OPEN() {
+    return welcome.isOpen;
+  },
+}));
 
 /**
  * Use a DOM for real localStorage-backed attribution. Cover callback cleanup and rejection reporting without
@@ -58,6 +66,7 @@ async function land(query: Record<string, unknown>, path = '/en') {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  welcome.isOpen = true;
   store.isLoggedIn = false;
   store.getBasicInfo = vi.fn(async () => {
     store.isLoggedIn = true;
@@ -81,6 +90,21 @@ test('a first session goes through welcome once, preserving the original destina
   await land({ nd_auth: '1' }, '/es/auth/callback');
   expect(replace).toHaveBeenLastCalledWith('/es');
 });
+
+test('while the welcome is off, a first session goes where it was going', async () => {
+  welcome.isOpen = false;
+  Object.assign(store, {
+    userId: '42',
+    userCreatedAt: '2026-09-01T10:00:00Z',
+    sessionCreatedAt: '2026-09-01T10:00:01Z',
+  });
+  const { rememberAuthReturnTo } = await import('~/utils/authAnalytics');
+  rememberAuthReturnTo(sessionStorage, '/es/media?q=abc', location.origin);
+  await land({ nd_auth: '1' }, '/es/auth/callback');
+  expect(replace).toHaveBeenLastCalledWith('/es/media?q=abc');
+  expect(toastSuccess).toHaveBeenCalledWith('modalauth.labels.successfullogin');
+});
+
 test('the Anki link and existing accounts go straight back', async () => {
   Object.assign(store, {
     userId: '52',

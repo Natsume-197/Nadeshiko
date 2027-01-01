@@ -12,7 +12,7 @@ import WelcomeHello from '~/components/welcome/Hello.vue';
 import WelcomeImport from '~/components/welcome/Import.vue';
 import { appIcon, inFigures, WORD_APPS } from '~/utils/welcome';
 
-definePageMeta({ layout: 'review', robots: false, middleware: ['auth', 'locale-preference'] });
+definePageMeta({ layout: 'review', robots: false, middleware: ['auth', 'welcome', 'locale-preference'] });
 const { t, locale } = useI18n();
 useSeoMeta({ title: () => t('welcome.title') });
 const {
