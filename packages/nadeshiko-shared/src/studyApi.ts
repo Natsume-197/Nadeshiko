@@ -569,13 +569,13 @@ export interface StudyDeck {
   anki: number | null;
   /** Some of its own came in a file from Anki with the design they had there. */
   looks: boolean;
+  /** It has new words beyond the ones of today, for who asks for more of them. */
+  more: boolean;
   settings: DeckSettings;
   /** In the order they give their words. */
   sources: StudySource[];
 }
 
-  /** It has new words beyond the ones of today, for who asks for more of them. */
-  more: boolean;
 export type StudySourceTarget =
   | { kind: 'kanji'; kanji: KanjiSelection }
   | { kind: 'word_set'; list: string }
