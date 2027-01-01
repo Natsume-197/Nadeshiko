@@ -126,6 +126,11 @@ describe('what waits today, outside the study area', () => {
       expect(strip.text()).toContain('2 new words7 to review');
       expect(strip.get('[role="img"]').attributes('aria-label')).toBe('3 of 12 done');
       expect(strip.get('.day-ring__done').attributes('stroke-dasharray')).toBe('25 100');
+      // Before the first card the ring has already begun, and only the ring.
+      useStudyWaiting().tell({ due: 7, fresh: 2, minutes: 1, done: 0 });
+      await flushPromises();
+      expect(strip.get('.day-ring__done').attributes('stroke-dasharray')).toBe('1 100');
+      expect(strip.get('[role="img"]').attributes('aria-label')).toBe('0 of 9 done');
 
       // The last answer is on its way as they go.
       void sendChange('/reviews', {});

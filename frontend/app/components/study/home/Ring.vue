@@ -12,6 +12,9 @@ defineProps<{
   small?: boolean;
 }>();
 
+/** What shows before the first card, so that the ring is never empty. */
+const START = 0.01;
+
 const { t } = useI18n();
 const { formatNumber } = useFormat();
 </script>
@@ -20,7 +23,7 @@ const { formatNumber } = useFormat();
   <div class="day-ring" :class="{ 'is-small': small }" role="img" :aria-label="label">
     <svg viewBox="0 0 100 100" aria-hidden="true">
       <circle cx="50" cy="50" r="44" />
-      <circle v-if="share > 0" class="day-ring__done" cx="50" cy="50" r="44" pathLength="100" :stroke-dasharray="`${Math.min(1, share) * 100} 100`" />
+      <circle class="day-ring__done" cx="50" cy="50" r="44" pathLength="100" :stroke-dasharray="`${Math.min(1, Math.max(START, share)) * 100} 100`" />
     </svg>
     <template v-if="!small">
       <UiBaseIcon v-if="left === 0" :path="mdiCheck" w="w-8" h="h-8" :size="30" class="day-ring__check" />
