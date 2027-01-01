@@ -1215,7 +1215,7 @@ describe('the first steps', () => {
     for (let one = 0; one < 3; one += 1) await next(page);
     expect([step(page), at(page, 'study-first-next').text()]).toEqual(['pace', 'Done']);
     await next(page);
-    expect(sent['PATCH /settings']).toEqual({ options: { introduced: true } });
+    expect(sent['PATCH /settings']).toEqual({ options: { introduced: true }, reader: 7 });
     expect(saved.options.template).toBe('nadeshiko');
   });
 
