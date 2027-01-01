@@ -33,6 +33,9 @@ MADE=$("$MODAL" workspace proxy-tokens create --name "nadeshiko-$WHERE" --json) 
   { echo "✗ Modal did not make the key. Nothing saved."; exit 1; }
 part() { python3 -c 'import json, sys; print(json.load(sys.stdin)[sys.argv[1]], end="")' "$1" <<<"$MADE"; }
 KEY=$(part Modal-Key) && SECRET=$(part Modal-Secret) || { echo "✗ Modal answered something else. Nothing saved."; exit 1; }
+# A new key opens no environment of Modal until it is allowed there, and the model answers it with a 401.
+"$MODAL" workspace proxy-tokens allow "$KEY" "${MODAL_ENVIRONMENT:-main}" >/dev/null ||
+  { echo "✗ Modal did not let the key call the model. Nothing saved. Delete nadeshiko-$WHERE in Modal and try again."; exit 1; }
 
 save() {
   if [ "$WHERE" = local ]; then
