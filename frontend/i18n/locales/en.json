@@ -4551,6 +4551,8 @@
       "tooMany": "Too many for one day?",
       "spread": "Spread them out",
       "change": "Change",
+      "extra": "You are seeing {count} new card over your limit | You are seeing {count} new cards over your limit",
+      "fewer": "Remove",
       "newWait": "No new words until your reviews go down",
       "progress": "{done} of {all} done",
       "more": "Study more"

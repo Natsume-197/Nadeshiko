@@ -201,6 +201,7 @@ describe('the start page', () => {
       saved: 0,
       more: false,
       newWait: null,
+      extraLeft: 0,
       since: null,
       tomorrow: { due: 0, fresh: 0 },
       ahead: 0,

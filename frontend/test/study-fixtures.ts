@@ -145,6 +145,7 @@ export function summary(overrides: Partial<StudySummary> = {}): StudySummary {
     saved: 0,
     more: false,
     newWait: null,
+    extraLeft: 0,
     known: 0,
     tomorrow: { due: 0, fresh: 0 },
     ahead: 0,

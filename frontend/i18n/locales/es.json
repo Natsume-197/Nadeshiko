@@ -4551,6 +4551,8 @@
       "tooMany": "¿Son demasiadas para un día?",
       "spread": "Repartirlas",
       "change": "Cambiar",
+      "extra": "Estás viendo {count} tarjeta nueva adicional a tu límite | Estás viendo {count} tarjetas nuevas adicionales a tu límite",
+      "fewer": "Quitar",
       "newWait": "Sin palabras nuevas hasta que bajen tus repasos",
       "progress": "{done} de {all} hechas",
       "more": "Estudiar más"

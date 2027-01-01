@@ -25,6 +25,8 @@ import {
   newLeftIn,
   reviewsToday,
   roomForReviews,
+  newLeftToday,
+  newToday,
 } from './waiting';
 
 /** Answers that the usual pace is worth, before the reader has a history of their own. */
@@ -323,6 +325,12 @@ export async function studySummary(
     }
     return waits;
   };
+  const extraLeft = () => {
+    const plain = { ...settings, options: { ...settings.options, extraNew: null } };
+    const usual = { ...day, settings: plain, by: byDeck(plain, day.decks) };
+    const inEach = [...each].reduce((sum, [id, words]) => sum + Math.min(words, newToday(usual, id)), 0);
+    return Math.max(0, waits.counts.newLeft - Math.min(inEach, newLeftToday(usual)));
+  };
   const begun = [...inAnki.since, ...(first ? [dayOf(settings, first.at.getTime())] : [])];
   return {
     ...waits,
@@ -332,6 +340,7 @@ export async function studySummary(
     saved: day.waiting.all.saved,
     more: decks.some(({ more }) => more),
     newWait: newWait(),
+    extraLeft: extraLeft(),
     today: {
       answers: (today?.answers ?? 0) + (inAnki.today?.answers ?? 0),
       words: (today?.words ?? 0) + (inAnki.today?.words ?? 0),

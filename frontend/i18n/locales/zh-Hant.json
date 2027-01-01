@@ -4551,6 +4551,8 @@
       "tooMany": "一天太多了？",
       "spread": "分攤到幾天",
       "change": "變更",
+      "extra": "你正在查看超出上限的 {count} 張新卡片",
+      "fewer": "取消",
       "newWait": "複習減少之前，不會有新單字",
       "progress": "已完成 {done} / {all}",
       "more": "再學一些"

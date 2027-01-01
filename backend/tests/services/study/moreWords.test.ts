@@ -209,6 +209,35 @@ describe('the words asked for', () => {
     expect(await fresh()).toEqual({ A: 0, B: 13 });
   });
 
+  it('can be taken away while they are not begun, and asked for again', async () => {
+    const second = await learnFrom('B', 'jlpt-n4');
+    const first = await learnFrom('A', 'jlpt-n5');
+    await updateDeck(TestDataSource, reader.id, first, { own: { newPerDay: 3 }, usual: [] });
+    expect(await summary()).toMatchObject({ counts: { newLeft: LIMIT }, extraLeft: 0 });
+    await study(first, 3);
+    await study(second, 7);
+    await askFor(10);
+    await study(second, 1);
+    await askFor(20);
+    const { counts, extraLeft } = await summary();
+    expect([counts.newLeft, extraLeft]).toEqual([extraLeft, counts.newLeft]);
+    expect(extraLeft).toBeGreaterThan(20);
+
+    await updateStudySettings(TestDataSource, reader.id, { options: { extraNew: null } });
+    expect(await summary()).toMatchObject({ counts: { newLeft: 0, newDone: 11 }, extraLeft: 0, more: true });
+    await askFor(5);
+    expect(await summary()).toMatchObject({ counts: { newLeft: 5 }, extraLeft: 5 });
+  });
+
+  it('are told from the usual ones of a day that is not done', async () => {
+    const deck = await learnFrom('A', 'jlpt-n5');
+    await study(deck, 4);
+    await askFor(5);
+    expect(await summary()).toMatchObject({ counts: { newLeft: 11 }, extraLeft: 5 });
+    await updateStudySettings(TestDataSource, reader.id, { options: { extraNew: null } });
+    expect(await summary()).toMatchObject({ counts: { newLeft: 6 }, extraLeft: 0 });
+  });
+
   it('are none of a deck of somebody else', async () => {
     await study(await learnFrom('A', 'jlpt-n5'), LIMIT);
     await askForMoreWords(TestDataSource, reader, await settings(), 5, 999_999);

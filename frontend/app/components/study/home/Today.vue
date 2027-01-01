@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { mdiHeadphones, mdiPauseCircleOutline, mdiPlus, mdiSkipForwardOutline } from '@mdi/js';
+import { mdiHeadphones, mdiPauseCircleOutline, mdiPlus, mdiPlusCircleOutline, mdiSkipForwardOutline } from '@mdi/js';
 import { MORE_WORDS } from '@brigadasos/nadeshiko-shared/studyApi';
 import type { LastDone } from '~/composables/useSessionUndo';
 import { type DeckNumbers, type StudySettings, type StudySummary, whenTheyComeBack } from '~/utils/study';
@@ -23,6 +23,8 @@ const emit = defineEmits<{
   /** They are about to begin. */
   near: [];
   more: [count: number];
+  /** Without the extra words that are left. */
+  fewer: [];
   pace: [perDay: number | null];
   undo: [];
 }>();
@@ -158,6 +160,9 @@ const note = computed(() => {
 /** No new words come for now, said whatever else there is to say. Not while another deck brings its new words. */
 const newWait = computed(() => props.summary.newWait !== null && props.today.fresh === 0);
 
+/** The ones they asked for today and have not begun. */
+const extra = computed(() => (isDue.value && !round.value ? props.summary.extraLeft : 0));
+
 interface Item {
   id: string;
   icon?: string;
@@ -236,6 +241,12 @@ useReviewKeys(
   <p v-if="isKnown && newWait" class="today__wait" data-testid="study-day-new-wait">
     <UiBaseIcon :path="mdiPauseCircleOutline" w="w-[18px]" h="h-[18px]" size="18" />
     <span>{{ t('study.today.newWait') }}</span>
+  </p>
+  <!-- Never with the one above, which is for a day without new words. -->
+  <p v-if="isKnown && extra > 0" class="today__wait is-plain" data-testid="study-day-extra">
+    <UiBaseIcon :path="mdiPlusCircleOutline" w="w-[18px]" h="h-[18px]" size="18" />
+    <span>{{ t('study.today.extra', { count: formatNumber(extra) }, extra) }}</span>
+    <button type="button" class="today__link" :disabled="busy" data-testid="study-fewer" @click="emit('fewer')">{{ t('study.today.fewer') }}</button>
   </p>
   <section v-if="isKnown" class="nd-study-box today" aria-labelledby="nd-study-today" data-testid="study-day">
     <header class="today__head">
@@ -360,6 +371,36 @@ useReviewKeys(
   flex-shrink: 0;
   margin-top: 1px;
   color: var(--study-paused);
+}
+
+.today__wait.is-plain {
+  border-color: var(--line);
+  background: var(--study-panel);
+}
+
+.today__wait.is-plain :first-child {
+  color: var(--ink-muted);
+}
+
+/* The height of its line, and more of it for a finger. */
+.today__wait .today__link {
+  position: relative;
+  margin-inline-start: auto;
+  flex-shrink: 0;
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-color: var(--line-hover);
+  text-underline-offset: 3px;
+}
+
+.today__wait .today__link::after {
+  position: absolute;
+  inset: -8px -14px;
+  content: '';
+}
+
+.today__wait .today__link:hover {
+  text-decoration-color: currentColor;
 }
 
 .today__line :deep(.today__link) {

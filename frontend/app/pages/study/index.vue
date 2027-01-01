@@ -106,6 +106,13 @@ async function studyMore(count: number, deck?: number) {
   if (saved) await router.push(localePath(deck === undefined ? '/study/review' : `/study/review?deck=${deck}`));
 }
 
+/** Takes away the extra words of today that they have not begun. */
+async function dropExtra() {
+  starting.value = true;
+  if (await study.saveSettings({ options: { extraNew: null } })) await study.load();
+  starting.value = false;
+}
+
 const { last, undo } = useSessionUndo();
 /** Back to the card they answered last, which ended its session. */
 async function takeBack() {
@@ -190,6 +197,7 @@ useComingBack(() => {
         :busy="starting || changingPace"
         @near="first.prepare()"
         @more="studyMore"
+        @fewer="dropExtra"
         @pace="setPace"
         @undo="takeBack"
       />

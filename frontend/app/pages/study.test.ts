@@ -1018,6 +1018,17 @@ describe('the start page', () => {
     }
   });
 
+  test('takes away the extra words that are left, and says how many they are', async () => {
+    const page = await start({ counts: { ...counts, newLeft: 24, newDone: 6 }, extraLeft: 20 });
+    expect(read(page, 'study-day-extra')).toContain('You are seeing 20 new cards over your limit');
+    numbers = numbersWith({ counts: { ...counts, newLeft: 4, newDone: 6 }, extraLeft: 0 });
+    await at(page, 'study-fewer').trigger('click');
+    await settle();
+    expect(sent['PATCH /settings']).toMatchObject({ options: { extraNew: null } });
+    expect(numbersOf(page)).toEqual([4, 0, 0]);
+    expect(at(page, 'study-day-extra').exists()).toBe(false);
+  });
+
   test('says when answers are still on the device, and sends them once there is a connection', async () => {
     cards = [studyCard()];
     const review = open(ReviewPage);

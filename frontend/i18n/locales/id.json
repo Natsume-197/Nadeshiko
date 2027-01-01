@@ -4551,6 +4551,8 @@
       "tooMany": "Terlalu banyak untuk sehari?",
       "spread": "Bagi rata",
       "change": "Ubah",
+      "extra": "Kamu melihat {count} kartu baru di luar batasmu",
+      "fewer": "Hapus",
       "newWait": "Tidak ada kata baru sampai tinjauanmu berkurang",
       "progress": "{done} dari {all} selesai",
       "more": "Belajar lagi"

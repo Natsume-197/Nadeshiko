@@ -647,6 +647,8 @@ export interface StudySummary {
   /** What the new words of today wait for, when some deck holds them: that its reviews fit in a `day`, or that there are
    * `fewer`. */
   newWait: 'day' | 'fewer' | null;
+  /** Of the new words left today, the ones that the reader asked for on top of the usual ones. */
+  extraLeft: number;
   /** What was done on this study day, here or in another app, and in the decks of their Anki. */
   today: { answers: number; words: number; seconds: number };
   /** Reviews that come back tomorrow, and new words there will be with them. */
