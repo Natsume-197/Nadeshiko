@@ -491,6 +491,31 @@ describe('useVocabulary', () => {
     expect(vocab.mediaComprehension.value.m1?.i1Count).toBeUndefined();
   });
 
+  test('asks once for how much of each title they know, until their vocabulary changes', async () => {
+    const vocab = useVocabulary();
+    vocab.overview.value = makeOverview({ revision: 2 });
+    const asked = () => fetchMock.mock.calls.filter(([url]) => url === '/v1/search/comprehension/media/coverage');
+    fetchMock.mockResolvedValueOnce({ coverage: { m1: { knownWordPct: 81.5, uniqueWordPct: 40 } }, revision: 2 });
+    await vocab.loadMediaCoverage(['m1', 'new', 'm1']);
+    expect(asked().at(-1)?.[1]).toMatchObject({ body: { mediaPublicIds: ['m1', 'new'] } });
+    expect(vocab.mediaCoverage.value).toEqual({ m1: { knownWordPct: 81.5, uniqueWordPct: 40 }, new: null });
+    const before = asked().length;
+    await vocab.loadMediaCoverage(['m1', 'new']);
+    expect(asked()).toHaveLength(before);
+
+    // Without an answer there is no bar, and the next look asks again.
+    vocab.overview.value = makeOverview({ revision: 3 });
+    fetchMock.mockRejectedValueOnce(new Error('503'));
+    await vocab.loadMediaCoverage(['m1']);
+    expect(vocab.mediaCoverage.value).toEqual({});
+    fetchMock.mockResolvedValueOnce({ coverage: { m1: { knownWordPct: 83 } }, revision: 3 });
+    await vocab.loadMediaCoverage(['m1']);
+    expect(vocab.mediaCoverage.value).toEqual({ m1: { knownWordPct: 83 } });
+
+    vocab.keepMediaCoverage(['m2'], { m2: { knownWordPct: 12 } });
+    expect(vocab.mediaCoverage.value).toEqual({ m1: { knownWordPct: 83 }, m2: { knownWordPct: 12 } });
+  });
+
   test('imports cards from AnkiConnect and handles auto-refresh', async () => {
     const vocab = useVocabulary();
     const globalFetch = vi.fn().mockImplementation(async (_url: string, init?: { body?: string }) => {

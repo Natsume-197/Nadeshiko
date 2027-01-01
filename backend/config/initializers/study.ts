@@ -1,5 +1,6 @@
 import { AppDataSource } from '@config/database';
 import { logger } from '@config/log';
+import { catalogCoverage } from '@app/services/media/catalogCoverage';
 import { prepareStudy } from '@app/services/study/sources';
 import type { RuntimeInitializer } from './types';
 
@@ -15,7 +16,7 @@ export const studyInitializer: RuntimeInitializer = {
     const late = new Promise<string>((resolve) => {
       timer = setTimeout(resolve, PATIENCE_MS, 'late');
     });
-    const prepared = prepareStudy(AppDataSource).then(
+    const prepared = Promise.all([prepareStudy(AppDataSource), catalogCoverage.prepare(AppDataSource)]).then(
       () => 'ready',
       (error: unknown) => {
         logger.warn({ err: error }, 'Could not prepare the study area; the first readers will wait for it');

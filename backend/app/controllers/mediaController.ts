@@ -32,7 +32,7 @@ import { requestSimilarityRebuild } from '@app/workers/mediaSimilarityQueue';
 import { InvalidRequestError } from '@app/errors';
 import { slugify, pickSlugSource, FALLBACK_SLUG } from '@lib/utils/slug';
 import { AppDataSource } from '@config/database';
-import { catalogCoverage } from '@app/services/media/catalogCoverage';
+import { catalogCoverage, type TitleCoverage } from '@app/services/media/catalogCoverage';
 import { fillCatalogStats } from '@app/services/media/catalogStats';
 import { findSynopsis } from '@app/services/media/synopsis';
 import { getCachedUserVocabulary } from '@app/services/vocabulary/repository';
@@ -235,7 +235,7 @@ const CatalogForReader = z.object({
  * understand, or leave out the titles they understand less than `minCoverage` of. Both look at the whole catalogue
  * before cutting the page. The other orders, or the match with the name searched, decide between equals. A reader who
  * has no known words yet gets the catalogue as `listMedia` gives it, and so does everyone until the words of the titles
- * are stored (`title_figures`).
+ * are stored (`title_figures`). `coverage` says how much of each listed title they know.
  */
 export async function listMediaForReader(req: Request, res: Response): Promise<void> {
   const user = req.user;
@@ -265,7 +265,7 @@ export async function listMediaForReader(req: Request, res: Response): Promise<v
   const personal = vocabulary.knownSet.size > 0 && (sort === 'COVERAGE' || minCoverage > 0);
   const coverage = personal ? await catalogCoverage.of(AppDataSource, vocabulary) : null;
   if (coverage?.size) {
-    const of = (id: number) => coverage.get(id) ?? -1;
+    const of = (id: number) => coverage.get(id)?.knownWordPct ?? -1;
     if (minCoverage > 0) ids = ids.filter((id) => of(id) >= minCoverage);
     if (sort === 'COVERAGE') ids.sort((a, b) => of(b) - of(a));
   }
@@ -280,9 +280,43 @@ export async function listMediaForReader(req: Request, res: Response): Promise<v
   const hasMore = next < ids.length;
   res.json({
     media: toMediaListDTO(mediaList),
+    coverage: coverageByPublicId(mediaList, coverage ?? (await catalogCoverage.of(AppDataSource, vocabulary, page))),
     filters: await Media.getBrowseFilters(query.category as CategoryType | undefined),
     pagination: { hasMore, cursor: hasMore ? encodeOffsetCursor(next) : null },
   });
+}
+
+const coverageByPublicId = (
+  titles: ReadonlyArray<Pick<Media, 'id' | 'publicId'>>,
+  coverage: ReadonlyMap<number, TitleCoverage>,
+): Record<string, TitleCoverage> =>
+  Object.fromEntries(
+    titles.flatMap(({ id, publicId }) => {
+      const share = coverage.get(id);
+      return share === undefined ? [] : [[publicId, share]];
+    }),
+  );
+
+const CoverageOfTitles = z.object({ mediaPublicIds: z.array(z.string().min(1)).max(200) });
+
+/** How much of the words of some titles the reader knows: the bars of a title wherever titles are listed. From
+ * the words of the catalogue held in memory, so it asks nothing of Elasticsearch and answers the same under load. A title
+ * whose words are not stored yet is left out. */
+export async function getMediaCoverage(req: Request, res: Response): Promise<void> {
+  const user = req.user;
+  if (!user) {
+    res.status(401).json({ code: 'UNAUTHORIZED', detail: 'Sign in required.' });
+    return;
+  }
+  const parsed = CoverageOfTitles.safeParse(req.body ?? {});
+  if (!parsed.success) throw new InvalidRequestError('Expected at most 200 ids in `mediaPublicIds`.');
+  const [titles, vocabulary] = await Promise.all([
+    Media.find({ where: { publicId: In(parsed.data.mediaPublicIds) }, select: { id: true, publicId: true } }),
+    getCachedUserVocabulary(AppDataSource, user.id, user.vocabularyRevision ?? 0),
+  ]);
+  const ids = titles.map(({ id }) => id);
+  const coverage = await catalogCoverage.of(AppDataSource, vocabulary, ids);
+  res.json({ coverage: coverageByPublicId(titles, coverage), revision: vocabulary.revision });
 }
 
 export const createMedia: CreateMedia = async ({ body }, respond) => {

@@ -1,6 +1,6 @@
 import type { Request, Response } from 'express';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { listMediaForReader } from '@app/controllers/mediaController';
+import { getMediaCoverage, listMediaForReader } from '@app/controllers/mediaController';
 import { CategoryType, Media, SegmentStorage, User } from '@app/models';
 import { CatalogCoverage, catalogCoverage } from '@app/services/media/catalogCoverage';
 import { setupTestSuite, TestDataSource } from '../helpers/setup';
@@ -60,7 +60,8 @@ async function browse(body: object, user: object | undefined = reader) {
   const res = { json, status: vi.fn().mockReturnThis() };
   await listMediaForReader({ user, body } as Request, res as unknown as Response);
   const page = json.mock.calls[0]?.[0] as {
-    media: { slug: string }[];
+    media: { slug: string; publicId: string }[];
+    coverage: Record<string, { knownWordPct: number; uniqueWordPct: number }>;
     pagination: { hasMore: boolean; cursor: string | null };
   };
   return { status: res.status, page, slugs: page.media?.map(({ slug }) => slug) };
@@ -138,9 +139,45 @@ describe('the catalogue by the reader’s coverage', () => {
     await expect(browse({ take: 500 })).rejects.toThrow('take');
   });
 
+  it('says how much of each listed title they know, except of the ones whose words are not stored', async () => {
+    for (const body of [{ sort: 'EASIEST' }, { sort: 'COVERAGE' }]) {
+      const { page } = await browse(body);
+      const shares = page.media.flatMap(({ slug, publicId }) =>
+        publicId in page.coverage ? [[slug, page.coverage[publicId]?.knownWordPct]] : [],
+      );
+      expect(Object.fromEntries(shares)).toEqual({ low: 20, best: 95, middle: 60, good: 80 });
+    }
+  });
+
   it('is only for a signed-in reader', async () => {
     const res = { json: vi.fn(), status: vi.fn().mockReturnThis() };
     await listMediaForReader({ body: {} } as Request, res as unknown as Response);
+    expect(res.status).toHaveBeenCalledWith(401);
+  });
+});
+
+describe('how much of some titles the reader knows', () => {
+  async function coverageOf(body: object, user: object | undefined = reader) {
+    const res = { json: vi.fn(), status: vi.fn().mockReturnThis() };
+    await getMediaCoverage({ user, body } as Request, res as unknown as Response);
+    return { status: res.status, answer: res.json.mock.calls[0]?.[0] };
+  }
+
+  it('answers for the ones asked, without the ones whose words are not stored or that are not there', async () => {
+    const { page } = await browse({});
+    const idOf = (slug: string) => page.media.find((one) => one.slug === slug)?.publicId ?? '';
+
+    const { answer } = await coverageOf({ mediaPublicIds: [idOf('good'), idOf('unread'), 'nothing'] });
+
+    expect(answer).toEqual({ coverage: { [idOf('good')]: { knownWordPct: 80, uniqueWordPct: 50 } }, revision: 1 });
+    expect((await coverageOf({ mediaPublicIds: [] })).answer.coverage).toEqual({});
+  });
+
+  it('refuses more titles than a page lists, and who has not signed in', async () => {
+    await expect(coverageOf({ mediaPublicIds: Array.from({ length: 201 }, String) })).rejects.toThrow('200');
+    await expect(coverageOf({})).rejects.toThrow('mediaPublicIds');
+    const res = { json: vi.fn(), status: vi.fn().mockReturnThis() };
+    await getMediaCoverage({ body: {} } as Request, res as unknown as Response);
     expect(res.status).toHaveBeenCalledWith(401);
   });
 });

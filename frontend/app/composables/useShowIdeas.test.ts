@@ -3,19 +3,29 @@ import { ref } from 'vue';
 
 const { handleApiError } = vi.hoisted(() => ({ handleApiError: vi.fn() }));
 vi.mock('~/utils/apiError', () => ({ handleApiError }));
+/** What the server lists, and how much of each title the reader knows. */
 const listMedia = vi.fn();
-const loadMediaComprehension = vi.fn();
 const known: Record<string, { knownWordPct: number }> = {
   a: { knownWordPct: 40 },
   b: { knownWordPct: 72 },
   watched: { knownWordPct: 99 },
   tube: { knownWordPct: 95 },
 };
-vi.stubGlobal('useNadeshikoSdk', () => ({ listMedia }));
+const catalog = vi.fn(async (_url: string, { body }: { body: object }) => ({
+  ...(await listMedia(body)),
+  coverage: known,
+}));
+vi.stubGlobal('$fetch', catalog);
+const mediaCoverage = ref<Record<string, { knownWordPct: number } | null>>({});
 vi.stubGlobal('useVocabulary', () => ({
   loadOverview: async () => {},
-  loadMediaComprehension,
-  mediaComprehension: ref(known),
+  keepMediaCoverage: (ids: string[], coverage: Record<string, { knownWordPct: number }>) => {
+    mediaCoverage.value = {
+      ...mediaCoverage.value,
+      ...Object.fromEntries(ids.map((id) => [id, coverage[id] ?? null])),
+    };
+  },
+  mediaCoverage,
 }));
 vi.stubGlobal('useTrackerSync', () => ({
   load: async () => null,
@@ -36,7 +46,12 @@ test('the best known go first, without the watched ones or YouTube, and the rest
   expect(loaded.value).toBe(false);
   expect(ideas.value).toEqual([]);
   await load();
-  expect(loadMediaComprehension).toHaveBeenCalledWith(['c', 'a', 'watched', 'b', 'd']);
+  // How much of each one they know comes in the same answer.
+  expect(catalog).toHaveBeenCalledTimes(1);
+  expect(catalog).toHaveBeenCalledWith(
+    '/v1/search/comprehension/media/catalog',
+    expect.objectContaining({ method: 'POST' }),
+  );
   expect(ideas.value.map((one) => [one.publicId, percentOf(one)])).toEqual([
     ['b', 72],
     ['a', 40],

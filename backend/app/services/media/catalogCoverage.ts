@@ -12,14 +12,22 @@ interface HeldTitle {
   sentences: Uint32Array;
 }
 
+/** What a reader knows of a title, each out of 100. */
+export interface TitleCoverage {
+  /** Of its words as often as they are said. */
+  knownWordPct: number;
+  /** Of its different words. */
+  uniqueWordPct: number;
+}
+
 const KNOWN = 1;
 const IGNORED = 2;
 /** Rows read at once, so that parsing them never holds other requests for long. */
 const READ_AT_ONCE = 25;
 
 /**
- * A reader's coverage of every title at once, to order and filter the whole catalogue by it. It is the `knownWordPct`
- * of `mediaComprehension`, added up from each title's stored words (`TITLE_WORDS`), which every process keeps in
+ * A reader's coverage of every title at once, for the bar of a title wherever titles are listed, and to order and filter
+ * the whole catalogue by it. It has two of the figures of `mediaComprehension`, added up from each title's stored words (`TITLE_WORDS`), which every process keeps in
  * memory: about 40 kB per title. Asking the index would read every sentence of the catalogue for each reader and each
  * change of their vocabulary.
  */
@@ -32,29 +40,42 @@ export class CatalogCoverage {
 
   constructor(private readonly checkEveryMs = 5 * 60 * 1000) {}
 
-  /** The coverage per title id, out of 100. A title with no words to count, or not stored yet, is left out. */
+  /** Reads the words of the catalogue ahead of the first reader. */
+  prepare(ds: DataSource): Promise<void> {
+    return this.upToDate(ds);
+  }
+
+  /** The coverage per title id, of every title or `only` of some. A title with no words to count, or not
+   * stored yet, is left out. */
   async of(
     ds: DataSource,
     { knownSet, ignoredSet }: { knownSet: ReadonlySet<number>; ignoredSet: ReadonlySet<number> },
-  ): Promise<Map<number, number>> {
+    only?: readonly number[],
+  ): Promise<Map<number, TitleCoverage>> {
     await this.upToDate(ds);
     const reader = new Uint8Array(this.places.size);
     for (const [word, place] of this.places) {
       if (ignoredSet.has(word)) reader[place] = IGNORED;
       else if (knownSet.has(word)) reader[place] = KNOWN;
     }
-    const coverage = new Map<number, number>();
-    for (const [mediaId, { words, sentences }] of this.titles) {
-      let known = 0;
-      let rated = 0;
+    const coverage = new Map<number, TitleCoverage>();
+    for (const mediaId of only ?? this.titles.keys()) {
+      const title = this.titles.get(mediaId);
+      if (!title) continue;
+      const { words, sentences } = title;
+      let [known, rated, uniqueKnown, unique] = [0, 0, 0, 0];
       for (let i = 0; i < words.length; i++) {
         const state = reader[words[i] ?? 0];
         if (state === IGNORED) continue;
         const count = sentences[i] ?? 0;
         rated += count;
-        if (state === KNOWN) known += count;
+        unique += 1;
+        if (state !== KNOWN) continue;
+        known += count;
+        uniqueKnown += 1;
       }
-      if (rated > 0) coverage.set(mediaId, pct1(known, rated));
+      if (rated > 0)
+        coverage.set(mediaId, { knownWordPct: pct1(known, rated), uniqueWordPct: pct1(uniqueKnown, unique) });
     }
     return coverage;
   }

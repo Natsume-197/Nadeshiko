@@ -335,6 +335,8 @@ describe('my list', () => {
 
 describe('by the coverage of the reader', () => {
   const CATALOG = '/v1/search/comprehension/media/catalog';
+  const COVERAGE = '/v1/search/comprehension/media/coverage';
+  const ALL_FIGURES = '/v1/search/comprehension/media';
   /** What the server knows about each title, to answer for the ones on the page. */
   const known: Record<string, number> = { a: 40, b: 90, c: 95, mine: 50, other: 85 };
   const pages: Record<string, unknown> = {};
@@ -343,6 +345,11 @@ describe('by the coverage of the reader', () => {
     if (url === CATALOG) return pages[String(options?.body.cursor)];
     if (url === '/v1/user/connections/tracker/media') return { media: [title('mine'), title('other')] };
     const ids = (options?.body.mediaPublicIds ?? []) as string[];
+    if (url === COVERAGE)
+      return {
+        coverage: Object.fromEntries(ids.map((id) => [id, { knownWordPct: known[id], uniqueWordPct: 5 }])),
+        revision: 1,
+      };
     const media = ids.map((id) => [id, { mediaPublicId: id, knownWordPct: known[id], totalRated: 10 }]);
     return { media: Object.fromEntries(media) };
   });
@@ -362,9 +369,10 @@ describe('by the coverage of the reader', () => {
   });
   afterEach(() => {
     userStore().isLoggedIn = false;
-    const { overview, mediaComprehension } = useVocabulary();
+    const { overview, mediaComprehension, mediaCoverage } = useVocabulary();
     overview.value = null;
     mediaComprehension.value = {};
+    mediaCoverage.value = {};
     trackerConnected.value = false;
     vi.stubGlobal('$fetch', plainFetch);
   });
@@ -404,6 +412,32 @@ describe('by the coverage of the reader', () => {
     const [{ query }] = push.mock.calls.at(-1) as [{ query: Record<string, unknown> }];
     expect(query.minCoverage).toBe('90');
     expect(query.cursor).toBeUndefined();
+  });
+
+  test('the bar of each title comes without reading its sentences, and with the titles when they come by it', async () => {
+    for (const view of ['grid', 'list']) {
+      route.query = { view };
+      const wrapper = await render([title('a'), title('b')]);
+      await flushPromises();
+      expect(wrapper.text()).toContain('40%');
+      expect(wrapper.text()).toContain('90%');
+      wrapper.unmount();
+    }
+    expect(personal).toHaveBeenCalledWith(COVERAGE, expect.objectContaining({ body: { mediaPublicIds: ['a', 'b'] } }));
+    expect(personal).not.toHaveBeenCalledWith(ALL_FIGURES, expect.anything());
+
+    personal.mockClear();
+    useVocabulary().mediaCoverage.value = {};
+    route.query = { sort: 'COVERAGE' };
+    pages.undefined = {
+      media: [title('b')],
+      coverage: { b: { knownWordPct: 90, uniqueWordPct: 5 } },
+      pagination: { hasMore: false, cursor: null },
+    };
+    const byIt = await render();
+    await flushPromises();
+    expect(byIt.text()).toContain('90%');
+    expect(personal).not.toHaveBeenCalledWith(COVERAGE, expect.anything());
   });
 
   test('a visitor gets the usual catalogue', async () => {

@@ -77,7 +77,7 @@ const overview = ref<{ enabled: boolean; ankiConfig: { decks_query: string }; fr
   ankiConfig: { decks_query: 'deck:Mining' },
   frequencyBootstrapRank: null,
 });
-vi.stubGlobal('useVocabulary', () => ({ overview, loadOverview: vi.fn(), loadMediaComprehension: vi.fn() }));
+vi.stubGlobal('useVocabulary', () => ({ overview, loadOverview: vi.fn(), loadMediaCoverage: vi.fn() }));
 
 /** The text that they read, once its words are found. */
 const reading = {
