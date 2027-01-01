@@ -3,6 +3,7 @@ import { mdiArrowLeft, mdiClose } from '@mdi/js';
 import { DEFAULT_NEW_PER_DAY, DEFAULT_TEMPLATE } from '@brigadasos/nadeshiko-shared/study';
 import { USUAL_PACE } from '@brigadasos/nadeshiko-shared/studyPace';
 import { CARD_TEMPLATES, type CardTemplateId } from '#shared/utils/cardTemplates';
+import { OUR_DESIGN } from '~/composables/useStudyChoices';
 import type { StudySettings, StudySettingsPatch } from '~/utils/study';
 import { askDay, decksAhead } from '~/utils/studyAhead/day';
 
@@ -20,8 +21,9 @@ const { formatNumber } = useFormat();
 const isPhone = usePhone();
 const { folder, offered, templateOf } = useCardTemplates();
 
-/** Without the designs of the community there is nothing to choose. */
-const steps = ['how', 'decks', 'card', 'pace', ...(offered.length > 0 ? (['design'] as const) : [])] as const;
+/** Without the designs of the community there is nothing to choose, and whoever has ours chose it in the settings. */
+const choosesDesign = offered.length > 0 && props.settings.options.template !== OUR_DESIGN;
+const steps = ['how', 'decks', 'card', 'pace', ...(choosesDesign ? (['design'] as const) : [])] as const;
 type Step = (typeof steps)[number];
 /** On a phone, how it works is told as in a review: one card at a time, each on a screen. */
 const isInThree = (step: Step) => isPhone.value && step === 'how';
@@ -90,7 +92,9 @@ const noteOf = (amount: number) => {
 };
 
 /** The usual one goes first. Ours is among the settings. */
-const templates = [...offered].sort((a, b) => Number(b === DEFAULT_TEMPLATE) - Number(a === DEFAULT_TEMPLATE));
+const templates = (choosesDesign ? [...offered] : []).sort(
+  (a, b) => Number(b === DEFAULT_TEMPLATE) - Number(a === DEFAULT_TEMPLATE),
+);
 /** One that only takes long is shown once it is drawn. */
 const failed = ref<readonly string[]>([]);
 const isFailed = computed(() => failed.value.includes(design.value));
@@ -105,7 +109,7 @@ function next() {
     return;
   }
   const { newPerDay, options } = props.settings;
-  const isOther = offered.length > 0 && design.value !== options.template;
+  const isOther = choosesDesign && design.value !== options.template;
   emit('save', {
     ...(pace.value === newPerDay ? {} : { newPerDay: pace.value }),
     options: { introduced: true, ...(isOther ? { template: design.value } : {}) },

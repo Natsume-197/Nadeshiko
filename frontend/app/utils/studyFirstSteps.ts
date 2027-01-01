@@ -1,2 +1,2 @@
-/** The first steps are put away: nobody sees them, and with this they come back as they were. */
-export const FIRST_STEPS_SHOWN: boolean = false;
+/** Whether whoever begins is offered the first steps. Off, nobody sees them, not even at their address. */
+export const FIRST_STEPS_SHOWN: boolean = true;

@@ -60,7 +60,7 @@ vi.mock('~/utils/studyOffline', async (original) => ({
   ...(await original<typeof import('~/utils/studyOffline')>()),
   keptFor: vi.fn(async () => null),
 }));
-const firstSteps = vi.hoisted(() => ({ shown: false }));
+const firstSteps = vi.hoisted(() => ({ shown: true }));
 vi.mock('~/utils/studyFirstSteps', () => ({
   get FIRST_STEPS_SHOWN() {
     return firstSteps.shown;
@@ -1124,9 +1124,9 @@ describe('the start page', () => {
 });
 
 describe('the first steps', () => {
-  const beginner = () => settings({ options: { introduced: false } as StudySettings['options'] });
+  const beginner = (template = 'senren') =>
+    settings({ options: { introduced: false, template } as StudySettings['options'] });
   beforeEach(() => {
-    firstSteps.shown = true;
     router.push.mockImplementation(({ hash }) => void (route.hash = hash));
     router.replace.mockImplementation(() => void (route.hash = ''));
   });
@@ -1134,11 +1134,11 @@ describe('the first steps', () => {
     router.push.mockReset();
     router.replace.mockReset();
     isPhone.value = false;
-    firstSteps.shown = false;
+    firstSteps.shown = true;
     route.hash = '';
   });
-  async function home(change: Partial<StudySummary> = {}) {
-    saved = beginner();
+  async function home(change: Partial<StudySummary> = {}, template?: string) {
+    saved = beginner(template);
     numbers = summary({ cards: 0, since: null, ...change });
     const page = open(StudyPage);
     await settle();
@@ -1208,6 +1208,17 @@ describe('the first steps', () => {
     expect(isThere(page)).toBe(false);
   });
 
+  test('leave our design to whoever chose it in the settings', async () => {
+    const page = await home({}, 'nadeshiko');
+    await at(page, 'study-first-start').trigger('click');
+    await settle();
+    for (let one = 0; one < 3; one += 1) await next(page);
+    expect([step(page), at(page, 'study-first-next').text()]).toEqual(['pace', 'Done']);
+    await next(page);
+    expect(sent['PATCH /settings']).toEqual({ options: { introduced: true } });
+    expect(saved.options.template).toBe('nadeshiko');
+  });
+
   test('tell how it works one card at a time on a phone', async () => {
     isPhone.value = true;
     const page = await home();
@@ -1243,7 +1254,7 @@ describe('the first steps', () => {
     await at(page, 'study-first-away').trigger('click');
     expect(isThere(page)).toBe(false);
     await settle();
-    expect(saved.options).toMatchObject({ introduced: true, template: 'nadeshiko' });
+    expect(saved.options).toMatchObject({ introduced: true, template: 'senren' });
     closePages();
     const again = open(StudyPage);
     await settle();
