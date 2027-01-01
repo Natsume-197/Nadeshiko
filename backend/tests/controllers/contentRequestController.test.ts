@@ -7,6 +7,7 @@ import {
   ContentRequestVote,
   Media,
   MediaExternalId,
+  Notification,
   ExternalSourceType,
   PatreonConnection,
   Tier,
@@ -114,6 +115,11 @@ async function makePatron(user: User, patreonTierId: string): Promise<void> {
 }
 
 beforeAll(async () => {
+  // The responses do not wait for the notices. Written for real, one can land after its test was rolled back and stay
+  // in the database for the files that come next.
+  Notification.prototype.save = async function (this: Notification) {
+    return this;
+  };
   core = await seedCoreFixtures();
   app = buildApplication({
     rateLimit: false,

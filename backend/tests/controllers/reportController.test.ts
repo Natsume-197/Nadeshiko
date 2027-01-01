@@ -1,5 +1,5 @@
 import { request } from '../helpers/http';
-import { describe, it, expect, beforeAll, beforeEach } from 'vitest';
+import { describe, it, expect, beforeAll, beforeEach, vi } from 'vitest';
 import type { Application, Request, Response, NextFunction } from 'express';
 import { buildApplication } from '@config/application';
 import { UserRoutes, AdminRoutes } from '@config/routes';
@@ -11,6 +11,14 @@ import { Segment } from '@app/models';
 import { ContentRating, SegmentStatus, SegmentStorage } from '@app/models/Segment';
 import { Report, ReportReason, ReportSource, ReportStatus, ReportTargetType } from '@app/models/Report';
 import { setBossInstance } from '@app/workers/pgBossClient';
+import { notify } from '@app/services/notifications/notify';
+
+// The response does not wait for the notice. Written for real, it can land after the test was rolled back and stay in
+// the database for the files that come next.
+vi.mock('@app/services/notifications/notify', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@app/services/notifications/notify')>()),
+  notify: vi.fn(async () => false),
+}));
 
 setupTestSuite();
 
@@ -460,6 +468,13 @@ describe('PATCH /v1/admin/reports/:id', () => {
     const updated = await Report.findOneByOrFail({ id: report.id });
     expect(updated.status).toBe(ReportStatus.FIXED);
     expect(updated.adminNotes).toBe('Confirmed and queued fix');
+
+    await vi.waitFor(() => expect(notify).toHaveBeenCalledOnce());
+    expect(vi.mocked(notify).mock.calls[0]!.slice(0, 3)).toEqual([
+      expect.objectContaining({ id: core.users.regular.id }),
+      'report-resolved',
+      { count: 1 },
+    ]);
   });
 
   it('returns 404 when report does not exist', async () => {
