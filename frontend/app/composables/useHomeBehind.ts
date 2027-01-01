@@ -4,10 +4,14 @@ import { keepHome, readBetweenChanges } from '~/utils/studyChanges';
 import { glanceOf } from '~/utils/studyDecks';
 
 /**
- * The start page, from a review. The server says how it is after each thing that is done there, or taken back, so whoever
- * goes back finds how their cards are now, as in Anki, and nothing changes then.
+ * The start page, from a review. Whoever goes back finds how their cards are now, as in Anki, and nothing changes then. The
+ * server says how it is after what is done there, or taken back, while it `isWanted`: they may be about to go. With each
+ * answer of everybody it was most of its work, for a page that nobody saw.
  */
-export function useHomeBehind({ settings, summary, calendar, readAt, isCurrent }: ReturnType<typeof useStudy>) {
+export function useHomeBehind(
+  { settings, summary, calendar, readAt, isCurrent }: ReturnType<typeof useStudy>,
+  isWanted = () => true,
+) {
   const account = userStore();
   const { cardOrigin } = useRuntimeConfig().public;
   const { state, known, decks } = useKnownAnkiDeck();
@@ -23,12 +27,17 @@ export function useHomeBehind({ settings, summary, calendar, readAt, isCurrent }
     tell(glanceOf(home.summary, decks.value));
     readAt.value = Date.now();
   }
-  onMounted(() => keepHome(show));
+  let isGone = false;
+  onBeforeUnmount(() => {
+    isGone = true;
+  });
+  onMounted(() => keepHome(show, () => isGone || isWanted()));
 
   /** It has all that was done here. */
   const isReady = () => summary.value !== null && isCurrent();
 
-  /** The same once it has. Not every answer can say it: two may go at once, or something else may be changed after it. */
+  /** The same once it has. Not every answer says it: nobody wanted it, two went at once, or something else was changed
+   * after it. */
   async function ready(): Promise<Pick<StudyHome, 'summary'> & { anki: StudyHome['anki'] | null }> {
     const reader = Number(account.userId);
     const home = isReady() ? null : await readBetweenChanges(() => studyApi.home());

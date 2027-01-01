@@ -72,13 +72,13 @@ beforeEach(() => {
 });
 afterEach(() => vi.useRealTimers());
 
-function review() {
+function review(isWanted?: () => boolean) {
   const study = useStudy();
   let behind: ReturnType<typeof useHomeBehind> | undefined;
   const page = mount(
     defineComponent({
       setup() {
-        behind = useHomeBehind(study);
+        behind = useHomeBehind(study, isWanted);
         return () => null;
       },
     }),
@@ -107,6 +107,23 @@ test('each answer that is saved brings how the start page is after it', async ()
   // Nobody has to be asked.
   expect(await ready()).toMatchObject({ summary: { today: { answers: 2 } }, anki: { decks: [{ id: 5 }] } });
   expect(calls).toEqual(['POST study/reviews', 'POST study/reviews']);
+});
+
+test('it is not asked for while nobody wants it, and it is once that page is gone', async () => {
+  let isWanted = false;
+  const { page, isReady } = review(() => isWanted);
+  const isReadyAfterOne = async () => {
+    void answer();
+    await settle(300);
+    return isReady();
+  };
+  expect(await isReadyAfterOne()).toBe(false);
+  isWanted = true;
+  expect(await isReadyAfterOne()).toBe(true);
+  isWanted = false;
+  expect(await isReadyAfterOne()).toBe(false);
+  page.unmount();
+  expect(await isReadyAfterOne()).toBe(true);
 });
 
 test('so does the one that arrives when that page is gone', async () => {

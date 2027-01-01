@@ -74,7 +74,7 @@ const start = useStudy();
 const only = readId(deck) ?? undefined;
 const deckHere = start.summary.value?.decks.find(({ id }) => id === only);
 const rounds = useStudyRounds();
-const behind = useHomeBehind(start);
+const behind = useHomeBehind(start, () => mayGo());
 const session = useStudySession({
   reader,
   locale: () => glossLanguageFor(locale.value),
@@ -442,8 +442,43 @@ watch(isOver, (over) => {
   void router.replace(localePath('/study'));
 });
 
-// Two answers that went at once, to two places, do not have each other. At the end the session asks by itself.
-watch(unsent, (waiting) => waiting === 0 && status.value !== 'waiting' && void behind.ready().catch(() => {}));
+/** With so few cards left, the end is near. */
+const FEW_LEFT = 5;
+/** So long (ms) without another answer, they may be about to leave it there. */
+const PAUSE_MS = 6_000;
+let catchingUp: Promise<void> | null = null;
+/** They may go to the start page now. In the middle of a session it is not worked out at each answer. */
+function mayGo(): boolean {
+  if (catchingUp || status.value !== 'card') return true;
+  const { done, total } = progress.value;
+  return Math.min(total - done, isWrappingUp.value ? session.toWrapUp.value : total) <= FEW_LEFT;
+}
+/** Has the start page ready behind this one, with all that was done here. */
+function catchUp(): Promise<void> {
+  if (behind.isReady()) return Promise.resolve();
+  // What is sent now already asks for it.
+  catchingUp ??= Promise.resolve()
+    .then(session.send)
+    // Without one of the answers it would pass for how everything is now.
+    .then(async () => {
+      if (unsent.value === 0) await behind.ready();
+    })
+    .catch(() => {})
+    .finally(() => {
+      catchingUp = null;
+    });
+  return catchingUp;
+}
+let pause: ReturnType<typeof setTimeout> | undefined;
+onBeforeUnmount(() => clearTimeout(pause));
+watch(unsent, (waiting) => {
+  clearTimeout(pause);
+  // At the end the session asks by itself.
+  if (waiting > 0 || status.value === 'waiting') return;
+  // Two answers that went at once, to two places, do not have each other.
+  if (mayGo()) void catchUp();
+  else pause = setTimeout(catchUp, PAUSE_MS);
+});
 /** They have had enough, and the start page is still to have what they did last. */
 const isGoing = ref(false);
 const isLeaving = computed(() => isOver.value || isGoing.value);
@@ -451,7 +486,8 @@ const isLeaving = computed(() => isOver.value || isGoing.value);
 onBeforeRouteLeave(async ({ path }) => {
   if (path !== localePath('/study') || behind.isReady()) return;
   isGoing.value = true;
-  await patiently(session.send().then(behind.ready).catch(() => {}), session.patience());
+  // What was being read as they pressed the button may be from before their last answer.
+  await patiently(catchUp().then(catchUp), session.patience());
 });
 </script>
 
@@ -470,6 +506,7 @@ onBeforeRouteLeave(async ({ path }) => {
       :round="round"
       :said="said"
       :leaving="isLeaving"
+      @exiting="catchUp"
       @reveal="reveal"
       @answer="answer"
       @undo="undo"

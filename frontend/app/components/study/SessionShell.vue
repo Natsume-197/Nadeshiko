@@ -31,7 +31,8 @@ const props = defineProps<{
   /** Another page is on its way. */
   leaving?: boolean;
 }>();
-const emit = defineEmits<{ reveal: []; answer: [rating: StudyRating]; undo: [] }>();
+/** `exiting`: they are at the button to leave, and have not pressed it yet. */
+const emit = defineEmits<{ reveal: []; answer: [rating: StudyRating]; undo: []; exiting: [] }>();
 
 const { t } = useI18n();
 const { formatNumber } = useFormat();
@@ -126,7 +127,7 @@ onBeforeUnmount(() => {
   <div class="review" :class="[`width-${width}`, { 'is-wide': wide, 'is-framed': framed && hasCard, 'is-compact': compact, 'is-card': hasCard, 'is-between': isBetween }]" data-testid="study-review">
     <h1 class="sr-only">{{ title }}</h1>
     <header class="review__bar">
-      <NuxtLink :to="localePath('/study')" class="review__icon" :aria-label="t('study.review.exit')" :title="t('study.review.exit')" data-testid="study-exit">
+      <NuxtLink :to="localePath('/study')" class="review__icon" :aria-label="t('study.review.exit')" :title="t('study.review.exit')" data-testid="study-exit" @pointerenter="emit('exiting')" @focus="emit('exiting')">
         <UiBaseIcon :path="mdiClose" :size="22" />
       </NuxtLink>
       <div

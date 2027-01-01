@@ -97,7 +97,11 @@ vi.stubGlobal('useState', (key: string, init: () => unknown) => {
 vi.stubGlobal('useStudy', useStudy);
 vi.stubGlobal('useHomeBehind', useHomeBehind);
 vi.stubGlobal('useStudyWaiting', useStudyWaiting);
-vi.stubGlobal('onBeforeRouteLeave', () => {});
+/** What the page does when another one is asked for. */
+let leave: (to: { path: string }) => Promise<void>;
+vi.stubGlobal('onBeforeRouteLeave', (guard: typeof leave) => {
+  leave = guard;
+});
 vi.stubGlobal('useKnownAnkiDeck', useKnownAnkiDeck);
 vi.stubGlobal('useSessionUndo', useSessionUndo);
 vi.stubGlobal('useReviewKeys', useReviewKeys);
@@ -698,5 +702,89 @@ describe('among the words that are studied here', () => {
     await settle(2_000);
     expect([words.saved.length, server.seen.filter(({ path }) => path === '/session')]).toEqual([2, []]);
     expect(router.replace).toHaveBeenCalledExactlyOnceWith('/study');
+  });
+});
+
+describe('the start page behind a session', () => {
+  /** Each time the server worked it out: with an answer, or alone. */
+  const asked = () => [
+    ...(words.bodies['POST /reviews'] ?? []).filter((body) => (body as { home?: boolean }).home).map(() => 'answer'),
+    ...words.calls.filter((call) => call === 'GET ').map(() => 'alone'),
+  ];
+  const doneThere = () => useStudy().summary.value?.today.answers;
+  const know = async () => {
+    await press(' ');
+    await press('3');
+  };
+  beforeEach(async () => {
+    words.queue = due(20);
+    await open(null);
+  });
+
+  test('is not worked out in the middle of it, whatever they answer', async () => {
+    for (let n = 1; n <= 8; n++) {
+      await know();
+      await settle(2_000);
+    }
+    expect([words.saved.length, asked()]).toEqual([8, []]);
+  });
+
+  test('is there after a pause, with all they did', async () => {
+    await know();
+    await know();
+    await settle(8_000);
+    expect([asked(), doneThere()]).toEqual([['alone'], 2]);
+    await settle(60_000);
+    expect(asked()).toHaveLength(1);
+  });
+
+  test('is there when they get to the button to leave, with the answer that was still here', async () => {
+    await know();
+    await at('study-exit').trigger('pointerenter');
+    await settle();
+    expect([asked(), doneThere()]).toEqual([['answer'], 1]);
+    // Nothing is new since.
+    await at('study-exit').trigger('focus');
+    await leave({ path: '/study' });
+    expect(asked()).toHaveLength(1);
+  });
+
+  test('has the last answer when they leave at once, though it was being read without it', async () => {
+    await know();
+    await settle(2_000);
+    words.replies['GET '] = 300;
+    await at('study-exit').trigger('pointerenter');
+    await settle(100);
+    await know();
+    let isGone = false;
+    void leave({ path: '/study' }).then(() => {
+      isGone = true;
+    });
+    await settle(150);
+    expect(isGone).toBe(false);
+    await settle(1_000);
+    expect([isGone, doneThere()]).toEqual([true, 2]);
+  });
+
+  test('does not pass for the one of now without an answer that the server did not take', async () => {
+    words.faults['POST /reviews'] = 500;
+    await know();
+    await at('study-exit').trigger('pointerenter');
+    await settle(1_000);
+    expect(asked()).toEqual([]);
+  });
+
+  test('comes with each of the last answers', async () => {
+    for (let n = 1; n <= 17; n++) {
+      await know();
+      await settle(2_000);
+    }
+    expect([asked(), doneThere()]).toEqual([['answer', 'answer', 'answer'], 17]);
+  });
+
+  test('goes to another page without waiting for it', async () => {
+    await know();
+    await leave({ path: '/search' });
+    expect(asked()).toEqual([]);
   });
 });

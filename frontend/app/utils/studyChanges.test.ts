@@ -141,6 +141,15 @@ describe('something done to a card', () => {
       expect(keep.mock.calls).toEqual([[home, 7]]);
     });
 
+    test('asks for nothing while they do not want it', async () => {
+      keepHome(keep, () => false);
+      const done = deed();
+      expect(going[0]?.body).toEqual({ reader: 7, reviews: [] });
+      going[0]?.arrive({ results: [] });
+      await done;
+      expect(keep).not.toHaveBeenCalled();
+    });
+
     test('brings nothing when the server does not say it, or it fails', async () => {
       const done = deed();
       going[0]?.arrive({ results: [] });

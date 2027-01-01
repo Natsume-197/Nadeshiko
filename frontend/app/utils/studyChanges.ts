@@ -77,25 +77,26 @@ export async function readBetweenChanges<T>(read: () => Promise<T>): Promise<T |
 }
 
 /** Whoever has the start page as it is now, on this page or behind it. */
-let keeper: ((home: StudyHome, reader: number) => void) | null = null;
-export function keepHome(keep: NonNullable<typeof keeper>): void {
-  keeper = keep;
+let keeper: { keep: (home: StudyHome, reader: number) => void; isWanted: () => boolean } | null = null;
+/** `isWanted` tells whether they may be about to see it: working it out is most of what an answer costs the server. */
+export function keepHome(keep: NonNullable<typeof keeper>['keep'], isWanted = () => true): void {
+  keeper = { keep, isWanted };
 }
 
 /**
- * `sendChange` for something done to a card. The server answers with the start page as it is after it, which is so unless
- * another change was on its way or came meanwhile.
+ * `sendChange` for something done to a card. When the start page is wanted, the server answers with it as it is after that,
+ * which is so unless another change was on its way or came meanwhile.
  */
 export async function sendDeed<T>(
   path: string,
   body: { reader: number } & Record<string, unknown>,
   options: Parameters<typeof $fetch>[1] = {},
 ): Promise<T> {
-  const wanted = keeper !== null && onTheWay.size === 0 ? { ...body, home: true } : body;
+  const wanted = keeper?.isWanted() && onTheWay.size === 0 ? { ...body, home: true } : body;
   const sending = sendChange<T & { home?: StudyHome }>(path, { ...options, method: 'POST', body: wanted });
   const before = changes;
   const answer = await sending;
   // The end of this one counts too.
-  if (answer.home && changes === before + 1) keeper?.(answer.home, body.reader);
+  if (answer.home && changes === before + 1) keeper?.keep(answer.home, body.reader);
   return answer;
 }

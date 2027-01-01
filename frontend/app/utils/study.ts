@@ -373,7 +373,8 @@ export const studyApi = {
     sendDeed<{ results: SavedAnswer[] }>(
       `${STUDY_API}/reviews`,
       { reviews, reader },
-      { retry: 0, timeout: TIMEOUT_MS },
+      // It outlives the page, which they may have just closed.
+      { keepalive: true, retry: 0, timeout: TIMEOUT_MS },
     ),
   undo: (clientId: string, reader: number) =>
     sendDeed<{ undone: { key: string; schedule: StudySchedule } | null }>(
