@@ -172,7 +172,6 @@ async function open(deck: AnkiDeckView | null, cards: AnkiDeckCard[] = [], query
         StudySlippingHelp: SlippingHelp,
         LazySearchModalContext: true,
         LazyPlayerAudioPlayer: true,
-        StudyVerdict: { props: ['side'], template: '<i data-testid="verdict">{{ side }}</i>' },
         UiBaseIcon: true,
       },
     },
@@ -242,15 +241,13 @@ describe('a card of Anki', () => {
     expect(at('study-answer-3').exists()).toBe(true);
   });
 
-  test('is turned by a tap and answered by a swipe', async () => {
+  test('is turned by a swipe and answered by another', async () => {
     await review();
-    await say('tap');
+    await say('answer', { side: 'left' });
+    expect(server.answers).toEqual([]);
     expect(at('study-answer-3').exists()).toBe(true);
-    await say('swipe', { side: 'right' });
-    expect(read('verdict')).toBe('right');
     await say('answer', { side: 'right' });
     expect(drawn()?.html).toContain('front 2');
-    expect(read('verdict')).toBe('');
     await settle(2_000);
     expect(server.answers).toMatchObject([{ card: 1, rating: 3 }]);
   });

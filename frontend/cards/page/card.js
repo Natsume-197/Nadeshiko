@@ -73,7 +73,7 @@
   window.bridgeCommand = window.pycmd = (command) => {
     const sound = /^play:([qa]):(\d+)$/.exec(command);
     if (sound) send({ type: 'play', side: sound[1], index: Number(sound[2]) });
-    else if (command === 'ans') send({ type: 'tap' });
+    else if (command === 'ans') send({ type: 'reveal' });
     return false;
   };
 
@@ -139,7 +139,6 @@
   /** What the site calls this page. */
   let name;
   let current = 0;
-  let revealed = false;
   let siteKeys = KEYS;
   /** The reader does not want to answer by dragging. */
   let isStill = false;
@@ -183,7 +182,6 @@
   function show({ turn, html, bodyClass, night, phone, back, isOwn, keys = KEYS, still = false, mouse = false }) {
     current = turn;
     drawnTurn = null;
-    revealed = back;
     siteKeys = keys;
     isStill = still;
     withMouse = mouse;
@@ -231,12 +229,8 @@
   // A card can take the page somewhere else. One that the browser keeps to come back to has not gone.
   addEventListener('pagehide', ({ persisted }) => persisted || send({ type: 'left', name }));
 
-  const PRESSABLE =
-    'a, button, input, select, textarea, label, summary, audio, video, [onclick], [role="button"], .tappable';
   const inPath = (event, selector) =>
     event.composedPath().find((node) => node instanceof Element && node.matches(selector)) ?? null;
-
-  const selecting = () => getSelection()?.isCollapsed === false;
 
   // The site hears nothing of what is done in here, and a card nobody touches may be answered by its clock.
   const TELL_MS = 500;
@@ -252,8 +246,7 @@
       { capture: true, passive: true },
     );
 
-  // A tap or a swipe is read from the finger itself. The click a browser may send after it would land on whatever the
-  // card shows by then.
+  // The click a browser may send after a swipe would land on whatever the card shows by then.
   let echoUntil = 0;
   addEventListener(
     'click',
@@ -280,7 +273,7 @@
       if (/^https?:$/.test(url.protocol)) send({ type: 'link', url: url.href });
       // Old designs do things with a link. Of the browsers, only Safari follows one in a page without an origin.
       else if (url.protocol === 'javascript:') new Function(decodeURIComponent(url.href.slice(11)))();
-    } else if (!event.defaultPrevented && !inPath(event, PRESSABLE) && !selecting()) send({ type: 'tap' });
+    }
   });
 
   const overTheMiddle = () =>
@@ -310,10 +303,10 @@
     true,
   );
 
-  // Swiping answers, as on our own card. The card slides inside its frame, which never moves.
+  // Swiping shows the answer and then gives one, as on our own card. Nothing moves with the finger and a tap does
+  // nothing, as in Anki.
   const DRAG_START_PX = 12;
   const ANSWER_PX = 90;
-  const LONG_PRESS_MS = 500;
   let finger = null;
   const scrollsSideways = (event) =>
     event
@@ -324,16 +317,8 @@
           node.scrollWidth > node.clientWidth + 1 &&
           /auto|scroll/.test(getComputedStyle(node).overflowX),
       );
-  function slide(dx) {
-    document.body.style.transform = dx ? `translateX(${dx}px) rotate(${dx / 40}deg)` : '';
-    document.documentElement.style.overflow = dx ? 'hidden' : '';
-    document.documentElement.style.userSelect = dx ? 'none' : '';
-  }
   function letGo() {
-    if (finger?.dragging) {
-      slide(0);
-      send({ type: 'swipe', side: null });
-    }
+    if (finger?.dragging) document.documentElement.style.userSelect = '';
     finger = null;
   }
   addEventListener('pointerdown', (event) => {
@@ -341,9 +326,9 @@
     const mouse = event.pointerType === 'mouse';
     // Without a drag, a mouse only clicks and selects text, which the browser does.
     if (!event.isPrimary || (mouse && (event.button !== 0 || !withMouse))) return;
-    const { pointerId, clientX, clientY, timeStamp } = event;
-    const still = !revealed || (!mouse && isStill) || scrollsSideways(event);
-    finger = { id: pointerId, x: clientX, y: clientY, at: timeStamp, still, mouse, dragging: false, side: null };
+    const { pointerId, clientX, clientY } = event;
+    const still = (!mouse && isStill) || scrollsSideways(event);
+    finger = { id: pointerId, x: clientX, y: clientY, still, mouse, dragging: false, side: null };
   });
   addEventListener('pointermove', (event) => {
     if (event.pointerId !== finger?.id) return;
@@ -358,18 +343,14 @@
         return;
       }
       finger.dragging = true;
+      document.documentElement.style.userSelect = 'none';
       if (finger.mouse) {
         // It would go on selecting text, and stop telling of itself outside the frame.
         getSelection()?.removeAllRanges();
         document.documentElement.setPointerCapture(event.pointerId);
       }
     }
-    slide(dx);
-    const side = Math.abs(dx) < ANSWER_PX ? null : dx > 0 ? 'right' : 'left';
-    if (side !== finger.side) {
-      finger.side = side;
-      send({ type: 'swipe', side });
-    }
+    finger.side = Math.abs(dx) < ANSWER_PX ? null : dx > 0 ? 'right' : 'left';
   });
   // Within a box of the card that scrolls, the page's `touch-action` does not count and the browser would take the finger.
   addEventListener('touchmove', (event) => finger?.dragging && event.cancelable && event.preventDefault(), {
@@ -377,14 +358,11 @@
   });
   addEventListener('pointerup', (event) => {
     if (event.pointerId !== finger?.id) return;
-    const { dragging, side, at, mouse } = finger;
+    const { dragging, side } = finger;
     letGo();
     if (dragging) {
       touched();
       if (side) send({ type: 'answer', side });
-    } else if (!mouse && event.timeStamp - at < LONG_PRESS_MS && !inPath(event, PRESSABLE) && !selecting()) {
-      touched();
-      send({ type: 'tap' });
     }
   });
   addEventListener('pointercancel', letGo);

@@ -4551,8 +4551,7 @@
       "tooMany": "一天太多了？",
       "spread": "分攤到幾天",
       "change": "變更",
-      "newWaitDay": "待複習的內容降到每日上限以內之前，不會加入新單字",
-      "newWaitFewer": "待複習的內容減少之前，不會加入新單字",
+      "newWait": "複習減少之前，不會有新單字",
       "progress": "已完成 {done} / {all}",
       "more": "再學一些"
     },

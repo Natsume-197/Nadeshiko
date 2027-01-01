@@ -1045,11 +1045,9 @@ describe('the start page', () => {
     const due = { ...counts, due: 200, canWait: 827 };
     const page = await start({ counts: due, newWait: 'day' });
     expect(read(page, 'study-day-note')).toBe('827 more can wait');
-    expect(read(page, 'study-day-new-wait')).toBe(
-      'No new words will be added until your due reviews fit within the daily limit',
-    );
+    expect(read(page, 'study-day-new-wait')).toBe('No new words until your reviews go down');
     const fewer = await start({ counts: due, newWait: 'fewer' });
-    expect(read(fewer, 'study-day-new-wait')).toBe('No new words will be added until you have fewer due reviews');
+    expect(read(fewer, 'study-day-new-wait')).toBe('No new words until your reviews go down');
     // With the reviews of today done, they still wait.
     const done = await start({ counts: { ...counts, canWait: 827 }, newWait: 'day' });
     expect(at(done, 'study-day-new-wait').exists()).toBe(true);

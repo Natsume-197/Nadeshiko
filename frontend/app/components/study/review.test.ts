@@ -14,7 +14,6 @@ import GradeBar from './GradeBar.vue';
 import RestScreen from './RestScreen.vue';
 import ReviewCard from './ReviewCard.vue';
 import Shortcuts from './Shortcuts.vue';
-import Verdict from './Verdict.vue';
 
 vi.mock('~/composables/useMotionPreference', () => ({
   useMotionPreference: () => ({ scrollBehavior: () => 'smooth' }),
@@ -45,7 +44,6 @@ describe('ReviewCard', () => {
       },
       attachTo: document.body,
       global: {
-        components: { StudyVerdict: Verdict },
         stubs: {
           StudyNadeshikoCard: {
             props: ['revealed'],
@@ -66,44 +64,56 @@ describe('ReviewCard', () => {
       bubbles: true,
     });
 
-  test('a tap shows the answer, and only then', async () => {
+  test('a tap does nothing, on either side', async () => {
     const card = render(false);
     await face(card).trigger('click');
-    expect(card.emitted('reveal')).toHaveLength(1);
     await card.setProps({ revealed: true });
     await face(card).trigger('click');
-    expect(card.emitted('reveal')).toHaveLength(1);
+    expect([card.emitted('reveal'), card.emitted('answer')]).toEqual([undefined, undefined]);
     card.unmount();
   });
 
-  test('dragging it says what it will answer, and letting go answers', async () => {
+  test('dragging the front to either side shows the answer, and answers nothing', () => {
+    const card = render(false, { drag: dragOf({ buttons: 2, swipeLeft: 'none' }) });
+    for (const to of [100, 500])
+      for (const [type, x] of [
+        ['pointerdown', 300],
+        ['pointermove', to],
+        ['pointerup', to],
+      ] as const)
+        face(card).element.dispatchEvent(pointer(type, x));
+    expect(card.emitted('reveal')).toHaveLength(2);
+    expect(card.emitted('answer')).toBeUndefined();
+    card.unmount();
+  });
+
+  test('dragging it moves nothing and shows nothing, and letting go answers', async () => {
     const card = render(true);
     face(card).element.dispatchEvent(pointer('pointerdown', 100));
     face(card).element.dispatchEvent(pointer('pointermove', 220));
     await card.vm.$nextTick();
-    expect(card.find('.verdict').text()).toBe('Knew it');
-    expect(face(card).attributes('style')).toContain('translateX(120px)');
+    expect(face(card).attributes('style')).toBeUndefined();
+    expect(card.text()).not.toContain('Knew it');
     face(card).element.dispatchEvent(pointer('pointerup', 220));
     expect(card.emitted('answer')).toEqual([[3]]);
     card.unmount();
   });
 
-  test('each side answers what the reader chose, and one without an answer only comes back', async () => {
+  test('each side answers what the reader chose, and one without an answer does nothing', async () => {
     const card = render(true, { drag: dragOf({ buttons: 4, swipeLeft: 'none', swipeRight: 'easy' }) });
     const drag = async (to: number) => {
       face(card).element.dispatchEvent(pointer('pointerdown', 300));
       face(card).element.dispatchEvent(pointer('pointermove', to));
       await card.vm.$nextTick();
-      const said = card.find('.verdict').exists() ? card.find('.verdict').text() : null;
       face(card).element.dispatchEvent(pointer('pointerup', to));
-      return said;
     };
-    expect([await drag(100), await drag(500)]).toEqual([null, 'Easy']);
+    await drag(100);
+    await drag(500);
     expect(card.emitted('answer')).toEqual([[4]]);
     card.unmount();
   });
 
-  test('dragging it does nothing for whoever turned that off, and a tap goes on showing the answer', async () => {
+  test('dragging it does nothing for whoever turned that off, on either side', async () => {
     const card = render(true, { drag: dragOf({ buttons: 2, swipe: false }) });
     for (const [type, x] of [
       ['pointerdown', 100],
@@ -112,11 +122,15 @@ describe('ReviewCard', () => {
     ] as const)
       face(card).element.dispatchEvent(pointer(type, x));
     await card.vm.$nextTick();
-    expect([card.find('.verdict').exists(), face(card).attributes('style')]).toEqual([false, undefined]);
     expect(card.emitted('answer')).toBeUndefined();
     await card.setProps({ revealed: false });
-    await face(card).trigger('click');
-    expect(card.emitted('reveal')).toHaveLength(1);
+    for (const [type, x] of [
+      ['pointerdown', 100],
+      ['pointermove', 220],
+      ['pointerup', 220],
+    ] as const)
+      face(card).element.dispatchEvent(pointer(type, x));
+    expect(card.emitted('reveal')).toBeUndefined();
     card.unmount();
   });
 
@@ -137,7 +151,6 @@ test('ReviewCard says when the word’s recording starts, so the scene can stop'
     props: { card: studyCard(), revealed: true, look: OPEN_LOOK, playing: true, label: '' },
     global: {
       stubs: {
-        StudyVerdict: true,
         StudyNadeshikoCard: { emits: ['wordPlay'], template: `<button @click="$emit('wordPlay')" />` },
       },
     },

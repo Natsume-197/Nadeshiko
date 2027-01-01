@@ -34,11 +34,11 @@ const emit = defineEmits<{
   ready: [];
   shown: [];
   failed: [reason: 'slow' | 'broken'];
-  tap: [];
+  /** The card has a button of its own for its answer. */
+  reveal: [];
   /** One of the sounds of the question or of the answer. */
   play: [side: 'q' | 'a', index: number];
   key: [pressed: KeyboardEventInit];
-  swipe: [side: 'left' | 'right' | null];
   answer: [side: 'left' | 'right'];
 }>();
 
@@ -211,8 +211,8 @@ function onMessage({ source, data }: MessageEvent<Message>) {
     case 'link':
       openPage(String(data.url));
       break;
-    case 'tap':
-      emit('tap');
+    case 'reveal':
+      emit('reveal');
       break;
     case 'key':
       emit('key', data as KeyboardEventInit);
@@ -220,9 +220,6 @@ function onMessage({ source, data }: MessageEvent<Message>) {
     case 'touch':
       // For whoever listens on the page, like a key.
       frame.value.dispatchEvent(new Event(CARD_TOUCH, { bubbles: true }));
-      break;
-    case 'swipe':
-      emit('swipe', isSide(data.side) ? data.side : null);
       break;
     case 'answer':
       if (isSide(data.side)) emit('answer', data.side);

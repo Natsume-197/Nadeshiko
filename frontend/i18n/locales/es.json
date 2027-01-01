@@ -4551,8 +4551,7 @@
       "tooMany": "¿Son demasiadas para un día?",
       "spread": "Repartirlas",
       "change": "Cambiar",
-      "newWaitDay": "No se añadirán palabras nuevas hasta que tus repasos pendientes quepan en el límite diario",
-      "newWaitFewer": "No se añadirán palabras nuevas hasta que tengas menos repasos pendientes",
+      "newWait": "Sin palabras nuevas hasta que bajen tus repasos",
       "progress": "{done} de {all} hechas",
       "more": "Estudiar más"
     },

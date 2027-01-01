@@ -4,7 +4,7 @@ const SWIPE_ANSWER_PX = 90;
 const SWIPE_START_PX = 12;
 
 /**
- * Drags a card sideways to answer it. A drag never counts as a tap on what lies under the finger, and scrolling up and
+ * A drag sideways on a card answers it. The card stays where it is, as in Anki. A drag never counts as a tap on what lies under the finger, and scrolling up and
  * down stays the browser's.
  */
 export function useCardSwipe(options: {
@@ -12,20 +12,16 @@ export function useCardSwipe(options: {
   enabled: (withMouse: boolean) => boolean;
   onAnswer: (side: 'left' | 'right') => void;
 }) {
-  const offset = ref(0);
   const dragging = ref(false);
+  /** What letting go now would answer. */
+  let side: 'left' | 'right' | null = null;
   let start: { id: number; x: number; y: number } | null = null;
   let justDragged = false;
-
-  const side = computed<'left' | 'right' | null>(() => {
-    if (Math.abs(offset.value) < SWIPE_ANSWER_PX) return null;
-    return offset.value > 0 ? 'right' : 'left';
-  });
 
   function reset() {
     start = null;
     dragging.value = false;
-    offset.value = 0;
+    side = null;
   }
 
   function onPointerdown(event: PointerEvent) {
@@ -51,12 +47,13 @@ export function useCardSwipe(options: {
       if (event.pointerType === 'mouse') getSelection()?.removeAllRanges();
       (event.currentTarget as HTMLElement).setPointerCapture?.(event.pointerId);
     }
-    offset.value = dx;
+    if (Math.abs(dx) < SWIPE_ANSWER_PX) side = null;
+    else side = dx > 0 ? 'right' : 'left';
   }
 
   function onPointerup(event: PointerEvent) {
     if (!start || event.pointerId !== start.id) return;
-    const answered = dragging.value ? side.value : null;
+    const answered = dragging.value ? side : null;
     justDragged = dragging.value;
     reset();
     if (answered) options.onAnswer(answered);
@@ -76,9 +73,7 @@ export function useCardSwipe(options: {
   }
 
   return {
-    offset,
     dragging,
-    side,
     onPointerdown,
     onPointermove,
     onPointerup,

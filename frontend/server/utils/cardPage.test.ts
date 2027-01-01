@@ -304,12 +304,10 @@ describe('what a template keeps', () => {
 });
 
 describe('what the reader does on the card', () => {
-  test('a tap says so, except on something that can be pressed', async () => {
+  test('a click on the card says nothing', async () => {
     await show('<p>text</p><button>more</button><div class="tappable"><i>line</i></div>');
-    for (const selector of ['button', 'i']) find(selector).click();
+    for (const selector of ['button', 'i', 'p']) find(selector).click();
     expect(said).toEqual([]);
-    find('p').click();
-    expect(last('tap')).toEqual({ type: 'tap' });
   });
 
   test('a sound button asks for its sound, and nothing else of Anki does anything', async () => {
@@ -320,7 +318,7 @@ describe('what the reader does on the card', () => {
     pycmd('edit');
     expect(said).toEqual([]);
     pycmd('ans');
-    expect(last('tap')).toEqual({ type: 'tap' });
+    expect(last('reveal')).toEqual({ type: 'reveal' });
   });
 
   test('a link is for the site to open, if it is a web address', async () => {
@@ -402,26 +400,23 @@ test('the site is told that somebody is there, though not of each turn of a whee
 });
 
 describe('a finger on the card', () => {
-  test('a tap needs no click, which Safari does not send, and one that comes after it does nothing', async () => {
+  test('a tap says nothing, nor does the click that comes after it', async () => {
     await show('<p>text</p>');
     point('pointerdown', 100);
     point('pointerup', 103);
-    expect(said).toEqual([{ nadeshikoCard: true, type: 'tap' }]);
     find('p').click();
-    expect(said).toHaveLength(1);
+    expect(said).toEqual([]);
   });
 
-  test('swiping the answer says which side it would go to, and then answers', async () => {
+  test('swiping the answer moves nothing, and answers when the finger is lifted', async () => {
     await show('<p>text</p>', true);
     point('pointerdown', 100);
     point('pointermove', 150);
-    expect(document.body.style.transform).toContain('translateX(50px)');
     point('pointermove', 200);
-    expect(last('swipe')).toEqual({ type: 'swipe', side: 'right' });
+    expect(document.body.style.transform).toBe('');
+    expect(said).toEqual([]);
     point('pointerup', 200);
     expect(last('answer')).toEqual({ type: 'answer', side: 'right' });
-    expect(last('swipe')).toEqual({ type: 'swipe', side: null });
-    expect(document.body.style.transform).toBe('');
   });
 
   test('the browser does not take the finger from a swipe, and scrolls with any other', async () => {
@@ -435,7 +430,7 @@ describe('a finger on the card', () => {
     expect(scrolls()).toBe(true);
   });
 
-  test('a short swipe, scrolling, and the front of the card answer nothing', async () => {
+  test('a short swipe and scrolling answer nothing, and the front is swiped like the back', async () => {
     await show('<p>text</p>', true);
     point('pointerdown', 100);
     point('pointermove', 150);
@@ -443,11 +438,12 @@ describe('a finger on the card', () => {
     point('pointerdown', 100, 100);
     point('pointermove', 120, 200);
     point('pointerup', 220, 200);
+    expect(said).toEqual([]);
     await show('<p>text</p>');
     point('pointerdown', 100);
     point('pointermove', 220);
     point('pointerup', 220);
-    expect(said.filter((message) => message.type === 'answer' || message.type === 'tap')).toEqual([]);
+    expect(last('answer')).toEqual({ type: 'answer', side: 'right' });
   });
 
   test('the mouse drags the card only for whoever wants that, whatever a finger does', async () => {
@@ -470,16 +466,16 @@ describe('a finger on the card', () => {
     expect(last('answer')).toEqual({ type: 'answer', side: 'right' });
   });
 
-  test('nor does any swipe for whoever turned that off, and a tap goes on showing the answer', async () => {
+  test('nor does any swipe for whoever turned that off, on either side', async () => {
     await show('<p>text</p>', true, { still: true });
     point('pointerdown', 100);
     point('pointermove', 220);
-    expect(document.body.style.transform).toBe('');
     point('pointerup', 220);
     expect(said).toEqual([]);
     await show('<p>text</p>', false, { still: true });
     point('pointerdown', 100);
-    point('pointerup', 103);
-    expect(said).toEqual([{ nadeshikoCard: true, type: 'tap' }]);
+    point('pointermove', 220);
+    point('pointerup', 220);
+    expect(said).toEqual([]);
   });
 });

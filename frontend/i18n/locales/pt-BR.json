@@ -4551,8 +4551,7 @@
       "tooMany": "É muita coisa para um dia?",
       "spread": "Distribuir",
       "change": "Mudar",
-      "newWaitDay": "Nenhuma palavra nova será adicionada até que as revisões pendentes caibam no limite diário",
-      "newWaitFewer": "Nenhuma palavra nova será adicionada até que haja menos revisões pendentes",
+      "newWait": "Sem palavras novas até suas revisões diminuírem",
       "progress": "{done} de {all} feitas",
       "more": "Estudar mais"
     },

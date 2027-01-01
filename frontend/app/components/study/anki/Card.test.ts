@@ -34,7 +34,7 @@ const card = (key: string) =>
 const Frame = {
   name: 'CardFrame',
   props: ['src', 'side', 'ahead'],
-  emits: ['shown', 'failed', 'ready', 'tap'],
+  emits: ['shown', 'failed', 'ready', 'reveal'],
   methods: { focus() {}, press() {} },
   template: '<i class="frame" />',
 };

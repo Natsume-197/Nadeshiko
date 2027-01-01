@@ -55,21 +55,22 @@ describe('a swipe', () => {
     expect(answers).toEqual(['right', 'left']);
   });
 
-  test('let go before it counts puts the card back', () => {
+  test('let go before it counts answers nothing', () => {
     drag([
       [100, 300],
       [185, 300],
     ]);
     expect(answers).toEqual([]);
-    expect([swipe.offset.value, swipe.dragging.value]).toEqual([0, false]);
+    expect(swipe.dragging.value).toBe(false);
   });
 
-  test('says which side it would answer while the finger is still down', () => {
-    swipe.onPointerdown(at(100));
-    swipe.onPointermove(at(170));
-    expect([swipe.offset.value, swipe.side.value]).toEqual([70, null]);
-    swipe.onPointermove(at(195));
-    expect([swipe.offset.value, swipe.side.value]).toEqual([95, 'right']);
+  test('that comes back before letting go answers nothing', () => {
+    drag([
+      [100, 300],
+      [220, 300],
+      [130, 300],
+    ]);
+    expect(answers).toEqual([]);
   });
 
   test('that starts up or down is the page scrolling', () => {
@@ -94,7 +95,7 @@ describe('a swipe', () => {
     expect(removeAllRanges).toHaveBeenCalledTimes(1);
     swipe.onPointerdown(at(100, 300, 'mouse', 2, 2));
     swipe.onPointermove(at(250, 300, 'mouse', 2));
-    expect(swipe.offset.value).toBe(0);
+    expect(swipe.dragging.value).toBe(false);
   });
 
   test('with a mouse let go outside the card ends there', () => {
@@ -102,7 +103,7 @@ describe('a swipe', () => {
     swipe.onPointerdown(at(100, 300, 'mouse'));
     swipe.onPointermove(at(250, 300, 'mouse', 0));
     swipe.onPointerup(at(250, 300, 'mouse', 0));
-    expect([answers, swipe.offset.value]).toEqual([[], 0]);
+    expect([answers, swipe.dragging.value]).toEqual([[], false]);
   });
 
   test('is for fingers and pens: a mouse selects text', () => {
@@ -143,7 +144,7 @@ describe('a swipe', () => {
     swipe.onPointercancel();
     swipe.onPointerup(at(250));
     expect(answers).toEqual([]);
-    expect(swipe.offset.value).toBe(0);
+    expect(swipe.dragging.value).toBe(false);
   });
 });
 

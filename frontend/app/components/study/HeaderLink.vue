@@ -1,5 +1,10 @@
 <script setup lang="ts">
-/** The way to the study area in the header of a wide screen, with how long today's cards take. */
+import { mdiCardsOutline } from '@mdi/js';
+
+/** The way to the study area in the header, with how long today's cards take. On a small screen it is a button with an
+ * icon, like the bell beside it. */
+withDefaults(defineProps<{ variant?: 'desktop' | 'mobile' }>(), { variant: 'desktop' });
+
 const { t } = useI18n();
 const { formatNumber } = useFormat();
 const localePath = useLocalePath();
@@ -28,10 +33,11 @@ const title = computed(() => {
     :title="title"
     prefetch-on="interaction"
     class="study-header text-white"
-    :class="{ 'is-done': count === 0 }"
-    data-testid="nav-study"
+    :class="{ 'is-done': count === 0, 'is-button': variant === 'mobile' }"
+    :data-testid="variant === 'mobile' ? 'nav-study-button' : 'nav-study'"
   >
-    <span>{{ t('navbar.buttons.study') }}</span>
+    <UiBaseIcon v-if="variant === 'mobile'" :path="mdiCardsOutline" :size="20" w="w-5" h="h-5" aria-hidden="true" />
+    <span v-else>{{ t('navbar.buttons.study') }}</span>
     <span v-if="count" class="study-header__count">{{ count > 99 ? '99+' : formatNumber(count) }}</span>
   </NuxtLink>
 </template>
@@ -66,5 +72,37 @@ const title = computed(() => {
   line-height: 20px;
   font-variant-numeric: tabular-nums;
   text-align: center;
+}
+
+/* The box is the one of the bell and the menu, and the number goes in it without one of its own. */
+.study-header.is-button {
+  min-width: 36px;
+  height: 36px;
+  justify-content: center;
+  padding-inline: 8px;
+  border-radius: 8px;
+  background: rgb(255 255 255 / 0.1);
+  transition: background-color 150ms;
+}
+
+.study-header.is-button:hover,
+.study-header.is-button:focus-visible {
+  background: rgb(255 255 255 / 0.2);
+  color: #fff;
+}
+
+.is-button .study-header__count {
+  min-width: 0;
+  padding: 0;
+  background: none;
+  font-size: 14px;
+}
+
+/* The name of the site, three buttons and a count of two digits or more only just fit. */
+@media (max-width: 359px) {
+  .study-header.is-button {
+    gap: 4px;
+    padding-inline: 6px;
+  }
 }
 </style>

@@ -6,7 +6,7 @@ import type { CardDrag } from '~/utils/cardDrag';
 import { isAside } from '~/utils/reviewAside';
 import { type CardLook, OPEN_LOOK, type StudyCard } from '~/utils/study';
 
-/** The card on the table: tap it to see the answer, then swipe it, or use the buttons and the keyboard. */
+/** The card on the table: swipe it to see the answer and to give one, or use the buttons and the keyboard. A tap does nothing. */
 const props = defineProps<{
   card: StudyCard;
   revealed: boolean;
@@ -29,11 +29,11 @@ const emit = defineEmits<{
 }>();
 
 const face = ref<HTMLElement | null>(null);
+/** It is done on the card itself, by writing or choosing, and that shows the answer. */
+const isExercise = computed(() => props.card.kanji?.skill === 'writing' || Boolean(props.card.kanji?.kana));
 
 const {
-  offset,
   dragging,
-  side,
   onPointerdown,
   onPointermove,
   onPointerup,
@@ -41,8 +41,11 @@ const {
   onDragstart,
   onClickCapture,
 } = useCardSwipe({
-  enabled: (withMouse) => props.revealed && Boolean(withMouse ? props.drag?.mouse : props.drag?.touch),
+  enabled: (withMouse) =>
+    (props.revealed || !isExercise.value) && Boolean(withMouse ? props.drag?.mouse : props.drag?.touch),
   onAnswer(to) {
+    // On the front, either side shows the answer.
+    if (!props.revealed) return emit('reveal');
     const answer = props.drag?.[to];
     if (answer) emit('answer', answer.rating);
   },
@@ -83,16 +86,14 @@ useMutationObserver(
 </script>
 
 <template>
-  <!-- biome-ignore lint/a11y/useKeyWithClickEvents: a larger target for the "Show answer" button, which keyboards use -->
+  <!-- biome-ignore lint/a11y/useKeyWithClickEvents: it only stops the click that comes after a drag -->
   <article
     ref="face"
     class="review-card"
-    :class="{ 'is-dragging': dragging, 'is-front': !revealed }"
-    :style="offset ? { transform: `translateX(${offset}px) rotate(${offset / 40}deg)` } : undefined"
+    :class="{ 'is-dragging': dragging }"
     tabindex="-1"
     :aria-label="label"
     data-testid="study-card"
-    @click="!revealed && card.kanji?.skill !== 'writing' && !card.kanji?.kana && emit('reveal')"
     @click.capture="onClickCapture"
     @pointerdown="onPointerdown"
     @pointermove="onPointermove"
@@ -131,7 +132,6 @@ useMutationObserver(
       @word-play="emit('wordPlay')"
       @search="(query) => emit('search', query)"
     />
-    <StudyVerdict :side="side" :answer="side && drag?.[side]" />
   </article>
 </template>
 
@@ -152,22 +152,10 @@ useMutationObserver(
   box-shadow: var(--shadow-card);
   outline: none;
   touch-action: pan-y;
-  transition: transform 0.18s ease-out;
   scroll-padding-block: 10px;
 }
 
-.review-card.is-front {
-  cursor: pointer;
-}
-
 .review-card.is-dragging {
-  transition: none;
   user-select: none;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .review-card {
-    transition: none;
-  }
 }
 </style>

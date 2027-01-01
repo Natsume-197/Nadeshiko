@@ -4551,8 +4551,7 @@
       "tooMany": "Too many for one day?",
       "spread": "Spread them out",
       "change": "Change",
-      "newWaitDay": "No new words will be added until your due reviews fit within the daily limit",
-      "newWaitFewer": "No new words will be added until you have fewer due reviews",
+      "newWait": "No new words until your reviews go down",
       "progress": "{done} of {all} done",
       "more": "Study more"
     },

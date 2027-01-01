@@ -4551,8 +4551,7 @@
       "tooMany": "一天太多了？",
       "spread": "分摊到几天",
       "change": "更改",
-      "newWaitDay": "待复习的内容降到每日上限以内之前，不会添加新单词",
-      "newWaitFewer": "待复习的内容减少之前，不会添加新单词",
+      "newWait": "复习减少之前，不会有新单词",
       "progress": "已完成 {done} / {all}",
       "more": "再学一些"
     },

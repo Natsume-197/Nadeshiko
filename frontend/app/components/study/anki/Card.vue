@@ -29,7 +29,6 @@ const emit = defineEmits<{ reveal: []; play: [url: string]; answer: [rating: Stu
 const { t } = useI18n();
 const dark = useIsDark();
 const frame = ref<InstanceType<typeof CardFrame> | null>(null);
-const dragged = ref<'left' | 'right' | null>(null);
 const drawn = ref(false);
 /** How many times a frame has come up. Each one needs the focus again, and one a day has another address. */
 const ups = ref(0);
@@ -95,7 +94,6 @@ const place = () => (props.idle ? null : `${props.card.key}:${props.card.schedul
 watch(
   place,
   (now) => {
-    dragged.value = null;
     finish();
     if (now === null) return;
     const isStopped = unfinished.has(props.card.key);
@@ -115,14 +113,16 @@ watch(
   { flush: 'post' },
 );
 
+/** On the front, either side shows the answer. */
 function answer(to: DragSide) {
+  if (!props.revealed) return emit('reveal');
   const given = props.drag?.[to];
   if (given) emit('answer', given.rating);
 }
 </script>
 
 <template>
-  <CardStage v-show="!idle" :drawn="drawn || trouble === 'stopped'" :side="dragged" :drag="drag" data-testid="anki-deck-card">
+  <CardStage v-show="!idle" :drawn="drawn || trouble === 'stopped'" data-testid="anki-deck-card">
     <CardFrame
       v-if="trouble !== 'stopped'"
       ref="frame"
@@ -140,10 +140,9 @@ function answer(to: DragSide) {
       @ready="ups += 1"
       @shown="shown"
       @failed="(reason) => (trouble = reason)"
-      @tap="!revealed && emit('reveal')"
+      @reveal="!revealed && emit('reveal')"
       @play="play"
       @key="(pressed) => frame?.press(pressed)"
-      @swipe="(to) => (dragged = to)"
       @answer="answer"
     />
   </CardStage>

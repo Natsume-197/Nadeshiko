@@ -27,10 +27,9 @@ const emit = defineEmits<{
   ready: [];
   shown: [];
   failed: [reason: 'text' | 'slow' | 'broken'];
-  tap: [];
+  reveal: [];
   play: [url: string];
   key: [pressed: KeyboardEventInit];
-  swipe: [side: 'left' | 'right' | null];
   answer: [side: 'left' | 'right'];
 }>();
 
@@ -101,10 +100,9 @@ defineExpose({
     @ready="emit('ready')"
     @shown="emit('shown')"
     @failed="(reason) => emit('failed', reason)"
-    @tap="emit('tap')"
+    @reveal="emit('reveal')"
     @play="play"
     @key="(pressed) => emit('key', pressed)"
-    @swipe="(to) => emit('swipe', to)"
     @answer="(to) => emit('answer', to)"
   />
 </template>

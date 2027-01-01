@@ -11,7 +11,6 @@ import { useCardTemplates } from '~/composables/useCardTemplates';
 import { useStudyFace } from '~/composables/useStudyFace';
 import TemplateCard from './TemplateCard.vue';
 import TemplateFrame from './TemplateFrame.vue';
-import Verdict from './Verdict.vue';
 
 const captured: unknown[] = [];
 vi.mock('~/utils/posthogClient', () => ({
@@ -190,15 +189,12 @@ describe('the frame of a template', () => {
     expect(opened).toHaveBeenCalledTimes(2);
     later.mockRestore();
 
-    await say({ type: 'tap' });
+    await say({ type: 'reveal' });
     await say({ type: 'key', key: '3' });
-    await say({ type: 'swipe', side: 'left' });
-    await say({ type: 'swipe', side: 'up' });
     await say({ type: 'answer', side: 'left' });
     await say({ type: 'answer', side: 'up' });
-    expect(wrapper.emitted('tap')).toHaveLength(1);
+    expect(wrapper.emitted('reveal')).toHaveLength(1);
     expect(wrapper.emitted('key')?.[0]).toMatchObject([{ key: '3' }]);
-    expect(wrapper.emitted('swipe')).toEqual([['left'], [null]]);
     expect(wrapper.emitted('answer')).toEqual([['left']]);
     wrapper.unmount();
   });
@@ -273,7 +269,7 @@ describe('the frame of a template', () => {
 describe('a card drawn by a template', () => {
   const pressed = vi.fn();
   const StudyTemplateFrame = {
-    emits: ['ready', 'shown', 'failed', 'tap', 'play', 'key', 'swipe', 'answer'],
+    emits: ['ready', 'shown', 'failed', 'reveal', 'play', 'key', 'answer'],
     template: '<div class="frame" />',
     methods: { focus: vi.fn(), press: pressed },
   };
@@ -292,7 +288,7 @@ describe('a card drawn by a template', () => {
         ours: false,
         'onUpdate:ours': (ours: boolean) => wrapper.setProps({ ours }),
       },
-      global: { components: { StudyVerdict: Verdict }, stubs: { StudyTemplateFrame } },
+      global: { stubs: { StudyTemplateFrame } },
     });
     const frame = wrapper.findComponent(StudyTemplateFrame);
     const say = async (event: string, value?: unknown) => {
@@ -362,14 +358,15 @@ describe('a card drawn by a template', () => {
     wrapper.unmount();
   });
 
-  test('turns with a tap, answers with a swipe and hands its keys to the page', async () => {
+  test('turns with a swipe or its own button, answers with another swipe and hands its keys to the page', async () => {
     const { wrapper, say } = render();
-    await say('tap');
+    await say('reveal');
+    await say('answer', 'left');
+    expect(wrapper.emitted('reveal')).toHaveLength(2);
+    expect(wrapper.emitted('answer')).toBeUndefined();
     await wrapper.setProps({ revealed: true, card: { ...card(1), schedule: reviewSchedule() } });
-    await say('tap');
-    expect(wrapper.emitted('reveal')).toHaveLength(1);
-    await say('swipe', 'left');
-    expect(wrapper.find('.verdict').text()).toBe("Didn't know");
+    await say('reveal');
+    expect(wrapper.emitted('reveal')).toHaveLength(2);
     await say('answer', 'left');
     expect(wrapper.emitted('answer')).toEqual([[1]]);
     await say('key', { key: '3' });

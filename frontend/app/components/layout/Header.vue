@@ -97,14 +97,15 @@ watch(isAuth, () => void vocabularyMoved.check());
                 <div class="flex mr-2 sm:mr-7">
                     <NuxtLink :to="localePath('/')"
                         class="text-lg inline-flex items-center text-center align-middle font-semibold text-white">
-                        <img src="/logo-38d6e06a.webp" class="h-8 mr-3 rounded-semi" :alt="$t('common.logoAlt')" />
+                        <img src="/logo-38d6e06a.webp" class="h-8 mr-3 max-[359px]:mr-2 rounded-semi" :alt="$t('common.logoAlt')" />
                         <span>Nadeshiko</span>
                         <LayoutPlusSign v-if="store.hasPlus" />
                     </NuxtLink>
                 </div>
 
-                <div class="xl:hidden flex items-center gap-2">
+                <div class="xl:hidden flex items-center gap-2 max-[359px]:gap-1">
                     <ClientOnly>
+                        <StudyHeaderLink v-if="isAuth" variant="mobile" />
                         <NotificationsNotificationBell v-if="isAuth" variant="mobile" />
                     </ClientOnly>
                     <button type="button"

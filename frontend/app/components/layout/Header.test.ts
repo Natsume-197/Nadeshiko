@@ -138,8 +138,8 @@ test.each([false, true])(
       ['study', 'navbar.buttons.study'],
       ['reader', 'navbar.buttons.readerShort'],
     ]) {
-      // Once: the header of a small screen has no button of its own for them.
-      const links = wrapper.findAll(`header a[href="/en/${page}"]`);
+      // Once, besides the button that Review has on a small screen.
+      const links = wrapper.findAll(`header a[href="/en/${page}"]:not([data-testid="nav-study-button"])`);
       expect(links).toHaveLength(1);
       expect(links[0]?.text()).toBe(name);
     }
@@ -167,6 +167,27 @@ test('Review shows today’s cards and time, then marks an empty queue as done',
   await nextTick();
   expect(link.attributes('title')).toContain('study.today.allDone');
   expect(link.text()).not.toContain('99+');
+});
+
+test('on a small screen Review is a button before the bell, with its count, for who is signed in', async () => {
+  isLoggedIn.value = true;
+  waiting.value = { due: 9, fresh: 3, minutes: 4 };
+  const wrapper = render();
+  const button = get(wrapper, 'nav-study-button');
+  expect(button.attributes('href')).toBe('/en/study');
+  expect(button.text()).toBe('12');
+  expect(button.attributes('aria-label')).toContain('navbar.buttons.study');
+  const inOrder = '[data-testid="nav-study-button"], notificationsnotificationbell, [data-testid="hamburger-menu"]';
+  const [first, bell, menu] = wrapper.findAll(inOrder);
+  expect(first?.attributes('data-testid')).toBe('nav-study-button');
+  expect(bell?.attributes('variant')).toBe('mobile');
+  expect(menu?.attributes('data-testid')).toBe('hamburger-menu');
+  waiting.value = { due: 0, fresh: 0, minutes: 0 };
+  await nextTick();
+  expect(button.text()).toBe('');
+  isLoggedIn.value = false;
+  await nextTick();
+  expect(has(wrapper, 'nav-study-button')).toBe(false);
 });
 
 describe('what a signed-OUT reader is offered', () => {

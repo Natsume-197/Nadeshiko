@@ -35,7 +35,6 @@ const CHANCES = 2;
 
 const dark = useIsDark();
 const frame = ref<{ focus: () => void; press: (pressed: KeyboardEventInit) => void } | null>(null);
-const side = ref<'left' | 'right' | null>(null);
 const drawn = ref(false);
 const up = ref(false);
 const failures = ref(0);
@@ -58,7 +57,6 @@ const ahead = computed(() => props.next.flatMap((card) => shownScene(card)?.pict
 watch(
   () => [props.card.key, props.card.schedule.reps],
   () => {
-    side.value = null;
     ours.value = !up.value || failures.value >= CHANCES;
   },
 );
@@ -70,14 +68,16 @@ watch(
   { flush: 'post' },
 );
 
+/** On the front, either side shows the answer. */
 function answer(to: DragSide) {
+  if (!props.revealed) return emit('reveal');
   const given = props.drag?.[to];
   if (given) emit('answer', given.rating);
 }
 </script>
 
 <template>
-  <CardStage v-show="!ours && !idle" :drawn="drawn" :side="side" :drag="drag" data-testid="study-template-card">
+  <CardStage v-show="!ours && !idle" :drawn="drawn" data-testid="study-template-card">
     <StudyTemplateFrame
       ref="frame"
       :template="template"
@@ -96,10 +96,9 @@ function answer(to: DragSide) {
       @ready="up = true"
       @shown="shown"
       @failed="fail"
-      @tap="!revealed && emit('reveal')"
+      @reveal="!revealed && emit('reveal')"
       @play="(url) => emit('play', url)"
       @key="(pressed) => frame?.press(pressed)"
-      @swipe="(to) => (side = to)"
       @answer="answer"
     />
   </CardStage>

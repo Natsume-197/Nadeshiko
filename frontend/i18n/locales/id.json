@@ -4551,8 +4551,7 @@
       "tooMany": "Terlalu banyak untuk sehari?",
       "spread": "Bagi rata",
       "change": "Ubah",
-      "newWaitDay": "Tidak ada kata baru yang ditambahkan sampai tinjauanmu muat dalam batas harian",
-      "newWaitFewer": "Tidak ada kata baru yang ditambahkan sampai tinjauanmu berkurang",
+      "newWait": "Tidak ada kata baru sampai tinjauanmu berkurang",
       "progress": "{done} dari {all} selesai",
       "more": "Belajar lagi"
     },

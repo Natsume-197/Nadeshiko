@@ -10,7 +10,6 @@ export interface SideAnswer {
   rating: StudyRating;
   /** The end of the key of its name, in `study.review`. */
   name: 'failed' | 'knew' | 'again' | 'hard' | 'good' | 'easy';
-  tone: 'bad' | 'plain' | 'good';
 }
 export interface CardDrag {
   touch: boolean;
@@ -20,13 +19,13 @@ export interface CardDrag {
 }
 
 const FOUR: Record<Exclude<DragAnswer, 'none'>, SideAnswer> = {
-  again: { rating: 1, name: 'again', tone: 'bad' },
-  hard: { rating: 2, name: 'hard', tone: 'plain' },
-  good: { rating: 3, name: 'good', tone: 'good' },
-  easy: { rating: 4, name: 'easy', tone: 'plain' },
+  again: { rating: 1, name: 'again' },
+  hard: { rating: 2, name: 'hard' },
+  good: { rating: 3, name: 'good' },
+  easy: { rating: 4, name: 'easy' },
 };
-const FAILED: SideAnswer = { rating: RATING_FAILED, name: 'failed', tone: 'bad' };
-const KNEW: SideAnswer = { rating: RATING_KNEW, name: 'knew', tone: 'good' };
+const FAILED: SideAnswer = { rating: RATING_FAILED, name: 'failed' };
+const KNEW: SideAnswer = { rating: RATING_KNEW, name: 'knew' };
 
 /** What can be chosen for a side with these buttons. */
 export const dragChoices = (buttons: 2 | 4): readonly DragAnswer[] =>

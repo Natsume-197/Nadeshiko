@@ -155,12 +155,8 @@ const note = computed(() => {
   if (paces.length > 0) return t('study.today.tooMany');
   return canWait > 0 ? t('study.catchUp.canWait', { count: formatNumber(canWait) }, canWait) : '';
 });
-/** Until when no new words come, said whatever else there is to say. Not while another deck brings its new words. */
-const newWait = computed(() => {
-  const { newWait: until } = props.summary;
-  if (until === null || props.today.fresh > 0) return '';
-  return t(until === 'day' ? 'study.today.newWaitDay' : 'study.today.newWaitFewer');
-});
+/** No new words come for now, said whatever else there is to say. Not while another deck brings its new words. */
+const newWait = computed(() => props.summary.newWait !== null && props.today.fresh === 0);
 
 interface Item {
   id: string;
@@ -236,7 +232,12 @@ useReviewKeys(
 
 <template>
   <StudyHomeDaySkeleton v-if="!isKnown" />
-  <section v-else class="nd-study-box today" aria-labelledby="nd-study-today" data-testid="study-day">
+  <!-- Over the day and not in it: it is about what does not come. -->
+  <p v-if="isKnown && newWait" class="today__wait" data-testid="study-day-new-wait">
+    <UiBaseIcon :path="mdiPauseCircleOutline" w="w-[18px]" h="h-[18px]" size="18" />
+    <span>{{ t('study.today.newWait') }}</span>
+  </p>
+  <section v-if="isKnown" class="nd-study-box today" aria-labelledby="nd-study-today" data-testid="study-day">
     <header class="today__head">
       <h2 id="nd-study-today">{{ t('study.today.title') }}</h2>
       <p v-if="!says">{{ t('study.minutes', { count: minutes }) }}</p>
@@ -263,10 +264,6 @@ useReviewKeys(
             <template #button>{{ t(note && !settings.options.catchUp && !view ? 'study.today.spread' : 'study.today.change') }}</template>
             <StudyMenuItem v-for="item in changes" :key="item.id" :text="item.text" :about="item.about" :data-testid="`study-${item.id}`" @click="item.run()" />
           </StudyMoreMenu>
-        </p>
-        <p v-if="newWait" class="today__wait" data-testid="study-day-new-wait">
-          <UiBaseIcon :path="mdiPauseCircleOutline" w="w-5" h="h-5" size="18" />
-          <span>{{ newWait }}</span>
         </p>
         <p v-if="!isFirst || last" class="today__line today__studied">
           <span v-if="!isFirst" data-testid="study-day-studied">{{ studied }}</span>
@@ -347,13 +344,12 @@ useReviewKeys(
 
 .today__wait {
   display: flex;
-  width: fit-content;
   align-items: flex-start;
   gap: 8px;
-  margin-block: 2px;
-  padding: 7px 14px 7px 10px;
+  padding: 7px 14px;
+  border: 1px solid color-mix(in srgb, #eab308 30%, transparent);
   border-radius: 8px;
-  background: color-mix(in srgb, #eab308 15%, transparent);
+  background: color-mix(in srgb, #eab308 12%, transparent);
   font-size: 13px;
   font-weight: 500;
   line-height: 20px;
@@ -362,6 +358,7 @@ useReviewKeys(
 
 .today__wait :first-child {
   flex-shrink: 0;
+  margin-top: 1px;
   color: var(--study-paused);
 }
 
@@ -478,13 +475,6 @@ useReviewKeys(
     margin-top: 14px;
     font-size: 13px;
     text-align: center;
-  }
-
-  .today__wait {
-    width: auto;
-    grid-column: 1 / -1;
-    margin-block: 16px 0;
-    padding: 10px 14px 10px 12px;
   }
 
   .today__body :deep(.today__go),
