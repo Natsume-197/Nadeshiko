@@ -3,6 +3,7 @@ import { countsEachAnswer } from '@brigadasos/nadeshiko-shared/study';
 import { dailyNew, type StudyCounts } from '@brigadasos/nadeshiko-shared/studyApi';
 import { comesUp } from './cards';
 import { type ByDeck, byDeck, type DeckRow } from './decks';
+import { RATING_RESTART } from './reviews';
 import { extraLeftOf, extraNewOn, newLeftOf, type StudySettings, startOfDay, todayOf } from './settings';
 import { askedInAnki, TAKEN_IN_ANKI } from './theirAnki';
 
@@ -23,6 +24,15 @@ const otherToday = (today: string): string => `EXISTS (
      AND o.suspended_at IS NULL AND o.removed_at IS NULL AND NOT ${askedInAnki('o')}
      AND (o.state = 0 OR o.last_review_at >= ${today}
           OR least(o.due_at, o.last_review_at + o.interval_days * interval '24 hours') < ${today} + interval '23 hours'))`;
+
+/** Whether the answer `r` began a word that went away with its deck, which brings no reviews that the day has to make
+ * room for: its card `c` was taken out, or started over since in another deck. One that was moved to a deck that is there
+ * still counts. */
+const WENT_WITH_DECK = `(
+  EXISTS (SELECT 1 FROM "StudyDeck" d WHERE d.id = COALESCE(r.deck_id, c.deck_id) AND d.removed_at IS NOT NULL)
+  AND (c.removed_at IS NOT NULL
+       OR EXISTS (SELECT 1 FROM "StudyReview" o WHERE o.card_id = r.card_id AND o.rating = ${RATING_RESTART}
+                     AND o.undone_at IS NULL AND o.reviewed_at > r.reviewed_at)))`;
 
 /** The reviews of tomorrow that can be brought forward. Not the ones answered today, which would come round again and
  * again, nor the other card of such a word, nor one that the reader put off with "Not today": by its interval, its day
@@ -51,7 +61,7 @@ const NOTHING = {
   /** Words learned before that were reviewed on this study day, and the answers it took: more, when some were failed. */
   reviewed: 0,
   answered: 0,
-  /** Words met for the first time today. */
+  /** Words met for the first time today, without the ones that went away with their deck. */
   newDone: 0,
   /** Cards answered today that do not come back until another day. */
   finished: 0,
@@ -105,7 +115,7 @@ export async function waitingCards(db: DataSource, userId: number, settings: Stu
       `SELECT COALESCE(r.deck_id, c.deck_id) AS deck,
               count(DISTINCT card_id) FILTER (WHERE state_before = 2)::int AS reviewed,
               count(*) FILTER (WHERE state_before IN (2, 3))::int AS answered,
-              count(DISTINCT card_id) FILTER (WHERE state_before = 0)::int AS "newDone"
+              count(DISTINCT card_id) FILTER (WHERE state_before = 0 AND NOT ${WENT_WITH_DECK})::int AS "newDone"
          ${answers}
         GROUP BY COALESCE(r.deck_id, c.deck_id)`,
       [userId, days[0]],

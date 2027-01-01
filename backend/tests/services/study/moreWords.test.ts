@@ -158,24 +158,35 @@ describe('the amount of a day', () => {
 });
 
 describe('a new deck', () => {
-  it('does not give the day again after another one with extra words is deleted', async () => {
+  it('has the whole day when the words begun today went away with their deck, and not once that is taken back', async () => {
     const deck = await learnFrom('A', 'jlpt-n5');
     await study(deck, LIMIT);
-    expect(await fresh()).toEqual({ A: 0 });
     await askFor(20);
-    expect(await fresh()).toEqual({ A: 20 });
     await study(deck, 6);
     expect(await fresh()).toEqual({ A: 14 });
 
     await remove(deck);
     const other = await learnFrom('New', 'jlpt-n4');
-    expect(await fresh()).toEqual({ New: 0 });
-    expect(await summary()).toMatchObject({ counts: { newLeft: 0, newDone: 16 }, more: true });
-    // What is asked for comes whole, whatever the one that is gone had taken.
-    await askFor(5);
-    expect(await fresh()).toEqual({ New: 5 });
-    expect((await next()).cards).toHaveLength(5);
-    expect((await next(other)).cards).toHaveLength(5);
+    expect(await fresh()).toEqual({ New: LIMIT });
+    expect(await summary()).toMatchObject({ counts: { newLeft: LIMIT, newDone: 0 }, today: { words: 16 } });
+    expect((await next(other)).cards).toHaveLength(LIMIT);
+    await study(other, 4);
+    expect(await fresh()).toEqual({ New: LIMIT - 4 });
+
+    await restoreDeck(TestDataSource, reader.id, deck, null);
+    // Its extra words are back too: 30 in all, with these 20 begun.
+    expect(await summary()).toMatchObject({ counts: { newLeft: 10, newDone: 20 } });
+  });
+
+  it('counts once the words that it begins again', async () => {
+    const deck = await learnFrom('A', 'jlpt-n5');
+    await study(deck, LIMIT);
+    await remove(deck);
+    const other = await learnFrom('New', 'jlpt-n5');
+    now += 60_000;
+    await study(other, 3);
+    expect(await fresh()).toEqual({ New: LIMIT - 3 });
+    expect(await summary()).toMatchObject({ counts: { newDone: 3 } });
   });
 
   it('adds nothing to the day', async () => {
