@@ -1,6 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest';
-import type { ModelTitle, SaidWordChange, SaidWordsOfTitle } from '@brigadasos/nadeshiko-shared/saidWords';
+import type {
+  ModelTitle,
+  ModelVersion,
+  SaidWordChange,
+  SaidWordsOfTitle,
+} from '@brigadasos/nadeshiko-shared/saidWords';
 import type { User } from '@app/models';
+import { WordModelCounts1802800000000 } from '../../db/migrations/1802800000000-word-model-counts';
 import { seedCoreFixtures } from '../fixtures/core';
 import { request } from '../helpers/http';
 import { useRawQueriesAgainstTestDb } from '../helpers/rawQuery';
@@ -27,7 +33,7 @@ import {
   saveReading,
   titleToPublish,
 } from '@app/services/admin/modelReading';
-import { stopTitles, takeLessons } from '@app/services/admin/modelTitles';
+import { countChanges, stopTitles, takeLessons } from '@app/services/admin/modelTitles';
 import { loadSaidWords } from '@app/services/search/segmentDocument/saidWords';
 import { AppDataSource } from '@config/database';
 import { client } from '@config/elasticsearch';
@@ -347,6 +353,86 @@ describe('the titles', () => {
 
     await TestDataSource.query(`UPDATE "WordModelTitle" SET version = 'v0' WHERE media_id = $1`, [title.media.id]);
     expect(await one()).toMatchObject({ state: 'unread' });
+  });
+
+  describe('have kept with them how much was found', () => {
+    const kept = async () => {
+      const { body } = await titles();
+      const versions = body.versions.map(({ version, changes, doubts }: ModelVersion) => [version, changes, doubts]);
+      return { changes: body.titles[0]?.changes, versions };
+    };
+
+    it('as their page tells it, after each reading and each decision', async () => {
+      expect(await kept()).toEqual({ changes: 1, versions: [['v1', 1, 1]] });
+      await choose({ to: 'v1', places: [at(2)] });
+      await choose({ to: 'before', places: [at(0)] });
+      expect((await list()).body.changes).toHaveLength(3);
+      // What a version said stays the same whatever an admin decides.
+      expect(await kept()).toEqual({ changes: 3, versions: [['v1', 1, 1]] });
+
+      const withV0 = (...found: number[]) => ({
+        changes: 3,
+        versions: [
+          ['v1', 1, 1],
+          ['v0', ...found],
+        ],
+      });
+      await compare('v0', [found(0, A_NAME), found(1, A_NAME), found(2, NOT_SURE)]);
+      expect(await kept()).toEqual(withV0(1, 1));
+      await compare('v0', []);
+      expect(await kept()).toEqual(withV0(0, 0));
+    });
+
+    it('and not what is in a hidden sentence, once the figures of the title are refreshed', async () => {
+      await choose({ to: 'v1', places: [at(2)] });
+      expect(await kept()).toMatchObject({ changes: 2 });
+      await TestDataSource.query(`UPDATE "Segment" SET status = 'HIDDEN' WHERE id = $1`, [segments[2]?.id]);
+      await countChanges(TestDataSource, title.media.id);
+      expect((await list()).body.changes).toHaveLength(1);
+      expect(await kept()).toMatchObject({ changes: 1 });
+    });
+
+    it('without getting in the way of a reading that is being kept', async () => {
+      await TestDataSource.transaction('REPEATABLE READ', async (tx) => {
+        await tx.query('SELECT 1 FROM "WordModelTitle"');
+        await countChanges(TestDataSource, title.media.id);
+        await saveReading(tx, title.media.id, 'v1', [found(0, A_NAME), found(2, { ...NOT_SURE, sure: 0.999 })]);
+      });
+      expect(await kept()).toEqual({ changes: 2, versions: [['v1', 2, 0]] });
+    });
+
+    it('so the list does not go through every word of every title', async () => {
+      await TestDataSource.query('UPDATE "WordModelTitle" SET changes = 7 WHERE media_id = $1', [title.media.id]);
+      await TestDataSource.query('UPDATE "WordModelReading" SET changes = 8, doubts = 9 WHERE media_id = $1', [
+        title.media.id,
+      ]);
+      expect(await kept()).toEqual({ changes: 7, versions: [['v1', 8, 9]] });
+    });
+
+    it('also what was found before it was kept', async () => {
+      await compare('v0', [found(0, A_NAME)]);
+      await choose({ to: 'v1', places: [at(2)] });
+      const before = await kept();
+      expect(before).toEqual({
+        changes: 2,
+        versions: [
+          ['v1', 1, 1],
+          ['v0', 1, 0],
+        ],
+      });
+
+      const migration = new WordModelCounts1802800000000();
+      const runner = TestDataSource.createQueryRunner();
+      try {
+        await runner.startTransaction();
+        await migration.down(runner);
+        await migration.up(runner);
+        await runner.commitTransaction();
+      } finally {
+        await runner.release();
+      }
+      expect(await kept()).toEqual(before);
+    });
   });
 
   it('are only for admins', async () => {

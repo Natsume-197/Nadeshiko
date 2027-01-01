@@ -6,7 +6,7 @@ import { type FoundSaidWord, replaceSaidWords } from '@app/services/search/segme
 import { SegmentIndexer } from '@app/services/search/segmentDocument/SegmentIndexer';
 import { client, INDEX_NAME } from '@config/elasticsearch';
 import { describeWords, digest, type Prompt, prompts, type PromptWord } from './modelPrompts';
-import { MODEL_VERSION, startRun, SURE } from './modelTitles';
+import { countChanges, MODEL_VERSION, startRun, SURE } from './modelTitles';
 
 /** What our model finds in a title: asked in batches, kept, and then sent to search. */
 
@@ -87,10 +87,16 @@ export async function keepAnswers(
       ],
     );
   }
+  // The same change in several sentences is one, as in the page of the title.
   await tx.query(
-    `INSERT INTO "WordModelReading" (media_id, version, digest) VALUES ($1, $2, $3)
-     ON CONFLICT (media_id, version) DO UPDATE SET digest = EXCLUDED.digest, read_at = now()`,
-    [mediaId, version, await digest(tx, mediaId)],
+    `INSERT INTO "WordModelReading" (media_id, version, digest, changes, doubts)
+     SELECT $1::int, $2::text, $3, count(*) FILTER (WHERE is_sure), count(*) FILTER (WHERE NOT is_sure)
+       FROM (SELECT DISTINCT a.surface, a.before_id, a.word_id, a.is_name, a.sure >= $4::real AS is_sure
+               FROM "SegmentWordAnswer" a JOIN "Segment" s ON s.id = a.segment_id
+              WHERE s.media_id = $1::int AND a.version = $2::text AND s.status = 'ACTIVE') a
+     ON CONFLICT (media_id, version) DO UPDATE
+       SET digest = EXCLUDED.digest, changes = EXCLUDED.changes, doubts = EXCLUDED.doubts, read_at = now()`,
+    [mediaId, version, await digest(tx, mediaId), SURE],
   );
 }
 
@@ -127,6 +133,7 @@ export async function saveReading(
        to_index = EXCLUDED.to_index, digest = NULL, ticket = NULL, problem = NULL, total = 0, done = 0`,
     [mediaId, version, touched],
   );
+  await countChanges(tx, mediaId);
   await tx.query('DELETE FROM "WordModelBatch" WHERE media_id = $1', [mediaId]);
 }
 

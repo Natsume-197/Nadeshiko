@@ -64,6 +64,7 @@ const { setBossInstance } = await import('@app/workers/pgBossClient');
 const { STUDY_MEMORY_QUEUE } = await import('@app/workers/queueNames');
 const { runStudyFit, STUDY_MEMORY_QUEUE_OPTIONS } = await import('@app/workers/studyMemoryQueue');
 const { readTitles } = await import('@app/services/admin/modelReader');
+const { countChanges } = await import('@app/services/admin/modelTitles');
 const { resetWordAttributionLookup } = await import('@app/services/search/segmentDocument/wordAttributionLookup');
 
 const stopping = new AbortController();
@@ -125,6 +126,8 @@ await boss.work<EpisodeFiguresJobData>(MEDIA_EPISODE_FIGURES_QUEUE, { batchSize:
       );
     } else if (data.mediaId !== undefined) {
       await refreshEpisodeFigures(AppDataSource, data.mediaId);
+      // One of its sentences may be hidden now, and what the model changed in it does not count.
+      await countChanges(AppDataSource, data.mediaId);
       const { failed } = await refreshStoredFigures(AppDataSource, data.mediaId);
       if (failed > 0) throw new Error(`${failed} stored figure(s) of title ${data.mediaId} could not be refreshed`);
       logger.info({ jobId: job?.id, reason: data.reason, mediaId: data.mediaId }, 'title figures refreshed');

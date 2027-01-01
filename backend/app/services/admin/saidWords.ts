@@ -12,7 +12,7 @@ import { BY_HAND } from '@app/services/search/segmentDocument/saidWords';
 import { SegmentIndexer } from '@app/services/search/segmentDocument/SegmentIndexer';
 import { forgetShowWords } from '@app/services/study/sources';
 import { requestEpisodeFiguresRefresh } from '@app/workers/episodeFiguresQueue';
-import { DOUBTS, SURE } from './modelTitles';
+import { countChanges, SURE } from './modelTitles';
 
 /** What our model changed in the words of a title (`SegmentSaidWord`), what it doubts and what another version of it says
  * (`SegmentWordAnswer`), for an admin to look through and put right. */
@@ -36,7 +36,8 @@ interface DifferenceRow extends Said {
   otherIsDoubt: boolean;
 }
 
-/** The same change in several sentences is one. The ones in more sentences come first, and then the surest. */
+/** The same change in several sentences is one. The ones in more sentences come first, and then the surest. A doubt is what the
+ * version in use was not sure of and no admin has decided. */
 export async function listSaidWords(
   db: Pick<DataSource, 'query'>,
   mediaId: number,
@@ -58,12 +59,16 @@ export async function listSaidWords(
               w.source = $2 AS "byHand", ${sentences}
          FROM (SELECT false AS is_doubt, segment_id, start, surface, before_id, word_id, is_name, sure, source FROM "SegmentSaidWord"
                UNION ALL
-               SELECT true, segment_id, start, surface, before_id, word_id, is_name, sure, version FROM (${DOUBTS}) d) w
+               SELECT true, a.segment_id, a.start, a.surface, a.before_id, a.word_id, a.is_name, a.sure, a.version
+                 FROM "SegmentWordAnswer" a
+                WHERE a.sure < $3::real AND a.version = (SELECT version FROM "WordModelTitle" WHERE media_id = $1)
+                  AND NOT EXISTS (SELECT FROM "SegmentSaidWord" h
+                                   WHERE h.segment_id = a.segment_id AND h.start = a.start AND h.source = $2)) w
          JOIN "Segment" s ON s.id = w.segment_id
         WHERE s.media_id = $1 AND s.status = 'ACTIVE'
         GROUP BY 1, 2, 3, 4, 5, 6
         ORDER BY count(*) DESC, max(w.sure) DESC NULLS LAST, w.surface, 4`,
-        [mediaId, BY_HAND],
+        [mediaId, BY_HAND, SURE],
       ),
     ],
   );
@@ -194,6 +199,7 @@ export async function chooseSaidWord(
       BY_HAND,
     ],
   );
+  await countChanges(db, mediaId);
   const ids = [...new Set(kept.map(({ id }) => id))];
   for (let start = 0; start < ids.length; start += INDEX_BATCH) {
     const segments = await Segment.find({ where: { id: In(ids.slice(start, start + INDEX_BATCH)) } });

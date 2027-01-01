@@ -26,15 +26,6 @@ export const SURE = 0.997;
 /** The PostgreSQL lock that whoever reads the titles holds. */
 export const MODEL_LOCK = 18_260_523;
 
-/** What the version in use doubts in each title and no admin has decided. */
-export const DOUBTS = `
-  SELECT s.media_id, a.* FROM "SegmentWordAnswer" a
-    JOIN "Segment" s ON s.id = a.segment_id
-    JOIN "WordModelTitle" t ON t.media_id = s.media_id AND t.version = a.version
-   WHERE a.sure < ${SURE}::real AND s.status = 'ACTIVE'
-     AND NOT EXISTS (SELECT FROM "SegmentSaidWord" w
-                      WHERE w.segment_id = a.segment_id AND w.start = a.start AND w.source = '${BY_HAND}')`;
-
 const IN_QUEUE = `'queued', 'reading', 'indexing'`;
 
 /** Of a title `m` and what is known of its reading, `t`: it is new, it has new sentences, or another version read it. */
@@ -45,27 +36,34 @@ const HAS_WORDS = `EXISTS (
 /** It is being read, could not be read, or was read just now. */
 const MOVES = `(t.status IN ('reading', 'indexing', 'failed') OR t.done > 0 OR t.read_at > now() - interval '1 minute')`;
 
+/** Keeps with a title how many changes it has, as many as the rows of its page. The list tells it of every title: to count them all
+ * there took longer than the site waits for an answer. */
+export async function countChanges(db: Db, mediaId: number): Promise<void> {
+  // The row is left alone when the number is the same: a reading that is going on cannot be kept if somebody else writes in it.
+  await db.query(
+    `UPDATE "WordModelTitle" t SET changes = c.n
+       FROM (SELECT count(DISTINCT (w.surface, w.before_id, w.word_id, w.is_name, w.source = $2))::int AS n
+               FROM "SegmentSaidWord" w JOIN "Segment" s ON s.id = w.segment_id
+              WHERE s.media_id = $1 AND s.status = 'ACTIVE') c
+      WHERE t.media_id = $1 AND t.changes <> c.n`,
+    [mediaId, BY_HAND],
+  );
+}
+
 /** The titles that have sentences to read. With `isMoving`, only the ones that are being read, or were just now. */
 async function listTitles(db: Db, isMoving = false): Promise<ModelTitle[]> {
   const rows: Array<Omit<ModelTitle, 'coverUrl'> & Pick<Media, 'storage' | 'storageBasePath'>> = await db.query(
-    `WITH titles AS (
-       SELECT m.id, m.public_id AS "publicId", coalesce(nullif(m.english_name, ''), m.romaji_name) AS title,
-              m.japanese_name AS japanese, m.storage, m.storage_base_path AS "storageBasePath", m.num_segments AS sentences,
-              CASE WHEN t.status IN ('reading', 'indexing') OR t.done > 0 AND t.status = 'queued' THEN 'reading'
-                   WHEN t.status = 'queued' THEN 'waiting'
-                   WHEN t.status = 'failed' THEN 'failed'
-                   WHEN t.status = 'unread' OR ${IS_UNREAD} THEN 'unread'
-                   ELSE 'read' END AS state,
-              CASE WHEN t.status = 'indexing' THEN 1 WHEN t.total > 0 THEN t.done::real / t.total ELSE 0 END AS progress
-         FROM "Media" m LEFT JOIN "WordModelTitle" t ON t.media_id = m.id
-        WHERE ${isMoving ? MOVES : HAS_WORDS}),
-          changes AS (
-       SELECT s.media_id, count(DISTINCT (w.surface, w.before_id, w.word_id, w.is_name, w.source = $1))::int AS n
-         FROM "SegmentSaidWord" w JOIN "Segment" s ON s.id = w.segment_id
-        WHERE s.status = 'ACTIVE' ${isMoving ? 'AND s.media_id = ANY(ARRAY(SELECT id FROM titles))' : ''} GROUP BY 1)
-     SELECT t."publicId", title, japanese, storage, "storageBasePath", sentences, state, progress, coalesce(c.n, 0) AS changes
-       FROM titles t LEFT JOIN changes c ON c.media_id = t.id ORDER BY title, "publicId"`,
-    [BY_HAND],
+    `SELECT m.public_id AS "publicId", coalesce(nullif(m.english_name, ''), m.romaji_name) AS title,
+            m.japanese_name AS japanese, m.storage, m.storage_base_path AS "storageBasePath", m.num_segments AS sentences,
+            CASE WHEN t.status IN ('reading', 'indexing') OR t.done > 0 AND t.status = 'queued' THEN 'reading'
+                 WHEN t.status = 'queued' THEN 'waiting'
+                 WHEN t.status = 'failed' THEN 'failed'
+                 WHEN t.status = 'unread' OR ${IS_UNREAD} THEN 'unread'
+                 ELSE 'read' END AS state,
+            CASE WHEN t.status = 'indexing' THEN 1 WHEN t.total > 0 THEN t.done::real / t.total ELSE 0 END AS progress,
+            coalesce(t.changes, 0) AS changes
+       FROM "Media" m LEFT JOIN "WordModelTitle" t ON t.media_id = m.id
+      WHERE ${isMoving ? MOVES : HAS_WORDS} ORDER BY title, "publicId"`,
   );
   return rows.map(({ storage, storageBasePath, ...title }) => ({
     ...title,
@@ -81,12 +79,9 @@ const DECIDED = `
 /** What each version has said in the titles that it read, and how much of it agrees with what an admin decided. */
 async function listVersions(db: Db): Promise<ModelVersion[]> {
   return db.query(
-    `WITH read AS (SELECT version, count(*)::int AS titles FROM "WordModelReading" GROUP BY 1),
-          said AS (
-       SELECT version, count(*) FILTER (WHERE is_sure)::int AS changes, count(*) FILTER (WHERE NOT is_sure)::int AS doubts
-         FROM (SELECT DISTINCT a.version, s.media_id, a.surface, a.before_id, a.word_id, a.is_name, a.sure >= $1::real AS is_sure
-                 FROM "SegmentWordAnswer" a JOIN "Segment" s ON s.id = a.segment_id WHERE s.status = 'ACTIVE') a
-        GROUP BY 1),
+    `WITH read AS (
+       SELECT version, count(*)::int AS titles, sum(changes)::int AS changes, sum(doubts)::int AS doubts
+         FROM "WordModelReading" GROUP BY 1),
           judged AS (
        SELECT r.version, count(*)::int AS judged,
               count(*) FILTER (WHERE d.is_name = coalesce(a.is_name, false)
@@ -96,11 +91,10 @@ async function listVersions(db: Db): Promise<ModelVersion[]> {
               AND (d.taught IS NULL OR substr(r.version, 2)::int < substr(d.taught, 2)::int)
          LEFT JOIN "SegmentWordAnswer" a ON a.segment_id = d.segment_id AND a.start = d.start AND a.version = r.version
         GROUP BY 1)
-     SELECT read.version, read.version = $2 AS "isInUse", read.titles, coalesce(changes, 0) AS changes, coalesce(doubts, 0) AS doubts,
-            coalesce(judged, 0) AS judged, coalesce("right", 0) AS "right"
-       FROM read LEFT JOIN said USING (version) LEFT JOIN judged USING (version)
-      ORDER BY substr(read.version, 2)::int DESC`,
-    [SURE, MODEL_VERSION],
+     SELECT version, version = $1 AS "isInUse", titles, changes, doubts, coalesce(judged, 0) AS judged, coalesce("right", 0) AS "right"
+       FROM read LEFT JOIN judged USING (version)
+      ORDER BY substr(version, 2)::int DESC`,
+    [MODEL_VERSION],
   );
 }
 
