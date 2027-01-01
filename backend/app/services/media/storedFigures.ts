@@ -1,9 +1,10 @@
 import type { DataSource } from 'typeorm';
 import { logger } from '@config/log';
+import { pendingSentences, storeSentences } from '@app/services/study/showSentences';
 import { countTitleKanji } from './countTitleKanji';
 import { episodeWords, topWordIds, type EpisodeWords } from './episodePrep';
 import { grammarCounts } from './grammarCounts';
-import { episodeMinutes, loadEpisodeTimeline, loadTitleCorpus, titleInsights } from './titleInsights';
+import { episodeMinutes, loadEpisodeTimeline, loadTitleCorpus, titleInsights, type TitleCorpus } from './titleInsights';
 import { titleWords, type TitleWords } from './titleWords';
 
 /**
@@ -23,8 +24,9 @@ export interface StoredFigureKind<T> {
   version: number;
   /** What else the figures are built from; a row built against another key is out of date. */
   inputs: (ds: DataSource) => Promise<string>;
-  /** The figures, or null when there is nothing to show (no such episode, or an incomplete answer). */
-  build: (ds: DataSource, mediaId: number, part: string) => Promise<T | null>;
+  /** The figures, or null when there is nothing to show (no such episode, or an incomplete answer). `corpus` reads the
+   * sentences of the title. */
+  build: (ds: DataSource, mediaId: number, part: string, corpus: () => Promise<TitleCorpus>) => Promise<T | null>;
 }
 
 export interface GrammarFigures {
@@ -37,7 +39,7 @@ export interface GrammarFigures {
 const STAMP_TTL_MS = 5 * 60 * 1000;
 const stamps = new Map<string, { at: number; value: string }>();
 
-async function stamp(ds: DataSource, name: string, sql: string): Promise<string> {
+async function stamp(ds: Pick<DataSource, 'query'>, name: string, sql: string): Promise<string> {
   const memo = stamps.get(name);
   if (memo && Date.now() - memo.at < STAMP_TTL_MS) return memo.value;
   const [row]: Array<{ at: Date | null }> = await ds.query(sql);
@@ -48,8 +50,9 @@ async function stamp(ds: DataSource, name: string, sql: string): Promise<string>
 
 const grammarStamp = (ds: DataSource) =>
   stamp(ds, 'grammar', `SELECT built_at AS at FROM "DerivedData" WHERE name = 'grammar'`);
-const dictionaryStamp = (ds: DataSource) => stamp(ds, 'dictionary', 'SELECT max(imported_at) AS at FROM dict.source');
-const frequencyKey = async (ds: DataSource) => (await topWordIds(ds)).key;
+export const dictionaryStamp = (ds: Pick<DataSource, 'query'>) =>
+  stamp(ds, 'dictionary', 'SELECT max(imported_at) AS at FROM dict.source');
+export const frequencyKey = async (ds: Pick<DataSource, 'query'>) => (await topWordIds(ds)).key;
 
 /** The reference reader of the anonymous figures: someone who knows the 1,000 most frequent words. */
 async function referenceWords(ds: DataSource): Promise<Set<number>> {
@@ -86,8 +89,7 @@ export const REFERENCE_INSIGHTS: StoredFigureKind<Awaited<ReturnType<typeof titl
   kind: 'reference-insights',
   version: 1,
   inputs: frequencyKey,
-  build: async (ds, mediaId) =>
-    titleInsights(mediaId, await referenceWords(ds), new Set(), () => loadTitleCorpus(mediaId)),
+  build: async (ds, mediaId, _part, corpus) => titleInsights(mediaId, await referenceWords(ds), new Set(), corpus),
 };
 
 /** The title's words, to know how much of it each reader understands (`catalogCoverage.ts`). */
@@ -155,9 +157,10 @@ export async function storeFigures<T>(
   def: StoredFigureKind<T>,
   mediaId: number,
   part = '',
+  corpus: () => Promise<TitleCorpus> = () => loadTitleCorpus(mediaId),
 ): Promise<T | null> {
   const key = await keyOf(ds, def);
-  const data = await def.build(ds, mediaId, part);
+  const data = await def.build(ds, mediaId, part, corpus);
   if (data === null) {
     await ds.query('DELETE FROM "MediaStoredFigures" WHERE media_id = $1 AND kind = $2 AND part = $3', [
       mediaId,
@@ -177,8 +180,8 @@ export async function storeFigures<T>(
 }
 
 /**
- * Rebuild a title's stored figures: the title-wide ones, and every episode row someone already opened. A row that
- * fails is logged and left as it was; the count of failures is returned.
+ * Rebuild a title's stored figures: the title-wide ones, every episode row someone already opened, and its packed
+ * sentences (`showSentences.ts`). A row that fails is logged and left as it was; the count of failures is returned.
  */
 export async function refreshStoredFigures(ds: DataSource, mediaId: number): Promise<{ failed: number }> {
   const rows: Array<{ kind: string; part: string }> = await ds.query(
@@ -193,20 +196,29 @@ export async function refreshStoredFigures(ds: DataSource, mediaId: number): Pro
     }),
   ];
   let failed = 0;
+  // The sentences of a title are read once for all that is made of them.
+  let read: Promise<TitleCorpus> | undefined;
+  const corpus = () => (read ??= loadTitleCorpus(mediaId));
   for (const [def, part] of work) {
     try {
-      await storeFigures(ds, def, mediaId, part);
+      await storeFigures(ds, def, mediaId, part, corpus);
     } catch (error) {
       failed++;
       logger.warn({ err: error, mediaId, kind: def.kind, part }, 'Could not refresh stored figures');
     }
   }
+  try {
+    await storeSentences(ds, mediaId, await corpus());
+  } catch (error) {
+    failed++;
+    logger.warn({ err: error, mediaId }, 'Could not store the sentences of a title');
+  }
   return { failed };
 }
 
-/** Titles missing a current title-wide row of any kind. */
+/** Titles missing a current title-wide row of any kind, or their packed sentences. */
 export async function pendingStoredFigures(ds: DataSource): Promise<number[]> {
-  const pending = new Set<number>();
+  const pending = new Set<number>(await pendingSentences(ds));
   for (const def of TITLE_KINDS) {
     const rows: Array<{ id: number }> = await ds.query(
       `SELECT m.id FROM "Media" m

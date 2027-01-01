@@ -621,7 +621,20 @@ export interface CountedSource {
   kinds: Record<WordKind, number>;
   /** How much of its sentences the reader understands; null for a list, and when they cannot be read now. */
   understood: number | null;
+  /** What `total`, `left` and `understood` would be if the reader wanted to understand some share of it. Only of a show,
+   * and only when its sentences are at hand. */
+  cover?: SourceCover;
+  /** Its sentences are still being read, so `total` and `left` are of all its words. It is known a moment later. */
+  waiting?: true;
   episodes?: SourceEpisodes;
+}
+/** What each share of a show asks for, so that a page can show any of them without asking again. */
+export interface SourceCover {
+  /** The share that the reader understands now. */
+  now: number;
+  /** The words for each share, from 0 to 100, and the ones of them that are still to learn. */
+  total: number[];
+  left: number[];
 }
 /** The same for several of them together, where a word that two have counts once. */
 export interface CountedSources {

@@ -1,10 +1,12 @@
 import { logger } from '@config/log';
 import { Cache, createCacheNamespace } from '@lib/cache';
-import { computeEpisodeImpact, loadEpisodeSentenceProfiles } from '@app/services/media/episodeImpact';
+import { loadEpisodeSentenceProfiles } from '@app/services/media/episodeImpact';
 import { titleCorpus, type TitleCorpus } from '@app/services/media/titleInsights';
 import type { CachedUserVocabulary } from '@app/services/vocabulary/types';
 import { isFree } from './cards';
 import type { Db } from './db';
+import { inThisOrder, mostOpeningOrder, sentencePacker, type Sentences, type Unlocking } from './opening';
+import { sentencesOf, type ShowSentences, storedSentences, storeSentences } from './showSentences';
 import { showWords, studiedElsewhere, type StudyShow, inFreePlace } from './sources';
 import { textSentences } from './texts';
 import { spokenWord } from './spokenWords';
@@ -13,17 +15,6 @@ import { spokenWord } from './spokenWords';
  * The words of a show in the order that opens the most sentences, for one reader. A sentence is understood when the
  * reader has every study word in it; particles and grammar do not count.
  */
-
-export interface Unlocking {
-  /** Sentences with a word to study in them. */
-  total: number;
-  /** The ones the reader understands now. */
-  understood: number;
-  /** Every word they miss, the one to learn first at the front: the one that opens the most, or as it was asked. */
-  words: Int32Array;
-  /** Sentences understood after each of them. */
-  after: Int32Array;
-}
 
 const UNLOCKINGS = createCacheNamespace('studyUnlockings', 300);
 /** The figures of an episode are kept as long as this. */
@@ -57,17 +48,26 @@ export function whatTheyUnderstand(...reader: Parameters<typeof understoodWords>
   return () => (words ??= understoodWords(...reader));
 }
 
-function* sentencesIn({ offsets, ids, sentenceEpisodes }: TitleCorpus): Generator<Int32Array> {
-  for (let i = 0; i < sentenceEpisodes.length; i++) yield ids.subarray(offsets[i], offsets[i + 1]);
-}
-
-async function loadSentences(db: Db, show: StudyShow): Promise<Iterable<ArrayLike<number>>> {
-  if ('textId' in show) return textSentences(db, show.textId);
+/** The sentences of a show: as they are stored, or read one by one. Reading a whole title stores it. */
+async function loadSentences(db: Db, show: StudyShow, stored: ShowSentences | null): Promise<Sentences> {
+  if (stored && 'mediaId' in show) return sentencesOf(stored, show.episode);
+  const pack = sentencePacker((await showWords(db, show)).ids);
+  if ('textId' in show) return pack(await textSentences(db, show.textId));
   const { mediaId, episode } = show;
   return inFreePlace(async () => {
-    if (episode === null) return [...sentencesIn(await titleCorpus(mediaId))];
-    return (await loadEpisodeSentenceProfiles(mediaId, episode)).map((sentence) => sentence.wordIds);
+    if (episode !== null) {
+      return pack((await loadEpisodeSentenceProfiles(mediaId, episode)).map((sentence) => sentence.wordIds));
+    }
+    const corpus = await titleCorpus(mediaId);
+    await storeSentences(db, mediaId, corpus).catch((error: unknown) =>
+      logger.warn({ err: error, mediaId }, 'Could not store the sentences of a title'),
+    );
+    return pack(sentencesIn(corpus));
   });
+}
+
+function* sentencesIn({ offsets, ids, sentenceEpisodes }: TitleCorpus): Generator<Int32Array> {
+  for (let i = 0; i < sentenceEpisodes.length; i++) yield ids.subarray(offsets[i], offsets[i + 1]);
 }
 
 const nameOf = (show: StudyShow): string =>
@@ -84,107 +84,43 @@ function fingerprint(words: ReadonlySet<number>): string {
   return `${words.size}.${sum}.${mix}`;
 }
 
-/** What each of these words opens when they are learned one after another. */
-function inThisOrder(
-  sentences: ReadonlyArray<{ wordIds: readonly number[] }>,
-  understood: ReadonlySet<number>,
-  order: readonly number[],
-  closed: number,
-): Unlocking {
-  const words = Int32Array.from(order.filter((id) => !understood.has(id)));
-  const places = new Map(Array.from(words, (id, i) => [id, i]));
-  const after = new Int32Array(words.length);
-  let total = closed;
-  let now = 0;
-  for (const { wordIds } of sentences) {
-    if (wordIds.length === 0) continue;
-    total += 1;
-    // It opens with the last of its words.
-    const last = Math.max(-1, ...wordIds.map((id) => (understood.has(id) ? -1 : (places.get(id) ?? words.length))));
-    if (last === -1) now += 1;
-    else if (last < words.length) after[last] = (after[last] ?? 0) + 1;
-  }
-  let open = now;
-  for (const [i, count] of after.entries()) {
-    open += count;
-    after[i] = open;
-  }
-  return { total, understood: now, words, after };
-}
-
 /**
- * The order for these shows together. With `only`, no other word will be learned: a sentence that needs one stays
- * closed. With `said`, its words go in that order instead. Null when their sentences cannot be read now: the usual
- * order will do.
+ * The order for a show. With `only`, no other word will be learned: a sentence that needs one stays closed. With `said`,
+ * its words go in that order instead. Null when its sentences cannot be read now: the usual order will do.
  */
 export async function unlockOrder(
   db: Db,
   userId: number,
   understood: ReadonlySet<number>,
-  shows: readonly StudyShow[],
+  show: StudyShow,
   only?: { key: string; ids: ReadonlySet<number> },
   said?: readonly number[],
 ): Promise<Unlocking | null> {
-  const names = shows.map(nameOf).join('+');
-  const key = [userId, names, only?.key ?? '', said ? 'said' : '', fingerprint(understood)].join(':');
+  const stored = 'mediaId' in show ? await storedSentences(db, show.mediaId) : null;
+  const name = nameOf(show);
+  const key = [userId, name, stored?.at ?? '', only?.key ?? '', said ? 'said' : '', fingerprint(understood)].join(':');
   try {
     return await Cache.getOrCompute(UNLOCKINGS, key, KEEP_MS, async () => {
-      const read = await Promise.all(
-        shows.map(async (show) => ({
-          study: new Set((await showWords(db, show)).ids),
-          sentences: await loadSentences(db, show),
-        })),
-      );
-      const sentences: Array<{ publicId: string; wordIds: number[] }> = [];
-      let closed = 0;
-      for (const show of read) {
-        for (const ids of show.sentences) {
-          const wordIds = Array.from(ids, spokenWord).filter((id) => show.study.has(id));
-          if (!only || wordIds.every((id) => understood.has(id) || only.ids.has(id))) {
-            sentences.push({ publicId: '', wordIds });
-          } else closed += 1;
-        }
-      }
-      if (said) return inThisOrder(sentences, understood, said, closed);
-      const all = { maxSteps: Number.POSITIVE_INFINITY, learnNextLimit: Number.POSITIVE_INFINITY };
-      const { totalRated, readable, learnNext } = computeEpisodeImpact(sentences, understood, new Set(), all);
-      return {
-        total: totalRated + closed,
-        understood: readable,
-        words: Int32Array.from(learnNext, (step) => step.wordId),
-        after: Int32Array.from(learnNext, (step) => step.readableAfter),
-      };
+      const sentences = await loadSentences(db, show, stored);
+      return said
+        ? inThisOrder(sentences, understood, said, only?.ids)
+        : mostOpeningOrder(sentences, understood, only?.ids);
     });
   } catch (error) {
-    logger.warn({ err: error, shows: names }, 'Could not work out which words open the most sentences');
+    logger.warn({ err: error, show: name }, 'Could not work out which words open the most sentences');
     return null;
   }
 }
 
-/** An order for a card that somebody is waiting for: null when it takes long. The next time it is ready. */
-export async function soon(order: Promise<Unlocking | null>): Promise<Unlocking | null> {
+/** What somebody is waiting for, `patience` ms at most: null when it takes longer. The next time it is ready. */
+export async function soon<T>(order: Promise<T | null>, patience = PATIENCE_MS): Promise<T | null> {
   let timer: NodeJS.Timeout | undefined;
   const late = new Promise<null>((resolve) => {
-    timer = setTimeout(resolve, PATIENCE_MS, null);
+    timer = setTimeout(resolve, patience, null);
   });
   try {
     return await Promise.race([order, late]);
   } finally {
     clearTimeout(timer);
   }
-}
-
-/** How many of its words it takes to understand this share of the sentences. */
-export function wordsForShare({ total, understood, after }: Unlocking, share: number): number {
-  const goal = (share * total) / 100;
-  if (understood >= goal) return 0;
-  const step = after.findIndex((count) => count >= goal);
-  return step === -1 ? after.length : step + 1;
-}
-
-/** The share of sentences understood after `words` more, rounded down: 80 means it is there. */
-export function shareAfter({ total, understood, after }: Unlocking, words = 0): number {
-  if (total === 0) return 100;
-  const count = words === 0 ? understood : (after[Math.min(words, after.length) - 1] ?? understood);
-  return Math.floor((100 * count) / total);
 }

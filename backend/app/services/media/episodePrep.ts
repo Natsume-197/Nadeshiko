@@ -168,7 +168,7 @@ export function levelEstimateAgg(packed: readonly PackedWordIdSet[]): estypes.Ag
 }
 
 /** Our corpus's most frequent word ids per estimate level, sorted, refreshed hourly. */
-export async function topWordIds(dataSource: DataSource): Promise<Omit<TopWords, 'at'>> {
+export async function topWordIds(dataSource: Pick<DataSource, 'query'>): Promise<Omit<TopWords, 'at'>> {
   if (topWords && Date.now() - topWords.at < TOP_WORDS_TTL_MS) return topWords;
   const max = ESTIMATE_LEVELS[ESTIMATE_LEVELS.length - 1];
   const rows: Array<{ word_id: number; rank: number }> = await dataSource.query(

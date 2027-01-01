@@ -26,7 +26,7 @@ import { hasPlus } from '@app/services/vocabulary/quota';
 import { loadCurrentWordSets, loadWordSetsMap, type WordSetRecord } from '@app/services/vocabulary/wordSets';
 import type { CachedUserVocabulary } from '@app/services/vocabulary/types';
 import { VOCAB_STATE } from '@app/services/vocabulary/types';
-import { episodeTimeline, titleCorpus } from '@app/services/media/titleInsights';
+import { episodeTimeline, titleCorpus, type TitleCorpus } from '@app/services/media/titleInsights';
 import { smartSearchSemaphore } from '@app/services/search/segmentDocument/comprehensionFilter';
 import type { Db } from './db';
 import type { StudyReader } from './session';
@@ -34,6 +34,7 @@ import { type ShowEpisodes, studiedNow, viewOfEpisodes, withEpisodes } from './e
 import { optionsFor, readSourceOptions, wantedWords } from './sourceOptions';
 import { selectHomophones, selectVocabulary, writingVocabulary } from './kanjiVocabulary';
 import { kanaVocabulary, selectKana } from './kanaWords';
+import { storedSentences, storyOf, wordsSaidIn } from './showSentences';
 import { spokenWord } from './spokenWords';
 import { textSentences } from './texts';
 import { wordsInAnki } from './theirAnki';
@@ -329,6 +330,16 @@ async function mediaWords(db: Db, mediaId: number, episode: number | null): Prom
   return inStudyOrder(db, bucketCounts(res.aggregations?.words), false);
 }
 
+/** The same words, counted in the sentences of a title that is already read. */
+export function titleStudyWords(db: Db, { ids }: TitleCorpus): Promise<SourceWords> {
+  const counts = new Map<number, number>();
+  for (const id of ids) {
+    const wordId = spokenWord(id);
+    counts.set(wordId, (counts.get(wordId) ?? 0) + 1);
+  }
+  return inStudyOrder(db, counts, false);
+}
+
 async function textWords(db: Db, textId: number): Promise<SourceWords> {
   const counts = new Map<number, number>();
   for (const sentence of await textSentences(db, textId)) {
@@ -371,6 +382,13 @@ export async function showWords(db: Db, show: StudyShow): Promise<SourceWords> {
     return Cache.getOrCompute(SOURCE_WORDS, `text:${textId}`, 6 * HOUR_MS, () => textWords(db, textId));
   }
   const { mediaId, episode } = show;
+  const stored = await storedSentences(db, mediaId);
+  if (stored) {
+    if (episode === null) return stored.words;
+    return Cache.getOrCompute(SOURCE_WORDS, `media:${mediaId}:${episode}:${stored.at}`, 6 * HOUR_MS, async () =>
+      wordsSaidIn(stored, episode),
+    );
+  }
   // The program that reads the titles with our model is another process: what it changes is known by its date.
   const [read] = await db.query('SELECT read_at AS at FROM "WordModelTitle" WHERE media_id = $1', [mediaId]);
   return Cache.getOrCompute(
@@ -429,6 +447,8 @@ async function wordsForKana(db: DataSource, selection: KanjiSelection): Promise<
 
 /** The same words by when each one comes up first. */
 export async function storyWords(db: Db, show: StudyShow): Promise<Int32Array> {
+  const stored = 'mediaId' in show ? await storedSentences(db, show.mediaId) : null;
+  if (stored && 'mediaId' in show) return storyOf(stored, show.episode);
   async function said(): Promise<Iterable<number>> {
     if ('textId' in show) return (await textSentences(db, show.textId)).flat();
     const { mediaId, episode } = show;

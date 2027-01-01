@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { setupTestSuite, TestDataSource } from '../../helpers/setup';
 import { CategoryType, Media, SegmentStorage } from '@app/models';
+import { storeSentences } from '@app/services/study/showSentences';
+import { TitleCorpusBuilder } from '@app/services/media/titleInsights';
 import {
   EPISODE_WORDS,
   episodeWordsPart,
@@ -16,8 +18,9 @@ import {
   TITLE_WORDS,
 } from '@app/services/media/storedFigures';
 
-const { grammarCounts, titleInsights, episodeMinutes, episodeWords, titleWords } = vi.hoisted(() => ({
+const { grammarCounts, loadTitleCorpus, titleInsights, episodeMinutes, episodeWords, titleWords } = vi.hoisted(() => ({
   grammarCounts: vi.fn(),
+  loadTitleCorpus: vi.fn(),
   titleInsights: vi.fn(),
   episodeMinutes: vi.fn(),
   episodeWords: vi.fn(),
@@ -26,6 +29,7 @@ const { grammarCounts, titleInsights, episodeMinutes, episodeWords, titleWords }
 vi.mock('@app/services/media/grammarCounts', () => ({ grammarCounts }));
 vi.mock('@app/services/media/titleInsights', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@app/services/media/titleInsights')>()),
+  loadTitleCorpus,
   titleInsights,
   episodeMinutes,
 }));
@@ -67,7 +71,11 @@ async function title(slug: string): Promise<Media> {
 
 beforeEach(() => {
   grammarCounts.mockReset().mockResolvedValue(COUNTS);
-  titleInsights.mockReset().mockResolvedValue(INSIGHTS);
+  loadTitleCorpus.mockReset().mockResolvedValue(new TitleCorpusBuilder().build(new Map()));
+  titleInsights.mockReset().mockImplementation(async (...[, , , corpus]: unknown[]) => {
+    await (corpus as () => Promise<unknown>)();
+    return INSIGHTS;
+  });
   episodeMinutes.mockReset().mockResolvedValue(MINUTES);
   episodeWords.mockReset().mockResolvedValue(WORDS);
   titleWords.mockReset().mockResolvedValue({ ids: [7], sentences: [3] });
@@ -127,6 +135,11 @@ describe('stored title figures', () => {
     await storeFigures(TestDataSource, GRAMMAR_FIGURES, fresh.id);
     await storeFigures(TestDataSource, REFERENCE_INSIGHTS, fresh.id);
     await storeFigures(TestDataSource, TITLE_WORDS, fresh.id);
+    await storeSentences(TestDataSource, fresh.id, await loadTitleCorpus());
+    const unpacked = await title('stored-unpacked');
+    for (const kind of [GRAMMAR_FIGURES, REFERENCE_INSIGHTS, TITLE_WORDS]) {
+      await storeFigures<unknown>(TestDataSource, kind, unpacked.id);
+    }
     await TestDataSource.query(
       `INSERT INTO "MediaStoredFigures" (media_id, kind, part, data, figures_key)
        VALUES ($1, 'grammar', '', '{}'::jsonb, 'v0:old')`,
@@ -135,7 +148,7 @@ describe('stored title figures', () => {
 
     const pending = await pendingStoredFigures(TestDataSource);
 
-    expect(pending).toContain(old.id);
+    expect(pending).toEqual(expect.arrayContaining([old.id, unpacked.id]));
     expect(pending).not.toContain(fresh.id);
     expect((await readStoredFigures(TestDataSource, GRAMMAR_FIGURES, old.id))?.current).toBe(false);
   });
@@ -153,6 +166,15 @@ describe('stored title figures', () => {
     expect(episodeWords).toHaveBeenCalledTimes(1);
     expect(episodeWords).toHaveBeenCalledWith(TestDataSource, media.id, 2, 'en');
     expect(episodeMinutes).not.toHaveBeenCalled();
+    // The charts and the packed sentences come from one reading of the title.
+    expect(loadTitleCorpus).toHaveBeenCalledTimes(1);
+  });
+
+  it('counts a title whose sentences cannot be read once for each thing made of them', async () => {
+    const media = await title('stored-unread');
+    loadTitleCorpus.mockRejectedValue(new Error('es down'));
+    expect(await refreshStoredFigures(TestDataSource, media.id)).toEqual({ failed: 2 });
+    expect(await readStoredFigures(TestDataSource, TITLE_WORDS, media.id)).not.toBeNull();
   });
 
   it('carries on past a row that fails, and counts titles with failures', async () => {
