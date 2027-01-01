@@ -1,3 +1,4 @@
+import type { Hash } from 'node:crypto';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { setupTestSuite, TestDataSource } from '../../helpers/setup';
 import { CategoryType, Media, SegmentStorage } from '@app/models';
@@ -158,7 +159,7 @@ describe('stored title figures', () => {
     await storeFigures(TestDataSource, EPISODE_WORDS, media.id, '2:en');
     episodeWords.mockClear();
 
-    expect(await refreshStoredFigures(TestDataSource, media.id)).toEqual({ failed: 0 });
+    expect(await refreshStoredFigures(TestDataSource, media.id)).toEqual({ failed: 0, kept: 0 });
 
     expect(grammarCounts).toHaveBeenCalledWith(media.id);
     expect(titleInsights).toHaveBeenCalledWith(media.id, expect.any(Set), new Set(), expect.any(Function));
@@ -173,7 +174,7 @@ describe('stored title figures', () => {
   it('counts a title whose sentences cannot be read once for each thing made of them', async () => {
     const media = await title('stored-unread');
     loadTitleCorpus.mockRejectedValue(new Error('es down'));
-    expect(await refreshStoredFigures(TestDataSource, media.id)).toEqual({ failed: 2 });
+    expect(await refreshStoredFigures(TestDataSource, media.id)).toEqual({ failed: 2, kept: 0 });
     expect(await readStoredFigures(TestDataSource, TITLE_WORDS, media.id)).not.toBeNull();
   });
 
@@ -192,6 +193,100 @@ describe('stored title figures', () => {
     expect(await readStoredFigures(TestDataSource, GRAMMAR_FIGURES, ok.id)).not.toBeNull();
     expect(await readStoredFigures(TestDataSource, GRAMMAR_FIGURES, broken.id)).toBeNull();
     expect(await readStoredFigures(TestDataSource, REFERENCE_INSIGHTS, broken.id)).not.toBeNull();
+  });
+});
+
+describe('a pass over episodes that someone opened', () => {
+  const pass = () => ({ key: '', known: new Map() });
+  /** What the title says, as `loadTitleCorpus` puts it in the hash. */
+  let said = '';
+
+  beforeEach(() => {
+    said = 'its sentences';
+    loadTitleCorpus.mockImplementation(async (_mediaId: number, hash?: Hash) => {
+      hash?.update(said);
+      return new TitleCorpusBuilder().build(new Map());
+    });
+  });
+
+  async function opened(slug: string): Promise<Media> {
+    const media = await title(slug);
+    await storeFigures(TestDataSource, EPISODE_WORDS, media.id, '2:en');
+    await storeFigures(TestDataSource, REFERENCE_MINUTES, media.id, '2');
+    return media;
+  }
+
+  async function builtIn(run: () => Promise<unknown>): Promise<[words: number, minutes: number]> {
+    episodeWords.mockClear();
+    episodeMinutes.mockClear();
+    await run();
+    return [episodeWords.mock.calls.length, episodeMinutes.mock.calls.length];
+  }
+
+  it('builds them once, then keeps them while nothing changes, and the rest of the title is built as ever', async () => {
+    const media = await opened('pass-same');
+
+    expect(await refreshStoredFigures(TestDataSource, media.id, pass())).toEqual({ failed: 0, kept: 0 });
+    grammarCounts.mockClear();
+    expect(
+      await builtIn(async () =>
+        expect(await refreshStoredFigures(TestDataSource, media.id, pass())).toEqual({ failed: 0, kept: 2 }),
+      ),
+    ).toEqual([0, 0]);
+
+    expect(grammarCounts).toHaveBeenCalledTimes(1);
+    expect((await readStoredFigures(TestDataSource, EPISODE_WORDS, media.id, '2:en'))?.data).toEqual(WORDS);
+  });
+
+  it('builds them again when a sentence of the title changes', async () => {
+    const media = await opened('pass-changed');
+    await refreshStoredFigures(TestDataSource, media.id, pass());
+    said = 'another sentence';
+    const now = { ...WORDS, segments: 6 };
+    episodeWords.mockResolvedValue(now);
+
+    expect(await builtIn(() => refreshStoredFigures(TestDataSource, media.id, pass()))).toEqual([1, 1]);
+
+    expect((await readStoredFigures(TestDataSource, EPISODE_WORDS, media.id, '2:en'))?.data).toEqual(now);
+  });
+
+  it('builds again a row made with another dictionary, frequency list or version', async () => {
+    const media = await opened('pass-dictionary');
+    await refreshStoredFigures(TestDataSource, media.id, pass());
+    await TestDataSource.query(
+      `UPDATE "MediaStoredFigures" SET figures_key = 'v1:before' WHERE media_id = $1 AND kind = 'episode-words'`,
+      [media.id],
+    );
+
+    expect(await builtIn(() => refreshStoredFigures(TestDataSource, media.id, pass()))).toEqual([1, 0]);
+  });
+
+  it('builds again a row that failed, and the ones a visit stored', async () => {
+    const media = await opened('pass-failed');
+    await refreshStoredFigures(TestDataSource, media.id, pass());
+    said = 'another sentence';
+    episodeWords.mockRejectedValueOnce(new Error('es down'));
+    expect(await refreshStoredFigures(TestDataSource, media.id, pass())).toEqual({ failed: 1, kept: 0 });
+    await storeFigures(TestDataSource, REFERENCE_MINUTES, media.id, '2');
+
+    expect(await builtIn(() => refreshStoredFigures(TestDataSource, media.id, pass()))).toEqual([1, 1]);
+  });
+
+  it('builds them all when the sentences cannot be read, and again the next time', async () => {
+    const media = await opened('pass-unread');
+    await refreshStoredFigures(TestDataSource, media.id, pass());
+    loadTitleCorpus.mockRejectedValueOnce(new Error('es down'));
+
+    expect(await builtIn(() => refreshStoredFigures(TestDataSource, media.id, pass()))).toEqual([1, 1]);
+    expect(await builtIn(() => refreshStoredFigures(TestDataSource, media.id, pass()))).toEqual([1, 1]);
+  });
+
+  it('builds them always after a change to their title, which is not a pass', async () => {
+    const media = await opened('pass-alone');
+    await refreshStoredFigures(TestDataSource, media.id);
+
+    expect(await builtIn(() => refreshStoredFigures(TestDataSource, media.id))).toEqual([1, 1]);
+    expect(await refreshStoredFigures(TestDataSource, media.id, pass())).toEqual({ failed: 0, kept: 2 });
   });
 });
 

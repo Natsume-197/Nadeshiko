@@ -312,6 +312,12 @@ export function pickSegments(hits: readonly SegmentHit[], limit = SEGMENTS_PER_W
     .map((hit) => hit.publicId);
 }
 
+/** An episode's words are kept until the title changes (`storedFigures.ts`), so what part of the index answered is no
+ * answer. */
+function assertWhole(res: Pick<estypes.SearchResponse, 'timed_out' | '_shards'>): void {
+  if (res.timed_out || res._shards.failed) throw new Error('Incomplete episode words');
+}
+
 const HAS_KANJI = /[㐀-鿿豈-﫿]/;
 
 /** One episode's words with where they are said, the most frequent in the episode first; null when the episode has
@@ -330,6 +336,7 @@ export async function episodeWords(
     sort: [{ startTimeMs: 'asc' }],
     _source: ['publicId', 'startTimeMs', 'endTimeMs', 'characterCount', 'contentRating', 'wordIds'],
   });
+  assertWhole(res);
   const hits = res.hits.hits.flatMap((hit) => (hit._source ? [hit._source] : []));
   if (hits.length === 0) return null;
 
@@ -405,6 +412,7 @@ async function seriesSpread(
       },
     },
   });
+  assertWhole(res);
   const buckets = ((res.aggregations?.by_word as { buckets?: unknown[] } | undefined)?.buckets ?? []) as Array<{
     key: number | string;
     first?: { value?: number | null };
