@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { client, INDEX_NAME } from '@config/elasticsearch';
 import { Segment } from '@app/models';
+import type { SlimToken } from '@app/models/Segment';
 import { episodeWords } from '@app/services/media/episodePrep';
 import {
   EPISODE_WORDS,
@@ -113,9 +114,11 @@ describe.skipIf(!esAvailable)('a pass after a change to the title (integration)'
   setupTestSuite();
   useRawQueriesAgainstTestDb();
 
-  const TOKENS = [{ kind: 'word' }, { kind: 'symbol' }, { kind: 'word' }] as never;
-  let mediaId: number;
-  let ids: string[];
+  const word: SlimToken = { s: 'これ', d: 'これ', r: 'コレ', b: 0, e: 2, p: '代名詞', kind: 'word' };
+  const TOKENS: SlimToken[] = [word, { ...word, s: '。', d: '。', r: '。', b: 2, e: 3, p: '補助記号', kind: 'symbol' }];
+  let mediaId = 0;
+  /** Two sentences of the first episode and one of the second. */
+  let ids: Record<'first' | 'second' | 'elsewhere', string>;
 
   beforeEach(async () => {
     for (const id of [101, 102, 103]) {
@@ -126,15 +129,36 @@ describe.skipIf(!esAvailable)('a pass after a change to the title (integration)'
       );
     }
     const seeded = await seedSegmentsIntoEs({}, [
-      { episode: 1, publicId: 'hash-1a', tokens: TOKENS },
-      { episode: 1, publicId: 'hash-1b', tokens: TOKENS },
-      { episode: 2, publicId: 'hash-2a', tokens: TOKENS },
+      { episode: 1, tokens: TOKENS },
+      { episode: 1, tokens: TOKENS },
     ]);
     mediaId = seeded.media.id;
-    ids = seeded.segments.map((segment) => segment.publicId);
-    await edit(0, { wordIds: [101, 102], characterCount: 18 });
-    await edit(1, { wordIds: [101], characterCount: 30 });
-    await edit(2, { wordIds: [103], characterCount: 10 });
+    const [first = '', second = ''] = seeded.segments.map((segment) => segment.publicId);
+    ids = { first, second, elsewhere: `hash-${mediaId}` };
+    // Only the index needs the other episode.
+    await client.index({
+      index: INDEX_NAME,
+      id: ids.elsewhere,
+      refresh: true,
+      document: {
+        mediaId,
+        publicId: ids.elsewhere,
+        episode: 2,
+        status: 'ACTIVE',
+        recurringRepeat: false,
+        contentRating: 'SAFE',
+        startTimeMs: 0,
+        endTimeMs: 2000,
+        durationMs: 2000,
+        characterCount: 10,
+        wordIds: [103],
+        storage: 'R2',
+        storageBasePath: '/test',
+        hashedId: ids.elsewhere,
+      },
+    });
+    await edit('first', { wordIds: [101, 102], characterCount: 18 });
+    await edit('second', { wordIds: [101], characterCount: 30 });
     await storeFigures(TestDataSource, EPISODE_WORDS, mediaId, '1:en');
     await storeFigures(TestDataSource, REFERENCE_MINUTES, mediaId, '1');
     expect(await nightly()).toMatchObject({ failed: 0, kept: 0 });
@@ -142,11 +166,12 @@ describe.skipIf(!esAvailable)('a pass after a change to the title (integration)'
   });
 
   afterEach(async () => {
-    await client.deleteByQuery({ index: INDEX_NAME, refresh: true, query: { term: { mediaId } } });
+    if (mediaId) await client.deleteByQuery({ index: INDEX_NAME, refresh: true, query: { term: { mediaId } } });
+    mediaId = 0;
   });
 
   const nightly = () => refreshStoredFigures(TestDataSource, mediaId, { key: '', known: new Map() });
-  async function edit(which: number, doc: object) {
+  async function edit(which: keyof typeof ids, doc: object) {
     await client.updateByQuery({
       index: INDEX_NAME,
       refresh: true,
@@ -156,14 +181,17 @@ describe.skipIf(!esAvailable)('a pass after a change to the title (integration)'
   }
 
   it.each<[string, () => Promise<unknown>]>([
-    ['a word of the episode', () => edit(0, { wordIds: [102] })],
-    ['a word that another episode says too now', () => edit(2, { wordIds: [101, 103] })],
-    ['when a sentence starts', () => edit(1, { startTimeMs: 65_000, endTimeMs: 70_000 })],
-    ['how long a sentence is', () => edit(1, { characterCount: 19 })],
-    ['the rating of a sentence', () => edit(0, { contentRating: 'EXPLICIT' })],
-    ['a sentence hidden', () => edit(1, { status: 'HIDDEN' })],
-    ['a sentence that repeats in every episode', () => edit(1, { recurringRepeat: true })],
-    ['how a sentence is split', () => Segment.update({ publicId: ids[0] }, { tokens: [{ kind: 'word' }] as never })],
+    ['a word of the episode', () => edit('first', { wordIds: [102] })],
+    ['a word that another episode says too now', () => edit('elsewhere', { wordIds: [101, 103] })],
+    ['when a sentence starts', () => edit('second', { startTimeMs: 65_000, endTimeMs: 70_000 })],
+    ['how long a sentence is', () => edit('second', { characterCount: 19 })],
+    ['the rating of a sentence', () => edit('first', { contentRating: 'EXPLICIT' })],
+    ['a sentence hidden', () => edit('second', { status: 'HIDDEN' })],
+    ['a sentence that repeats in every episode', () => edit('second', { recurringRepeat: true })],
+    [
+      'how a sentence is split',
+      () => Segment.update({ publicId: ids.first }, { tokens: [...TOKENS, { ...word, b: 3, e: 5 }] }),
+    ],
   ])('stores the figures of now: %s', async (_what, change) => {
     await change();
 
