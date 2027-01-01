@@ -67,6 +67,7 @@ export function useStudySession({
   rounds,
   home,
   first,
+  learned,
 }: {
   reader: number;
   locale: () => 'en' | 'es';
@@ -82,6 +83,8 @@ export function useStudySession({
   home: () => Promise<{ summary: StudySummary; anki: AnkiDeckState | null }>;
   /** Its first cards, when they were asked for before it. */
   first?: FirstCards | null;
+  /** Their vocabulary has what they learned here. */
+  learned?: () => void;
 }) {
   const settings = shallowRef<StudySettings | null>(null);
   const scenesTried = shallowRef<string[]>([]);
@@ -169,7 +172,7 @@ export function useStudySession({
     rounds: rounds && { ...rounds, isRoundDone: () => rounds.isRoundDone() && !ahead },
     async finish() {
       // Their vocabulary and their Anki hear of it, and nobody waits for that.
-      void studyApi.finish(reader).catch(() => {});
+      void studyApi.finish(reader).then(learned, () => {});
       void anki.sayDone();
       const { summary: counted, anki: state } = await home();
       ankiDeck.value = state;

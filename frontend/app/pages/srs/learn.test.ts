@@ -73,6 +73,8 @@ vi.stubGlobal('useRuntimeConfig', () => ({ public: { cardOrigin: cardOrigin.valu
 vi.stubGlobal('useI18n', () => studyI18n);
 vi.stubGlobal('useFormat', () => ({ formatNumber: String }));
 vi.stubGlobal('useLocalePath', () => (path: string) => path);
+const loadOverview = vi.fn();
+vi.stubGlobal('useVocabulary', () => ({ loadOverview }));
 vi.stubGlobal('useRouter', () => router);
 vi.stubGlobal('useRoute', () => route);
 vi.stubGlobal('useLoginModal', () => ({ isLoginModalOpen: ref(false), openLoginModal: vi.fn() }));
@@ -382,6 +384,8 @@ describe('a session of that deck', () => {
       ['study_session_started', { cards: 2, anki: true }],
       ['study_session_finished', { answers: 2 }],
     ]);
+    // The titles say how much of them they know with what they learned here.
+    expect(loadOverview).toHaveBeenCalledExactlyOnceWith(true);
   });
 
   test.each([
