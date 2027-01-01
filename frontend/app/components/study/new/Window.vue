@@ -209,18 +209,18 @@ const options = computed({
     if (value) draft.setOptions(editing.value, value);
   },
 });
-/** Always in the same order, so that another one asks for nothing. */
+/** Always in the same order, so that another one asks for nothing. The shows are asked for while they are being chosen, so
+ * that the next step opens with its numbers. */
 const wanted = computed(() => {
-  if (step.value !== 'each' && step.value !== 'one') return [];
+  if (step.value !== 'each' && step.value !== 'one' && step.value !== 'shows') return [];
   return [...draft.asked.value].sort((a, b) => (JSON.stringify(a) < JSON.stringify(b) ? -1 : 1));
 });
-const { counted, counting } = useSourceCount(() => wanted.value);
+const { counted, stateOf, retry } = useSourceCount(() => wanted.value);
 const oneCount = computed(() => counted.value?.of.get(editing.value) ?? null);
 /** None of them can be without words. */
 const isReady = computed(() => {
-  if (counting.value || !counted.value) return true;
-  const counts = step.value === 'one' ? [oneCount.value] : draft.sources.value.map(({ key }) => counted.value?.of.get(key));
-  return counts.every((count) => count?.total !== 0);
+  const keys = step.value === 'one' ? [editing.value] : draft.sources.value.map(({ key }) => key);
+  return keys.every((key) => !stateOf(key).empty);
 });
 
 const text = useTemplateRef<{ read: () => void; isBusy: boolean }>('text');
@@ -504,7 +504,7 @@ const others = computed(() => (about.value.source ? (summary.value?.decks.map(({
       <p v-if="step === 'one' && one?.source.kanji && !one.source.kanji.unit" class="new-deck__kanji-note">
         {{ t('study.kanji.count', { count: formatNumber(Array.from(one.source.kanji.characters).length) }) }}
       </p>
-      <StudySourceCount v-else :counted="step === 'one' ? oneCount : counted" :counting="counting" />
+      <StudySourceCount v-else :state="stateOf(step === 'one' ? editing : undefined)" @retry="retry" />
       <button v-if="step === 'one' && draft.sources.value.length > 1 && options" type="button" class="nd-btn nd-study-btn" data-testid="study-new-for-all" @click="useForAll">{{ t('study.new.forAll') }}</button>
       <button
         type="button"

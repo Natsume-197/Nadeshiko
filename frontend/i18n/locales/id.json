@@ -5710,6 +5710,8 @@
         "interjection": "Kata seru",
         "other": "Lainnya"
       },
+      "preparing": "Menyiapkan kalimatnya…",
+      "countFailed": "Tidak dapat dihitung.",
       "noWords": "Tidak ada kata seperti itu",
       "toLearn": "{count} untuk dipelajari",
       "episodes": "{count} episode",

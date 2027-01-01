@@ -220,6 +220,51 @@ async function open(start: NewDeckStart = {}) {
 const isOpen = () => newDeck.useNewDeck().value !== null;
 const created = () => study.createDeck.mock.calls.at(-1)?.[0] as { name: string; sources: Asked[]; settings?: object };
 
+describe('how many words come', () => {
+  test('is known as soon as the next step opens, and the share of a show moves it with no more questions', async () => {
+    const total = Array.from({ length: 101 }, (_, share) => share * 10);
+    const asked = vi.fn();
+    countOf = (source) => {
+      asked(source);
+      return { understood: null, cover: { now: 62, total, left: total } };
+    };
+    const it = await open();
+    await it.press('study-way-show', 'study-show-bocchi');
+    expect(asked).toHaveBeenCalledTimes(1);
+    await it.press('study-new-next');
+    expect(it.text('study-source-count')).toContain('1,560 words');
+    await it.choose('study-source-what', 'Until you understand a percentage');
+    expect(it.text('study-source-count')).toBe('800 words');
+    expect(it.page.text()).toContain('62% now');
+    expect(asked).toHaveBeenCalledTimes(1);
+  });
+
+  test('says when it could not be counted, in place of a number, and asks again when they want', async () => {
+    countOf = () => {
+      throw new Error('504');
+    };
+    const it = await open();
+    await it.press('study-way-show', 'study-show-bocchi', 'study-new-next');
+    expect(it.at('study-source-count').exists()).toBe(false);
+    expect(it.text('study-source-count-failed')).toBe('This could not be counted. Try again');
+    // Nothing of it stops them.
+    expect(it.at('study-new-next').attributes('disabled')).toBeUndefined();
+    countOf = () => ({});
+    await it.press('study-source-count-retry');
+    expect(it.text('study-source-count')).toContain('1,560 words');
+  });
+
+  test('says that a show is being prepared instead of giving all its words', async () => {
+    countOf = ({ media }) => (media === 'bocchi' ? { waiting: true } : {});
+    const it = await open();
+    await it.press('study-way-show', 'study-show-bocchi', 'study-show-note', 'study-new-next');
+    expect(it.text('study-source-count-waiting')).toBe('Preparing its sentences…');
+    expect(it.at('study-source-count').exists()).toBe(false);
+    expect(it.text('study-each-0')).toContain('Preparing its sentences…');
+    await vi.waitFor(() => expect(it.text('study-each-1')).toContain('1,560 words'));
+  });
+});
+
 describe('a new deck', () => {
   test('is made in one of the ways, which go by what is learned from them', async () => {
     const it = await open();

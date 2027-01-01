@@ -5710,6 +5710,8 @@
         "interjection": "感動詞",
         "other": "その他"
       },
+      "preparing": "文を準備しています…",
+      "countFailed": "数えられませんでした。",
       "noWords": "当てはまる単語がありません",
       "toLearn": "学ぶのは{count}語",
       "episodes": "全{count}話",

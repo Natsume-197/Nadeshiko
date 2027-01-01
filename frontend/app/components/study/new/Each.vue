@@ -25,7 +25,8 @@ const rows = computed(() =>
     const count = props.counted?.of.get(key);
     const about: string[] = [];
     if (options.byEpisode && count?.episodes) about.push(t(partTexts(source.media).one, { number: count.episodes.now }));
-    if (count && count.total === 0) about.push(t('study.source.noWords'));
+    if (count?.waiting) about.push(t('study.source.preparing'));
+    else if (count && count.total === 0) about.push(t('study.source.noWords'));
     else if (count) {
       const [some, all] = [formatNumber(count.total), formatNumber(count.all)];
       about.push(
