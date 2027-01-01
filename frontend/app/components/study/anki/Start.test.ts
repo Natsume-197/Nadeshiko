@@ -114,8 +114,8 @@ test('after connecting it to review, the deck they review most comes by itself, 
   server.cards = [deckCard(1), deckCard(2)];
   await settle(2_000);
   expect(at('start-today').text()).toBe(t('start.today', { count: 2 }, 2));
-  expect(at('begin').attributes('href')).toBe(`/es/study/review?deck=${deckWith(5)}`);
-  expect(at('other').attributes('href')).toBe('/es/study/settings#anki');
+  expect(at('begin').attributes('href')).toBe(`/es/srs/learn?deck=${deckWith(5)}`);
+  expect(at('other').attributes('href')).toBe('/es/srs/settings#anki');
   expect(page.text()).toContain(t('start.after'));
   // Nothing more is asked once it is there.
   const asked = server.seen.length;
@@ -186,7 +186,7 @@ test('a deck with nothing for today leads to the rest of what there is to review
   server.deck = deckView();
   await show();
   expect(at('start-today').text()).toBe(studyI18n.t('study.end.nothing'));
-  expect(at('begin').attributes('href')).toBe('/es/study');
+  expect(at('begin').attributes('href')).toBe('/es/srs');
 });
 
 test.each([

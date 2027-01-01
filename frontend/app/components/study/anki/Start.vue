@@ -27,7 +27,7 @@ watch(
   { immediate: true },
 );
 const here = computed(() => summary.value?.decks.find(({ anki: id }) => id === deck.value?.id));
-const review = computed(() => (here.value ? `/study/review?deck=${here.value.id}` : '/study/review'));
+const review = computed(() => (here.value ? `/srs/learn?deck=${here.value.id}` : '/srs/learn'));
 
 async function bring(name: string) {
   await anki.choose(name);
@@ -50,7 +50,7 @@ async function bring(name: string) {
         <p data-testid="anki-deck-start-today">
           {{ cards > 0 ? t('ankiDeck.start.today', { count: formatNumber(cards) }, cards) : t('study.end.nothing') }}
         </p>
-        <NuxtLink :to="localePath(cards > 0 ? review : '/study')" class="nd-btn-accent" data-testid="anki-deck-begin">
+        <NuxtLink :to="localePath(cards > 0 ? review : '/srs')" class="nd-btn-accent" data-testid="anki-deck-begin">
           {{ cards > 0 ? t('study.today.start') : t('study.title') }}
         </NuxtLink>
       </template>
@@ -66,7 +66,7 @@ async function bring(name: string) {
       <strong>{{ hold.title }}</strong> {{ hold.about.join(' ') }}
     </p>
     <p v-else-if="step === 'ready'" class="deck-start__about">{{ t('ankiDeck.start.after') }}</p>
-    <NuxtLink :to="localePath(step === 'choose' ? '/tools/anki' : '/study/settings#anki')" class="deck-start__other" data-testid="anki-deck-other">
+    <NuxtLink :to="localePath(step === 'choose' ? '/tools/anki' : '/srs/settings#anki')" class="deck-start__other" data-testid="anki-deck-other">
       {{ step === 'choose' ? t('ankiDeck.start.notNow') : t('ankiDeck.settings') }}
     </NuxtLink>
   </section>

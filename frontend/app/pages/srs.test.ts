@@ -63,7 +63,7 @@ vi.mock('~/stores/player', () => ({ usePlayerStore: () => ({ hidePlayer: vi.fn()
 
 const account = reactive({ userId: '7' as string | null, isLoggedIn: true, getBasicInfo: vi.fn() });
 const router = { push: vi.fn(), replace: vi.fn() };
-const route = reactive({ query: {} as Record<string, string>, hash: '', path: '/study', fullPath: '/study/review' });
+const route = reactive({ query: {} as Record<string, string>, hash: '', path: '/srs', fullPath: '/srs/learn' });
 const audio = {
   playing: ref(false),
   sounding: ref<string | null>(null),
@@ -165,8 +165,8 @@ vi.stubGlobal('useOfflineStudy', () => offline);
 vi.stubGlobal('useReviewKeys', useReviewKeys);
 vi.stubGlobal('useAnswerTimer', useAnswerTimer);
 
-import ReviewPage from './study/review.vue';
-import StudyPage from './study/index.vue';
+import ReviewPage from './srs/learn.vue';
+import StudyPage from './srs/index.vue';
 import { useLeaveOnSignOut } from '~/composables/useLeaveOnSignOut';
 
 let cards: StudyCard[];
@@ -359,7 +359,7 @@ async function go(fullPath: string): Promise<number> {
   return Date.now() - from;
 }
 async function goHome(): Promise<Page> {
-  await go('/study');
+  await go('/srs');
   const page = open(StudyPage);
   await settle();
   return page;
@@ -636,7 +636,7 @@ describe('a review', () => {
     for (const key of [' ', '2']) await press(key);
     await settle(100);
     expect(sent['POST /reviews']).toMatchObject({ reviews: [{ source: 3 }] });
-    expect(router.replace).toHaveBeenCalledWith('/study');
+    expect(router.replace).toHaveBeenCalledWith('/srs');
   });
 
   test('the word’s recording stops the scene', async () => {
@@ -657,7 +657,7 @@ describe('a review', () => {
       await answerOne();
       expect(router.replace).not.toHaveBeenCalled();
       await answerOne();
-      expect(router.replace.mock.calls).toEqual([['/study']]);
+      expect(router.replace.mock.calls).toEqual([['/srs']]);
       expect(at(page, 'study-end').exists()).toBe(false);
       delays['GET '] = 5_000;
       expect(says(await goHome())).toBe('Nothing to study yet');
@@ -674,7 +674,7 @@ describe('a review', () => {
       faults = {};
       window.dispatchEvent(new Event('online'));
       await settle();
-      expect(router.replace.mock.calls).toEqual([['/study']]);
+      expect(router.replace.mock.calls).toEqual([['/srs']]);
     });
 
     test('counts each answer once, also when it is reached again after "Undo"', async () => {
@@ -692,7 +692,7 @@ describe('a review', () => {
 
     test('with nothing to do from the start, it leads there too and does not count as finished', async () => {
       await review(0);
-      expect(router.replace).toHaveBeenCalledWith('/study');
+      expect(router.replace).toHaveBeenCalledWith('/srs');
       expect(finished()).toEqual([]);
     });
 
@@ -704,7 +704,7 @@ describe('a review', () => {
 
     test('its last answer can be taken back from the start page, in the same session', async () => {
       route.query = { deck: '3' };
-      route.fullPath = '/study/review?deck=3';
+      route.fullPath = '/srs/learn?deck=3';
       await review(1);
       await answerOne();
       closePages();
@@ -714,10 +714,10 @@ describe('a review', () => {
       await press('u');
       const { reviews } = sent['POST /reviews'] as { reviews: Array<{ clientId: string }> };
       expect(sent['POST /undo']).toEqual({ clientId: reviews[0]?.clientId, reader: 7 });
-      expect(router.push).toHaveBeenLastCalledWith('/study/review?deck=3');
+      expect(router.push).toHaveBeenLastCalledWith('/srs/learn?deck=3');
       // Only the last one, and only once.
       expect(at(page, 'study-undo').exists()).toBe(false);
-      route.fullPath = '/study/review';
+      route.fullPath = '/srs/learn';
     });
 
     test('that is forgotten when another review begins, and is of nobody else', async () => {
@@ -910,7 +910,7 @@ describe('a review', () => {
     await press('2');
     expect(router.replace).not.toHaveBeenCalled();
     await settle(2_000);
-    expect(router.replace).toHaveBeenCalledWith('/study');
+    expect(router.replace).toHaveBeenCalledWith('/srs');
     expect(Object.keys(localStorage).filter((key) => key.startsWith(answersOf(7)))).toHaveLength(1);
   });
 });
@@ -940,7 +940,7 @@ describe('the start page', () => {
     expect(at(page, 'study-day-left').attributes('aria-label')).toBe('15 of 60 done');
     expect(read(page, 'study-day-figures')).toBe('13new32reviews14min');
     expect(read(page, 'study-day-studied')).toBe('Studied 24 cards in 6 minutes today (16s/card)');
-    expect(at(page, 'study-start').attributes('href')).toBe('/study/review');
+    expect(at(page, 'study-start').attributes('href')).toBe('/srs/learn');
   });
 
   test('offers to start only when a session would show something', async () => {
@@ -968,7 +968,7 @@ describe('the start page', () => {
     test('so the first one shows at once', async () => {
       await start({ counts: { ...counts, due: 1 } });
       expect(asked()).toBe(1);
-      await go('/study/review');
+      await go('/srs/learn');
       delays['POST /session'] = 1_000;
       const review = open(ReviewPage);
       await settle();
@@ -1005,10 +1005,10 @@ describe('the start page', () => {
     await settle();
     // Which deck brings them is for the server to say.
     expect(sent['POST /more']).toMatchObject({ count: 10, reader: 7 });
-    expect(router.push).toHaveBeenLastCalledWith('/study/review');
+    expect(router.push).toHaveBeenLastCalledWith('/srs/learn');
     expect(at(page, 'study-ahead').text()).toBe('Go ahead with 34 words from tomorrow');
     await at(page, 'study-ahead').trigger('click');
-    expect(router.push).toHaveBeenLastCalledWith('/study/review?ahead=20522');
+    expect(router.push).toHaveBeenLastCalledWith('/srs/learn?ahead=20522');
   });
 
   test('offers no more than there is', async () => {
@@ -1092,7 +1092,7 @@ describe('the start page', () => {
         .findAll('.deck__count')
         .map((one) => one.text()),
     ).toEqual(['New: 8', 'Learning: 3', 'Review: 20']);
-    expect(deck(3).get('[data-testid="study-deck-start"]').attributes('href')).toBe('/study/review?deck=3');
+    expect(deck(3).get('[data-testid="study-deck-start"]').attributes('href')).toBe('/srs/learn?deck=3');
     await deck(2).get('[data-testid="study-deck-start"]').trigger('click');
     expect(said).toEqual(['JLPT is done for today']);
   });
@@ -1138,7 +1138,7 @@ describe('the start page opened again', () => {
     const page = await reopen(numbersOn(20_523, 12));
     expect(deck(page).text()).toContain('JLPT N5');
     // Pressed already, it is studied: that it is done would be of the day before.
-    expect(deck(page).get('[data-testid="study-deck-start"]').attributes('href')).toBe('/study/review?deck=1');
+    expect(deck(page).get('[data-testid="study-deck-start"]').attributes('href')).toBe('/srs/learn?deck=1');
     expect([at(page, 'study-day').exists(), at(page, 'study-day-skeleton').exists()]).toEqual([false, true]);
     expect(
       deck(page)
@@ -1272,7 +1272,7 @@ describe('the start page on a device that keeps cards', () => {
     const page = open(StudyPage);
     await settle(100);
     expect(page.text()).toContain('No connection. You can still review the cards saved on this device.');
-    expect(at(page, 'study-start-offline').attributes('href')).toBe('/study/review');
+    expect(at(page, 'study-start-offline').attributes('href')).toBe('/srs/learn');
     expect(offline.refresh).not.toHaveBeenCalled();
 
     faults = {};
@@ -1458,7 +1458,7 @@ test('finishing early says how many are left, and after them the session is over
   numbers = summary({ cards: 9, counts: { ...summary().counts, due: 3 } });
   await press(' ');
   await press('2');
-  expect(router.replace).toHaveBeenCalledWith('/study');
+  expect(router.replace).toHaveBeenCalledWith('/srs');
 });
 
 test('the cards of their Anki count in the day, and in the deck that has them', async () => {
@@ -1511,7 +1511,7 @@ test('the address can ask for a new deck of some kind, and is then as it was', a
   open(StudyPage);
   await settle();
   expect(newDeck.value).toEqual({ way: 'anki' });
-  expect(router.replace).toHaveBeenCalledExactlyOnceWith({ path: '/study', query: {} });
+  expect(router.replace).toHaveBeenCalledExactlyOnceWith({ path: '/srs', query: {} });
   // From a link on the page itself.
   newDeck.value = null;
   route.hash = '#list';
@@ -1546,7 +1546,7 @@ describe('back from a review', () => {
     numbers = day;
     open(StudyPage);
     await settle();
-    await go('/study/review');
+    await go('/srs/learn');
     cards = Array.from({ length: count }, (_, n) => word(n));
     const page = open(ReviewPage);
     await settle();
@@ -1560,7 +1560,7 @@ describe('back from a review', () => {
   const inDeck = (page: Page) => page.findAll('.deck__count').map((one) => one.text());
   /** The start page, which does not change any more once it is open. Says how long (ms) the review held it back. */
   async function arrive(): Promise<{ page: Page; held: number }> {
-    const held = await go('/study');
+    const held = await go('/srs');
     const page = open(StudyPage);
     await settle();
     const atOnce = page.html();
@@ -1592,7 +1592,7 @@ describe('back from a review', () => {
     await answer('2');
     numbers = dayWith({ due: 3 }, 1);
     const [leave] = leaves;
-    void leave?.({ path: '/study', fullPath: '/study' });
+    void leave?.({ path: '/srs', fullPath: '/srs' });
     await settle(100);
     expect(review.find('article').text()).toBe(word(1).key);
     expect(review.findAll('[inert]').map((one) => one.classes()[0])).toEqual(['review__body', 'review__grades']);
@@ -1609,7 +1609,7 @@ describe('back from a review', () => {
     delays['POST /reviews'] = 8_000;
     await answer('2');
     numbers = dayWith({ due: 3 }, 1);
-    expect(await go('/study')).toBe(5_000);
+    expect(await go('/srs')).toBe(5_000);
     const page = open(StudyPage);
     await settle();
     // The ones from before that answer are not told.
@@ -1628,11 +1628,11 @@ describe('back from a review', () => {
     numbers = dayWith({ due: 4 });
     open(StudyPage);
     await settle();
-    await go('/study/stats');
+    await go('/srs/stats');
     delays['GET '] = 5_000;
     open(StudyPage);
     await settle();
-    await go('/study/review');
+    await go('/srs/learn');
     cards = [word(0), word(1), word(2), word(3)];
     open(ReviewPage);
     await settle();
@@ -1650,7 +1650,7 @@ describe('back from a review', () => {
     expect(router.replace).not.toHaveBeenCalled();
     expect([review.find('article').text(), at(review, 'study-end').exists()]).toEqual([word(1).key, false]);
     await settle(500);
-    expect(router.replace.mock.calls).toEqual([['/study']]);
+    expect(router.replace.mock.calls).toEqual([['/srs']]);
     expect([review.find('article').text(), at(review, 'study-end').exists()]).toEqual([word(1).key, false]);
     // The answer brought it: nobody asks for anything else.
     expect(calls).toEqual(['POST /reviews', 'POST /finish']);
@@ -1669,9 +1669,9 @@ describe('back from a review', () => {
     numbers = dayWith({ due: 1 }, 1);
     await at(done, 'study-undo').trigger('click');
     await settle(600);
-    expect(router.push).toHaveBeenCalledWith('/study/review');
+    expect(router.push).toHaveBeenCalledWith('/srs/learn');
     cards = [word(1)];
-    await go('/study/review');
+    await go('/srs/learn');
     open(ReviewPage);
     await settle();
     const { page, held } = await arrive();

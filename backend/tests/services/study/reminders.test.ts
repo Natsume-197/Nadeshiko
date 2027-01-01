@@ -97,7 +97,7 @@ describe('a reader whose hour has come', () => {
     const [message] = mail.mock.calls[0] ?? [];
     expect(message).toMatchObject({ kind: 'study-reminder', to: reader.email, userId: reader.id });
     expect(message?.html).toContain('2 words are waiting for you today, about 1 minute of review.');
-    expect(message?.html).toContain('/study/review?');
+    expect(message?.html).toContain('/srs/learn?');
     expect(message?.html).not.toMatch(/!(?!doctype)[\s<]/i);
     expect(message?.unsubscribeUrl).toContain('/v1/email/unsubscribe?token=');
     expect(await reminderState(TestDataSource, reader.id)).toEqual({

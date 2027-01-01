@@ -167,7 +167,7 @@ function selectRecentCategory(category: Category | null): void {
                             <div class="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] dark:text-white/80 gap-8 xl:gap-10 items-start">
                                 <div class="min-w-0">
                                     <div class="flex rounded-lg flex-col">
-                                        <div class="ml-2 mt-3 md:mt-0 sm:mt-0">
+                                        <div class="ml-2">
                                             <h1
                                                 class="text-3xl underline underline-offset-8 decoration-4 decoration-accent font-bold md:text-4xl md:leading-tight dark:text-white">
                                                 Nadeshiko

@@ -1,5 +1,5 @@
 /**
- * FSRS-6, the memory model behind `/study`.
+ * FSRS-6, the memory model behind `/srs`.
  *
  * Written out here because this package takes no runtime dependency: the browser shows the next date at once and works
  * offline, and the API decides, so both must run the same arithmetic. `fsrs6.test.ts` holds it to `ts-fsrs` and to

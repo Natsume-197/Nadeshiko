@@ -81,7 +81,7 @@ export async function keepLook(reader: number): Promise<void> {
   await (await cacheOf(reader)).put(LOOK_URL, new Response(look));
 }
 
-/** Makes the pages under `/study` open without a connection, from when this ends. Only a deployed site can. */
+/** Makes the pages under `/srs` open without a connection, from when this ends. Only a deployed site can. */
 export async function keepOfflinePage(studyPath: string): Promise<void> {
   if (import.meta.dev || !('serviceWorker' in navigator)) return;
   const registration = await navigator.serviceWorker.register('/study-sw.js', { scope: studyPath });

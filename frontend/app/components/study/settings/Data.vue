@@ -43,7 +43,7 @@ const progress = computed(() => t('study.export.progress', { done: formatNumber(
 <template>
   <StudySettingsList>
     <StudyLine :name="t('study.import.title')" :about="t('study.import.link.about')">
-      <NuxtLink :to="localePath('/study/import')" class="nd-btn nd-study-btn" data-testid="study-import-link">{{ t('study.import.link.open') }}</NuxtLink>
+      <NuxtLink :to="localePath('/srs/import')" class="nd-btn nd-study-btn" data-testid="study-import-link">{{ t('study.import.link.open') }}</NuxtLink>
     </StudyLine>
     <StudyLine v-for="kind in KINDS" :key="kind" :name="t(`study.export.${kind}`)" :about="about(kind)">
       <button v-if="working === kind" type="button" class="nd-btn nd-study-btn" data-testid="study-export-cancel" @click="cancel">{{ t('study.edit.cancel') }}</button>

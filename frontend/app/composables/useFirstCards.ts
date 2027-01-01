@@ -88,7 +88,7 @@ export function useFirstCards(basis: () => string | null) {
 
   /** Asks for them, unless they are here. `deck` is the only one to study. */
   function prepare(deck?: Pick<StudyDeck, 'id' | 'anki'>): void {
-    const session = sessionAt(account.userId, localePath(deck ? `/study/review?deck=${deck.id}` : '/study/review'));
+    const session = sessionAt(account.userId, localePath(deck ? `/srs/learn?deck=${deck.id}` : '/srs/learn'));
     if (basis() === null || recall(session)) return;
     const reader = Number(account.userId);
     const { cards: limit, reserve, soon } = ALL_WANTED;

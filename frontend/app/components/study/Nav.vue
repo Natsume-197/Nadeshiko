@@ -7,18 +7,18 @@ const route = useRoute();
 const pages = computed(() =>
   (
     [
-      ['study', '/study'],
-      ['browse', '/study/cards'],
-      ['stats', '/study/stats'],
-      ['settings', '/study/settings'],
+      ['study', '/srs'],
+      ['browse', '/srs/cards'],
+      ['stats', '/srs/stats'],
+      ['settings', '/srs/settings'],
     ] as const
   ).map(([id, path]) => ({ id, to: localePath(path), name: t(`study.nav.${id}`) })),
 );
 /** The pages that are reached from another one are part of it. */
 const PARTS: Record<string, string> = {
-  '/study/import': '/study',
-  '/study/listen': '/study',
-  '/study/history': '/study/cards',
+  '/srs/import': '/srs',
+  '/srs/listen': '/srs',
+  '/srs/history': '/srs/cards',
 };
 /** Somebody may write the language of the address any way: the router takes them all. */
 const plain = (path: string) => path.replace(/\/$/, '').toLowerCase();

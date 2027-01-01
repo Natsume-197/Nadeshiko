@@ -48,7 +48,7 @@ vi.stubGlobal('useKnownAnkiDeck', () => ({ isOffered: ref(false), decks: ref([])
 vi.stubGlobal('useAnkiAddon', () => ({ ensure: vi.fn(), place: '', isLinked: ref(false), known: ref(null) }));
 vi.stubGlobal('useStudyFiles', () => ({ here: ref(null), load: vi.fn() }));
 vi.stubGlobal('useStudyExport', () => ({ working: ref(null), words: ref(0), total: ref(0) }));
-const route = reactive({ path: '/study/settings', query: { tab: '1' }, hash: '' });
+const route = reactive({ path: '/srs/settings', query: { tab: '1' }, hash: '' });
 const router = { replace: vi.fn(), push: vi.fn() };
 vi.stubGlobal('useRoute', () => route);
 vi.stubGlobal('useRouter', () => router);
@@ -149,7 +149,7 @@ test('the address opens one of the windows, once', async () => {
   route.hash = '#breaks';
   const page = await open();
   expect(at(page, 'study-settings-window').attributes('data-step')).toBe('breaks');
-  expect(router.replace).toHaveBeenCalledExactlyOnceWith({ path: '/study/settings', query: { tab: '1' } });
+  expect(router.replace).toHaveBeenCalledExactlyOnceWith({ path: '/srs/settings', query: { tab: '1' } });
 
   // Also with the page in sight.
   route.hash = '';
@@ -199,5 +199,5 @@ test('they are gone as soon as the reader signs out, and the page with them', as
   Object.assign(account, { userId: null, isLoggedIn: false });
   await flushPromises();
   expect(at(page, 'study-set-new').exists()).toBe(false);
-  expect(router.replace).toHaveBeenCalledWith('/study');
+  expect(router.replace).toHaveBeenCalledWith('/srs');
 });

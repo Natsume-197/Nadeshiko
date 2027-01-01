@@ -43,7 +43,7 @@
     },
     "deck": {
       "title": "復習はこうなります",
-      "subtitle": "答えをもとに、最初のデッキを作りました。復習ページでいつでも変更できます。",
+      "subtitle": "答えをもとに、最初のデッキを作りました。「学ぶ」ページでいつでも変更できます。",
       "yourDeck": "あなたのデッキ",
       "sources": "単語の出どころ",
       "show": "作品の単語を、よく使われる順に",
@@ -239,7 +239,7 @@
       "dictionaries": "辞書",
       "reader": "ブックリーダー",
       "readerShort": "リーダー",
-      "study": "復習"
+      "study": "学ぶ"
     },
     "menu": {
       "content": "コンテンツ",
@@ -249,7 +249,7 @@
       "library": "ライブラリ",
       "anki": "Anki",
       "explore": "探す",
-      "learn": "学ぶ"
+      "learn": "JLPTレベル"
     },
     "descriptions": {
       "collections": "保存した例文を整理",
@@ -1414,7 +1414,7 @@
       "reportsTitle": "Resolved reports",
       "reportsDescription": "When subtitle or sentence reports you submitted are fixed.",
       "studyTitle": "復習のリマインダー",
-      "studyDescription": "1日1回。「復習」の設定でオンにすると届きます。"
+      "studyDescription": "1日1回。「学ぶ」の設定でオンにすると届きます。"
     },
     "dictionaries": {
       "title": "カスタム辞書",
@@ -3229,7 +3229,7 @@
       "community": "コミュニティ",
       "lifecycle": "ライフサイクル",
       "transactional": "トランザクション",
-      "study": "復習"
+      "study": "学ぶ"
     }
   },
   "adminWords": {
@@ -3643,7 +3643,7 @@
       "button": "Delete all",
       "dangerZone": "Danger zone",
       "desc": "Deletes all imported sources, manual marks, word set subscriptions, and frequency baseline.",
-      "studyStays": "復習で学習中の単語は、カードが残るためそのままです。"
+      "studyStays": "「学ぶ」で学習中の単語は、カードが残るためそのままです。"
     },
     "confirmReset": "Delete all your vocabulary data on Nadeshiko? This cannot be undone.",
     "importSummaryJiten": "Imported {matched} words from Jiten.",
@@ -4512,7 +4512,7 @@
         "customAbout": "好きな漢字を貼り付けるか入力する"
       }
     },
-    "title": "復習",
+    "title": "学ぶ",
     "loading": "読み込み中",
     "close": "閉じる",
     "minutes": "{count}分",
@@ -4824,7 +4824,7 @@
       "neverShown": "表示しない"
     },
     "add": {
-      "added": "{word}を復習の{deck}に追加しました | {count}語を復習の{deck}に追加しました",
+      "added": "{word}を「学ぶ」の{deck}に追加しました | {count}語を「学ぶ」の{deck}に追加しました",
       "already": "「{word}」はすでに復習にあります | この{count}語はすでに復習にあります",
       "removed": "「{word}」を復習から外しました",
       "fromScene": "単語を学習する",
@@ -4981,7 +4981,7 @@
         "title": "カードはまだありません",
         "about": "単語を復習するか、例文から保存すると、ここにカードが並びます",
         "lists": "デッキを見る",
-        "here": "ここには「復習」で学ぶ単語が表示されます。",
+        "here": "ここには「学ぶ」で勉強する単語が表示されます。",
         "known": {
           "anki": "Ankiで覚えていた{count}語は{vocabulary}にあります。 | Ankiで覚えていた{count}語は{vocabulary}にあります。",
           "ankiAndMore": "Ankiなどで覚えていた{count}語は{vocabulary}にあります。 | Ankiなどで覚えていた{count}語は{vocabulary}にあります。",
@@ -5214,7 +5214,7 @@
         "jiten2": "「Complete Backup」を選び、「Include word readings」にチェックを入れて「Export Complete Vocabulary」を押します。",
         "jpdb1": "jpdbで「Settings」を開きます。",
         "jpdb2": "ページの終わり近くにある「Export vocabulary reviews (.json)」を押します。",
-        "nadeshiko1": "Nadeshikoで「復習」→「設定」を開き、「あなたのデータ」を探します。",
+        "nadeshiko1": "Nadeshikoで「学ぶ」→「設定」を開き、「あなたのデータ」を探します。",
         "nadeshiko2": "「バックアップ」の「ダウンロード」を押します。",
         "last": "保存したファイルをここで選びます。",
         "jpdbNote": "このファイルには「never forget」にした単語とブラックリストは入っていません。次に復習する日も書かれていないため、復習の履歴から計算します。"
@@ -5501,7 +5501,7 @@
       "moveTo": "別のデッキに移す",
       "moveToAbout": "予定日はそのままです",
       "stop": "学習をやめる",
-      "stopAbout": "別のデッキからまた学習できます",
+      "stopAbout": "記録は引き継がれず、別のデッキにある場合は最初からになります。すでに覚えた単語はそのままです。",
       "forget": "履歴も消去する",
       "forgetAbout": "このデッキの復習がカレンダーと統計から消えます",
       "didDelete": "{name}を削除しました"

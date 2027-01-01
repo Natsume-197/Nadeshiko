@@ -225,7 +225,7 @@ describe('the cards of each kind', () => {
       'Mature 60 60%',
       'Suspended 3 3%',
     ]);
-    expect(lines.map((line) => line.attributes('href')?.replace('/study/cards?', ''))).toEqual([
+    expect(lines.map((line) => line.attributes('href')?.replace('/srs/cards?', ''))).toEqual([
       'filter=new&deck=7',
       'filter=learning&deck=7',
       // Browse has them among the ones that are being learned.
@@ -241,14 +241,14 @@ describe('the cards of each kind', () => {
     const { box } = show(Counts, { counts: { ...cardStats().counts, known: 5 }, deck: null });
     const known = box.get('[data-testid="study-stats-counts-known"]');
     expect(plain(known.text())).toBe('Already knew 5 4.8%');
-    expect(known.attributes('href')).toBe('/study/cards?filter=known');
+    expect(known.attributes('href')).toBe('/srs/cards?filter=known');
   });
 
   test('has those that wait for tomorrow only when there are some, and they lead nowhere', () => {
     const { box } = show(Counts, { counts: { ...cardStats().counts, new: 0, buried: 5 }, deck: null });
     const buried = box.get('[data-testid="study-stats-counts-buried"]');
     expect([buried.element.tagName, plain(buried.text())]).toEqual(['SPAN', 'Buried 5 5%']);
-    expect(box.get('[data-testid="study-stats-counts-new"]').attributes('href')).toBe('/study/cards?filter=new');
+    expect(box.get('[data-testid="study-stats-counts-new"]').attributes('href')).toBe('/srs/cards?filter=new');
     expect(box.findAll('circle')).toHaveLength(6);
   });
 });

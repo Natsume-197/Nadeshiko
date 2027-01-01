@@ -127,7 +127,7 @@ describe('a page the server did not render', () => {
   beforeEach(() => {
     localStorage.clear();
     store.userId = null;
-    history.replaceState(null, '', '/en/study/review');
+    history.replaceState(null, '', '/en/srs/learn');
   });
   afterEach(() => {
     vi.useRealTimers();
@@ -194,7 +194,7 @@ describe('a page the server did not render', () => {
     history.replaceState(null, '', '/en/search/study');
     await hydrate('failed', false, true);
     expect(store.userId).toBeNull();
-    history.replaceState(null, '', '/en/study');
+    history.replaceState(null, '', '/en/srs');
     await hydrate('failed', false, true);
     await vi.waitFor(() => expect(store).toMatchObject({ isLoggedIn: true, ...keptCards }));
   });

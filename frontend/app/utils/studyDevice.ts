@@ -6,7 +6,7 @@ import type { UserPreferences } from '@brigadasos/nadeshiko-sdk';
  */
 
 /** Whether an address, with its language, is of the study area. */
-export const isStudyPage = (path: string): boolean => /^\/[\w-]+\/study(\/|$)/.test(path);
+export const isStudyPage = (path: string): boolean => /^\/[\w-]+\/srs(\/|$)/.test(path);
 
 /** Whose cards this device keeps, and what a page has to know of them when the server cannot be asked. */
 const READER_KEY = 'nd-study-offline';
@@ -65,7 +65,7 @@ export async function forgetOfflineStudy(): Promise<void> {
     for (const key of Object.keys(localStorage)) if (key.startsWith(saved)) localStorage.removeItem(key);
     for (const name of await caches.keys()) if (name.startsWith(STUDY_CACHES)) await caches.delete(name);
     for (const worker of (await navigator.serviceWorker?.getRegistrations()) ?? []) {
-      if (new URL(worker.scope).pathname.endsWith('/study')) await worker.unregister();
+      if (new URL(worker.scope).pathname.endsWith('/srs')) await worker.unregister();
     }
   } catch {
     // A browser without these has nothing of ours in them.

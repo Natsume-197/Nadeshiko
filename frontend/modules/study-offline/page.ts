@@ -6,7 +6,7 @@ import { defineEventHandler, getRequestHeader, getRequestURL } from 'h3';
  */
 export default defineEventHandler((event) => {
   if (!getRequestHeader(event, 'x-nd-study-page')) return;
-  if (/^\/[\w-]+\/study\/review$/.test(getRequestURL(event).pathname)) {
+  if (/^\/[\w-]+\/srs\/learn$/.test(getRequestURL(event).pathname)) {
     event.context.nuxt = { ...event.context.nuxt, noSSR: true };
   }
 });

@@ -94,7 +94,7 @@ test('a word that is studied can be left, or its card seen', async () => {
   await button.trigger('click');
   expect(menu()).toEqual(['I know it', 'Ignore it', 'Stop studying itJLPT N5', 'See its card']);
   const card = page.get('[data-testid="word-menu-card"]');
-  expect(card.attributes('href')).toBe(`/study/cards?${new URLSearchParams({ card: '1:たべる:reading' })}`);
+  expect(card.attributes('href')).toBe(`/srs/cards?${new URLSearchParams({ card: '1:たべる:reading' })}`);
   await card.trigger('click');
   expect(menu()).toEqual([]);
 });

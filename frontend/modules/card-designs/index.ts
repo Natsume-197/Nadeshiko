@@ -27,7 +27,7 @@ export async function bringDesigns(
 ): Promise<boolean> {
   const missing = missingDesigns(rootDir);
   if (missing.length === 0) return true;
-  logger.info(`Downloading the card designs of /study, only this once: ${missing.join(', ')}`);
+  logger.info(`Downloading the card designs of /srs, only this once: ${missing.join(', ')}`);
   try {
     await download();
   } catch (error) {
@@ -36,7 +36,7 @@ export async function bringDesigns(
   }
   const left = missingDesigns(rootDir);
   if (left.length === 0) return true;
-  logger.warn(`/study only offers our own card design: ${left.join(', ')} missing. Start again to retry.`);
+  logger.warn(`/srs only offers our own card design: ${left.join(', ')} missing. Start again to retry.`);
   return false;
 }
 

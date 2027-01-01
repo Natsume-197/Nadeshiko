@@ -117,7 +117,7 @@ const { path: ankiPath } = useAnkiDoor();
 const reviews = computed(() => {
   if (app.value === 'anki') return ankiPath.value;
   const source = IMPORT_SOURCES.find((one) => one === app.value);
-  return source && `/study/import?from=${source}`;
+  return source && `/srs/import?from=${source}`;
 });
 const shares = computed(() => (undone.value ?? result.value)?.bars ?? []);
 
@@ -186,7 +186,7 @@ watch(step, () => {
         :busy="busy"
         @choose="studyWith"
         @words="stayInAnki"
-        @file="open('cards', '/study/import?from=anki')"
+        @file="open('cards', '/srs/import?from=anki')"
         @next="withAnki"
       />
       <WelcomeDeck
@@ -378,7 +378,7 @@ watch(step, () => {
         />
         <footer>
           <template v-if="deck !== null">
-            <button type="button" class="primary finish" :disabled="busy" @click="open('review', `/study/review?deck=${deck}`)">
+            <button type="button" class="primary finish" :disabled="busy" @click="open('review', `/srs/learn?deck=${deck}`)">
               {{ t('welcome.firstReview') }}
             </button>
             <button type="button" class="leave" :disabled="busy" @click="open()">{{ t('welcome.helloLater') }}</button>

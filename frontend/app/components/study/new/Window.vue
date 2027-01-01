@@ -275,7 +275,7 @@ const nextName = computed(() => {
   return count > 1 ? t('study.new.addMany', { count }, count) : t('study.source.add');
 });
 
-const isOnStudy = () => route.path.replace(/\/$/, '') === localePath('/study');
+const isOnStudy = () => route.path.replace(/\/$/, '') === localePath('/srs');
 async function addTo({ id, name: deckName }: { id: number; name: string }) {
   busy.value = true;
   const isAdded = await study.addSources(id, draft.asked.value);
@@ -283,7 +283,7 @@ async function addTo({ id, name: deckName }: { id: number; name: string }) {
   if (!isAdded) return;
   open.show(id);
   close();
-  if (!isOnStudy()) offer(t('study.new.added', { name: deckName }), t('study.add.open'), () => router.push(localePath('/study')));
+  if (!isOnStudy()) offer(t('study.new.added', { name: deckName }), t('study.add.open'), () => router.push(localePath('/srs')));
 }
 async function create() {
   if (isOverLimit.value) return;
@@ -313,7 +313,7 @@ async function create() {
   // The page behind says it, for the first one.
   if (sources.length === 0 || (isFirst && isOnStudy())) return;
   offer(t('study.new.ready', { name: deckName }), t('study.today.start'), () =>
-    router.push(`${localePath('/study/review')}?deck=${id}`),
+    router.push(`${localePath('/srs/learn')}?deck=${id}`),
   );
 }
 /** One course of each is enough, whichever deck it is in. */
@@ -358,7 +358,7 @@ function useForAll() {
 async function readFile(file: File) {
   handOverImport(file);
   close();
-  await router.push(`${localePath('/study/import')}?${new URLSearchParams(ANKI_FILE)}`);
+  await router.push(`${localePath('/srs/import')}?${new URLSearchParams(ANKI_FILE)}`);
 }
 
 const kanjiGroupTitles = computed<Record<KanjiGroupKind, string>>(() => ({

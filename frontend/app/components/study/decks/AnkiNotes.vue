@@ -17,7 +17,7 @@ const localePath = useLocalePath();
         <p v-if="title" class="anki-note__title">{{ title }}</p>
         <p v-for="line in about" :key="line">{{ line }}</p>
       </div>
-      <NuxtLink v-if="action === 'connect'" :to="localePath('/study/settings#anki')" class="nd-btn" data-testid="anki-deck-connect">{{ t('ankiDeck.alone.connect') }}</NuxtLink>
+      <NuxtLink v-if="action === 'connect'" :to="localePath('/srs/settings#anki')" class="nd-btn" data-testid="anki-deck-connect">{{ t('ankiDeck.alone.connect') }}</NuxtLink>
       <button v-else-if="action === 'resume'" type="button" class="nd-btn" :disabled="busy" data-testid="anki-deck-resume" @click="emit('resume')">
         {{ t('ankiDeck.resume') }}
       </button>

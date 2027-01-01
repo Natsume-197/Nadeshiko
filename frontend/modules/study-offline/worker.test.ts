@@ -20,7 +20,7 @@ const start = () => {
   const source = readFileSync(join(import.meta.dirname, 'worker.js'), 'utf8');
   const self = {
     location: new URL(`${SITE}/study-sw.js`),
-    registration: { scope: `${SITE}/es/study`, navigationPreload: { enable: vi.fn() } },
+    registration: { scope: `${SITE}/es/srs`, navigationPreload: { enable: vi.fn() } },
     addEventListener: (name: string, run: (event: object) => void) => {
       on[name] = run;
     },
@@ -54,7 +54,7 @@ const pageCaches = () => [...stores.keys()].filter((name) => name.startsWith('nd
 
 beforeEach(async () => {
   stores = stubCaches();
-  server = async (path) => new Response(path.endsWith('review') ? HTML : `file ${path}`);
+  server = async (path) => new Response(path.endsWith('learn') ? HTML : `file ${path}`);
   vi.stubGlobal('fetch', async (request: string | { url: string }, options = {}) =>
     server((typeof request === 'string' ? request : request.url).replace(SITE, ''), options),
   );
@@ -69,14 +69,14 @@ test('keeps the page of this build and its files, with nothing of another site o
   const asked = vi.fn();
   server = async (path, options) => {
     asked(path, options.headers);
-    return new Response(path.endsWith('review') ? HTML : path);
+    return new Response(path.endsWith('learn') ? HTML : path);
   };
   await happen('install');
-  const kept = await stores.get('nd-study-page:es:/_nuxt/new/')?.match('/es/study/review');
+  const kept = await stores.get('nd-study-page:es:/_nuxt/new/')?.match('/es/srs/learn');
   const html = await kept?.text();
   expect(html).toContain('/_nuxt/new/a.css');
   expect(html).not.toMatch(/fonts\.example|admin/);
-  expect(asked).toHaveBeenCalledWith('/es/study/review', { 'x-nd-study-page': '1' });
+  expect(asked).toHaveBeenCalledWith('/es/srs/learn', { 'x-nd-study-page': '1' });
   expect(await (await open('/_nuxt/new/entry.js', undefined, { mode: 'cors' }))?.text()).toBe('/_nuxt/new/entry.js');
 });
 
@@ -98,10 +98,10 @@ test('takes the place of the build before it, in its own language', async () => 
 test('leaves everything to the server while it answers, also when it sends the reader elsewhere', async () => {
   await happen('install');
   server = async () => new Response('from the server');
-  expect(await (await open('/es/study'))?.text()).toBe('from the server');
+  expect(await (await open('/es/srs'))?.text()).toBe('from the server');
   // What the browser gives for a redirect: it has no status of its own.
   const elsewhere = { type: 'opaqueredirect', status: 0 };
-  expect(await open('/es/study', Promise.resolve(elsewhere))).toBe(elsewhere);
+  expect(await open('/es/srs', Promise.resolve(elsewhere))).toBe(elsewhere);
   expect(await open('/es/search/cat', undefined, { mode: 'cors' })).toBeUndefined();
   expect(await open('/v1/user/study/reviews', undefined, { method: 'POST', mode: 'cors' })).toBeUndefined();
 });
@@ -114,18 +114,18 @@ test.each([
   await happen('install');
   server = answer;
   await (await caches.open('nd-study:7')).put('/nd-study-look', new Response('<html class="dark" data-theme="light">'));
-  for (const path of ['/es/study', '/es/study/review']) {
+  for (const path of ['/es/srs', '/es/srs/learn']) {
     expect(await (await open(path))?.text()).toContain('<html data-kept class="dark" data-theme="light"><head>');
   }
-  const other = await open('/es/study/stats');
-  expect([other?.status, other?.headers.get('location')]).toEqual([302, expect.stringMatching(/\/es\/study$/)]);
+  const other = await open('/es/srs/stats');
+  expect([other?.status, other?.headers.get('location')]).toEqual([302, expect.stringMatching(/\/es\/srs$/)]);
 });
 
 test('and after four seconds of a server that says nothing', async () => {
   await happen('install');
   vi.useFakeTimers();
   server = () => new Promise(() => {});
-  const page = open('/es/study/review');
+  const page = open('/es/srs/learn');
   await vi.advanceTimersByTimeAsync(4_000);
   expect(await (await page)?.text()).toContain('<html data-kept class="dark">');
 });

@@ -274,9 +274,9 @@ describe('a deck that comes', () => {
 
   it('is in what waits today for the whole site', async () => {
     const waiting = async () => (await request(app).get('/v1/user/study/waiting')).body.waiting;
-    expect(await waiting()).toEqual({ minutes: 0, due: 0, fresh: 0, picture: null });
+    expect(await waiting()).toEqual({ minutes: 0, due: 0, fresh: 0, done: 0 });
     await sync(anki, { days: [[1, 2, '3n']] });
-    expect(await waiting()).toEqual({ minutes: (await view()).minutes, due: 2, fresh: 1, picture: null });
+    expect(await waiting()).toEqual({ minutes: (await view()).minutes, due: 2, fresh: 1, done: 0 });
 
     await seedWords([TABERU]);
     await saveReviews(TestDataSource, reader.id, [knew(TABERU, Date.now() - 9 * DAY)]);
@@ -289,7 +289,7 @@ describe('a deck that comes', () => {
     await review(await answer(1, 3), await answer(2, 1), await answer(3, 4));
     expect(await view()).toMatchObject({ counts: { due: 0, fresh: 0, later: 1 }, minutes: 1 });
     const { waiting } = (await request(app).get('/v1/user/study/waiting')).body;
-    expect(waiting).toEqual({ minutes: 1, due: 1, fresh: 0, picture: null });
+    expect(waiting).toEqual({ minutes: 1, due: 1, fresh: 0, done: 3 });
   });
 
   it('brings only what changed the next time', async () => {

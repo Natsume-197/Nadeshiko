@@ -17,7 +17,7 @@ watch(
 );
 
 async function begin(asked: RoundsAsked) {
-  if (!busy.value && (await start(asked))) await router.push(localePath('/study'));
+  if (!busy.value && (await start(asked))) await router.push(localePath('/srs'));
 }
 </script>
 

@@ -132,7 +132,7 @@ const counts = ref({ counts: { learning: 0 } });
 const working = ref(false);
 /** What the server counts as known after bringing them. */
 let known = 1462;
-vi.stubGlobal('useAnkiDoor', () => ({ path: ref('/study#anki'), isSynced: ref(false) }));
+vi.stubGlobal('useAnkiDoor', () => ({ path: ref('/srs#anki'), isSynced: ref(false) }));
 vi.stubGlobal('useVocabulary', () => ({ overview: counts, working, loadOverview: vi.fn(), setComprehensionFilter }));
 vi.stubGlobal('useShowIdeas', () => ({
   ideas: ref(shows),
@@ -299,9 +299,9 @@ test('why they learn makes their first deck, explained before it is made, with t
   expect(added).toEqual([{ from: 'scene', deck: 7, words: [{ wordId: 1, reading: 'ゆめ', segment: 'scene-1' }] }]);
   expect(page.findAll('article')).toHaveLength(4);
   // Those words are in the deck already: Review only opens it.
-  await click('Repasar');
+  await click('Aprender');
   expect(deck).toEqual([]);
-  expect(destination).toBe('/es/study');
+  expect(destination).toBe('/es/srs');
 });
 
 /** What whoever cannot read yet learns first. */
@@ -439,7 +439,7 @@ test('the other two ways of Anki: its decks are chosen here, and a file is broug
   await back();
   expect(page.text()).toContain('¿Qué quieres hacer con Anki?');
   await click('Importar un archivo');
-  expect(destination).toBe('/es/study/import?from=anki');
+  expect(destination).toBe('/es/srs/import?from=anki');
 });
 
 test('with words from another app, their deck is for what they know with them', async () => {
@@ -516,7 +516,7 @@ test('with a deck, the way on is its first review', async () => {
   await click('Crear mi mazo');
   expect(page.findAll('button').some((b) => b.text() === 'Listo')).toBe(false);
   await click('Empezar mi primer repaso');
-  expect(destination).toBe('/es/study/review?deck=7');
+  expect(destination).toBe('/es/srs/learn?deck=7');
   await click('Ahora no');
   expect(destination).toBe('/es/');
 });
@@ -673,9 +673,9 @@ test('reveals a scene only after answering, with only the way on, and saves when
   await click('Continuar');
   expect(page.findAll('article')).toHaveLength(4);
   expect(deck).toEqual([]);
-  await click('Repasar');
+  await click('Aprender');
   expect(deck).toEqual([{ wordId: 1, reading: 'ゆめ', headword: '夢', segment: 'scene-1' }]);
-  expect(destination).toBe('/es/study');
+  expect(destination).toBe('/es/srs');
   expect(setComprehensionFilter).not.toHaveBeenCalled();
   await click('Frases a tu nivel');
   expect(setComprehensionFilter).toHaveBeenCalledExactlyOnceWith(1, 'exact');
@@ -695,7 +695,7 @@ test('twenty distinct questions, three invented, no invented words in reviews', 
   const { answers } = saved as { answers: { id: number }[] };
   expect(new Set(answers.map((a) => a.id)).size).toBe(20);
   await click('Continuar');
-  await click('Repasar');
+  await click('Aprender');
   expect(deck).toHaveLength(17);
 });
 test('starting from scratch opens spoken greetings without placing a vocabulary level', async () => {
@@ -724,8 +724,8 @@ test('words from another app are brought without leaving, and their previous mar
   expect(page.text()).toContain('1.462 palabras en tu vocabulario');
   expect(page.text()).toContain('Ya cuentan como conocidas.');
   await click('Continuar');
-  await click('Repasar');
-  expect({ saved, deck, destination }).toEqual({ saved: null, deck: [], destination: '/es/study' });
+  await click('Aprender');
+  expect({ saved, deck, destination }).toEqual({ saved: null, deck: [], destination: '/es/srs' });
 });
 
 test.each([
@@ -781,8 +781,8 @@ test('from the page where their Anki was connected, it goes on with Anki, and th
 });
 
 test.each([
-  ['Anki', 'anki', '/es/study#anki'],
-  ['Jiten', 'jiten', '/es/study/import?from=jiten'],
+  ['Anki', 'anki', '/es/srs#anki'],
+  ['Jiten', 'jiten', '/es/srs/import?from=jiten'],
   ['WaniKani', 'wanikani', null],
 ])('only words come from %s, and the reviews are brought apart', async (name, app, path) => {
   const { page, click } = await render();

@@ -102,7 +102,7 @@ test('without the words, the cards still open their page', async () => {
   expect(card('study').findAll('.waiting')).toHaveLength(1);
   await card('study').get('.heading').trigger('click');
   await flushPromises();
-  expect(page.emitted('open')).toEqual([['study', '/study']]);
+  expect(page.emitted('open')).toEqual([['study', '/srs']]);
 });
 
 test('the rest is a list, and each opens its page', async () => {
@@ -118,7 +118,7 @@ test('the rest is a list, and each opens its page', async () => {
     Cobertura: '/media?sort=COVERAGE',
     Kanji: '/kanji?view=progress',
     'Conectar Anki': '/tools/anki',
-    'Trae tus tarjetas': '/study/import',
+    'Trae tus tarjetas': '/srs/import',
     'Salud de tarjetas': '/tools/card-health',
     'Tu lista de anime': '/user/connections',
     'Pedir un título': '/requests',

@@ -355,7 +355,7 @@ function openWord(query: string) {
   window.open(localePath(buildWordSearchPath(query)), '_blank', 'noopener');
 }
 
-const exit = () => router.push(localePath('/study'));
+const exit = () => router.push(localePath('/srs'));
 
 useReviewKeys(
   {
@@ -439,7 +439,7 @@ const isOver = computed(() => {
 watch(isOver, (over) => {
   if (!over) return;
   keep(session.lastDone(), fullPath);
-  void router.replace(localePath('/study'));
+  void router.replace(localePath('/srs'));
 });
 
 /** With so few cards left, the end is near. */
@@ -484,7 +484,7 @@ const isGoing = ref(false);
 const isLeaving = computed(() => isOver.value || isGoing.value);
 /** Nobody sees it before it does, unless the server takes too long. */
 onBeforeRouteLeave(async ({ path }) => {
-  if (path !== localePath('/study') || behind.isReady()) return;
+  if (path !== localePath('/srs') || behind.isReady()) return;
   isGoing.value = true;
   // What was being read as they pressed the button may be from before their last answer.
   await patiently(catchUp().then(catchUp), session.patience());
@@ -536,9 +536,9 @@ onBeforeRouteLeave(async ({ path }) => {
         />
         <StudyMenuItem :icon="mdiKeyboardOutline" :text="t('study.review.shortcuts')" data-testid="study-shortcuts" @click="helping = true" />
         <StudyMenuItem v-if="status === 'card' && changeable" :icon="mdiCogOutline" :text="t('study.card.title')" data-testid="study-card-settings" @click="openChange" />
-        <StudyMenuItem v-else :icon="mdiCogOutline" :text="t('study.nav.settings')" :to="localePath('/study/settings')" data-testid="study-to-settings" />
+        <StudyMenuItem v-else :icon="mdiCogOutline" :text="t('study.nav.settings')" :to="localePath('/srs/settings')" data-testid="study-to-settings" />
         <template v-if="ankiCard">
-          <StudyMenuItem :icon="mdiCardsOutline" :text="t('ankiDeck.settings')" :to="localePath('/study/settings#anki')" data-testid="anki-deck-settings" />
+          <StudyMenuItem :icon="mdiCardsOutline" :text="t('ankiDeck.settings')" :to="localePath('/srs/settings#anki')" data-testid="anki-deck-settings" />
           <p class="review__aside">{{ t('ankiDeck.review.edit') }}</p>
         </template>
         <template v-else-if="card && !card.kept">

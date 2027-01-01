@@ -12,7 +12,7 @@ definePageMeta({
   middleware: [
     (to) => {
       // Without a code there is nothing to connect here, but how to do it is where the decks are chosen.
-      const page = useRuntimeConfig().public.cardOrigin ? '/study#anki' : '/tools/anki';
+      const page = useRuntimeConfig().public.cardOrigin ? '/srs#anki' : '/tools/anki';
       if (!to.query.code) return navigateTo(useLocalePath()(page), { replace: true });
     },
     'locale-preference',
@@ -69,7 +69,7 @@ async function answer(approve: boolean): Promise<void> {
     state.value = approve ? 'done' : 'refused';
     posthog.capture('anki_addon_link_answered', { approved: approve });
     // The code is spent. Whoever loads the page again, to see how their deck is coming, sees it among their decks.
-    if (approve) window.history.replaceState(window.history.state, '', localePath(cardOrigin ? '/study' : '/tools/anki'));
+    if (approve) window.history.replaceState(window.history.state, '', localePath(cardOrigin ? '/srs' : '/tools/anki'));
     // The button they pressed is gone: the keyboard goes on from what came of it.
     await nextTick();
     title.value?.focus();

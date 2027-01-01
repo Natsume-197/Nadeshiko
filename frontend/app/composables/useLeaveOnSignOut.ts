@@ -6,7 +6,7 @@ export function useLeaveOnSignOut() {
   watch(
     () => account.isLoggedIn,
     (loggedIn) => {
-      if (!loggedIn) void router.replace(localePath('/study'));
+      if (!loggedIn) void router.replace(localePath('/srs'));
     },
   );
 }

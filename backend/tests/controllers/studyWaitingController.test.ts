@@ -62,6 +62,6 @@ it('says the same as the start page', async () => {
     minutes: summary.minutes,
     due: 1,
     fresh: 0,
-    picture: null,
+    done: summary.today.words,
   });
 });

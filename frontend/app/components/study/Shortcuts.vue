@@ -53,7 +53,7 @@ const rows = computed(() => [
     </div>
     <div class="space-y-2.5 p-4">
       <SearchModalShortcutRow v-for="row in rows" :key="row.text" :keys="row.keys" :description="row.text" />
-      <NuxtLink :to="localePath('/study/settings#keys')" class="shortcuts__change" data-testid="study-keys-change">{{ t('study.keys.change') }}</NuxtLink>
+      <NuxtLink :to="localePath('/srs/settings#keys')" class="shortcuts__change" data-testid="study-keys-change">{{ t('study.keys.change') }}</NuxtLink>
     </div>
   </CommonBaseModal>
 </template>

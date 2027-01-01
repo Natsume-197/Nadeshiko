@@ -48,7 +48,7 @@ const take = (file: File) =>
         <a v-if="exportPage" :href="exportPage" target="_blank" rel="noopener noreferrer" class="import-file__link">
           {{ t('study.import.file.open', { app }) }}<UiBaseIcon :path="mdiOpenInNew" w="w-3.5" h="h-3.5" :size="14" />
         </a>
-        <NuxtLink v-else-if="source === 'nadeshiko'" :to="localePath('/study/settings#data')" class="import-file__link">
+        <NuxtLink v-else-if="source === 'nadeshiko'" :to="localePath('/srs/settings#data')" class="import-file__link">
           {{ t('study.import.file.open', { app: t('study.settings.title') }) }}
         </NuxtLink>
       </li>
@@ -78,7 +78,7 @@ const take = (file: File) =>
     <StudyImportProblem v-if="problem && !isRefusal(problem)" :problem="problem" :app="app" />
     <p v-if="source === 'anki'" data-testid="study-import-copy">
       {{ t('study.import.copy') }}
-      <NuxtLink v-if="isOffered" :to="localePath('/study#anki')" class="import-file__link">{{ t('study.import.both') }}</NuxtLink>
+      <NuxtLink v-if="isOffered" :to="localePath('/srs#anki')" class="import-file__link">{{ t('study.import.both') }}</NuxtLink>
     </p>
     <p>{{ t(source === 'anki' ? 'study.import.file.privateAnki' : 'study.import.file.private') }}</p>
 

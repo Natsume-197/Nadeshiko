@@ -37,8 +37,8 @@ const localePath = useLocalePath();
       </div>
       <StudyImportFoot>
         <button type="button" class="nd-btn nd-study-btn" :disabled="busy" data-testid="study-import-undo" @click="emit('undo')">{{ t('study.review.undo') }}</button>
-        <NuxtLink :to="localePath('/study/cards')" class="nd-btn nd-study-btn">{{ t('study.import.done.cards') }}</NuxtLink>
-        <NuxtLink :to="localePath('/study')" class="nd-btn-accent" data-testid="study-import-start">{{ t('study.import.done.start') }}</NuxtLink>
+        <NuxtLink :to="localePath('/srs/cards')" class="nd-btn nd-study-btn">{{ t('study.import.done.cards') }}</NuxtLink>
+        <NuxtLink :to="localePath('/srs')" class="nd-btn-accent" data-testid="study-import-start">{{ t('study.import.done.start') }}</NuxtLink>
       </StudyImportFoot>
     </template>
     <StudyImportFoot v-else-if="one.status === 'failed'">

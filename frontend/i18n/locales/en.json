@@ -43,7 +43,7 @@
     },
     "deck": {
       "title": "This is how your reviews will look",
-      "subtitle": "From what you told us, we built your first deck. You can change it anytime in Review.",
+      "subtitle": "From what you told us, we built your first deck. You can change it anytime in Learn.",
       "yourDeck": "Your deck",
       "sources": "Where its words come from",
       "show": "Its words, from the most said to the least",
@@ -239,7 +239,7 @@
       "dictionaries": "Dictionaries",
       "reader": "Book reader",
       "readerShort": "Reader",
-      "study": "Review"
+      "study": "Learn"
     },
     "menu": {
       "content": "Content",
@@ -249,7 +249,7 @@
       "library": "Library",
       "anki": "Anki",
       "explore": "Explore",
-      "learn": "Learn"
+      "learn": "JLPT levels"
     },
     "descriptions": {
       "collections": "Organize saved sentences",
@@ -1414,7 +1414,7 @@
       "reportsTitle": "Resolved reports",
       "reportsDescription": "When subtitle or sentence reports you submitted are fixed.",
       "studyTitle": "Review reminder",
-      "studyDescription": "Once a day, if you turn it on in the Review settings."
+      "studyDescription": "Once a day, if you turn it on in the Learn settings."
     },
     "dictionaries": {
       "title": "Custom Dictionaries",
@@ -3229,7 +3229,7 @@
       "community": "Community",
       "lifecycle": "Lifecycle",
       "transactional": "Transactional",
-      "study": "Review"
+      "study": "Learn"
     }
   },
   "adminWords": {
@@ -3643,7 +3643,7 @@
       "button": "Delete all",
       "dangerZone": "Danger zone",
       "desc": "Deletes all imported sources, manual marks, word set subscriptions, and frequency baseline.",
-      "studyStays": "The words you study in Review stay, because their cards do."
+      "studyStays": "The words you study in Learn stay, because their cards do."
     },
     "confirmReset": "Delete all your vocabulary data on Nadeshiko? This cannot be undone.",
     "importSummaryJiten": "Imported {matched} words from Jiten.",
@@ -4512,7 +4512,7 @@
         "customAbout": "Paste or type any kanji you want"
       }
     },
-    "title": "Review",
+    "title": "Learn",
     "loading": "Loading",
     "close": "Close",
     "minutes": "{count} min",
@@ -4824,7 +4824,7 @@
       "neverShown": "Never"
     },
     "add": {
-      "added": "{word} is now in Review · {deck} | {count} words are now in Review · {deck}",
+      "added": "{word} is now in Learn · {deck} | {count} words are now in Learn · {deck}",
       "already": "{word} was already in your reviews | These {count} words were already in your reviews",
       "removed": "{word} is no longer in your reviews",
       "fromScene": "Study a word",
@@ -4981,7 +4981,7 @@
         "title": "You have no cards yet",
         "about": "Review a word or save one from a sentence and its card will be here",
         "lists": "See your decks",
-        "here": "This is where the words you study in Review show up.",
+        "here": "This is where the words you study in Learn show up.",
         "known": {
           "anki": "The word you already knew from Anki is in {vocabulary}. | The {count} you already knew from Anki are in {vocabulary}.",
           "ankiAndMore": "The word you already knew from Anki and other sources is in {vocabulary}. | The {count} you already knew from Anki and other sources are in {vocabulary}.",
@@ -5214,7 +5214,7 @@
         "jiten2": "Choose “Complete Backup”, tick “Include word readings” and press “Export Complete Vocabulary”.",
         "jpdb1": "In jpdb, open Settings.",
         "jpdb2": "Near the end of the page, press “Export vocabulary reviews (.json)”.",
-        "nadeshiko1": "In Nadeshiko, open Review → Settings and find “Your data”.",
+        "nadeshiko1": "In Nadeshiko, open Learn → Settings and find “Your data”.",
         "nadeshiko2": "Next to “Backup”, press Download.",
         "last": "Save the file and choose it here.",
         "jpdbNote": "That file does not have the words you marked as “never forget”, nor your blacklist. It does not say when each word is due either: we work that out from your reviews."
@@ -5501,7 +5501,7 @@
       "moveTo": "Move them to",
       "moveToAbout": "They keep their dates",
       "stop": "Stop studying them",
-      "stopAbout": "Another deck can teach them again",
+      "stopAbout": "They are forgotten, and start over if another deck has them. The ones you already know stay known.",
       "forget": "Clear its history too",
       "forgetAbout": "Its reviews go from your calendar and your stats",
       "didDelete": "{name} deleted"

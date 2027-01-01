@@ -1,13 +1,15 @@
 <script setup lang="ts">
 import { mdiCheck } from '@mdi/js';
 
-/** The cards that are left, inside a ring that closes as they are done. */
+/** The cards that are left, inside a ring that closes as they are done. The small one, for a line of text, is only the
+ * ring. */
 defineProps<{
   /** None left shows as done. */
   left: number;
   /** How much is done, from 0 to 1. */
   share: number;
   label: string;
+  small?: boolean;
 }>();
 
 const { t } = useI18n();
@@ -15,13 +17,15 @@ const { formatNumber } = useFormat();
 </script>
 
 <template>
-  <div class="day-ring" role="img" :aria-label="label">
+  <div class="day-ring" :class="{ 'is-small': small }" role="img" :aria-label="label">
     <svg viewBox="0 0 100 100" aria-hidden="true">
       <circle cx="50" cy="50" r="44" />
       <circle v-if="share > 0" class="day-ring__done" cx="50" cy="50" r="44" pathLength="100" :stroke-dasharray="`${Math.min(1, share) * 100} 100`" />
     </svg>
-    <UiBaseIcon v-if="left === 0" :path="mdiCheck" w="w-8" h="h-8" :size="30" class="day-ring__check" />
-    <p v-else aria-hidden="true"><b>{{ formatNumber(left) }}</b><small>{{ t('study.today.toDo') }}</small></p>
+    <template v-if="!small">
+      <UiBaseIcon v-if="left === 0" :path="mdiCheck" w="w-8" h="h-8" :size="30" class="day-ring__check" />
+      <p v-else aria-hidden="true"><b>{{ formatNumber(left) }}</b><small>{{ t('study.today.toDo') }}</small></p>
+    </template>
   </div>
 </template>
 
@@ -98,5 +102,14 @@ const { formatNumber } = useFormat();
     width: 96px;
     height: 96px;
   }
+}
+
+.day-ring.is-small {
+  width: 24px;
+  height: 24px;
+}
+
+.day-ring.is-small svg {
+  stroke-width: 12;
 }
 </style>

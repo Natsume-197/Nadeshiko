@@ -31,7 +31,7 @@ export function useAnkiDoor() {
   return {
     /** Its decks stay the same here and there. Those of a file do not. */
     isSynced: isOffered,
-    path: computed(() => (isOffered.value ? '/study#anki' : '/study/import?from=anki')),
+    path: computed(() => (isOffered.value ? '/srs#anki' : '/srs/import?from=anki')),
   };
 }
 

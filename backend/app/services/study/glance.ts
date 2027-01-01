@@ -2,8 +2,8 @@ import type { DataSource } from 'typeorm';
 import type { StudyGlance } from '@brigadasos/nadeshiko-shared/studyApi';
 import { deckWaiting } from '@app/services/anki/deck/choice';
 import type { StudyReader } from './session';
-import type { StudySettings } from './settings';
-import { pictureFor, studyWaiting } from './summary';
+import { todayOf, type StudySettings } from './settings';
+import { studyDone, studyWaiting } from './summary';
 
 /** Null for a reader who does not study. */
 export async function studyGlance(
@@ -19,15 +19,16 @@ export async function studyGlance(
     [reader.id],
   );
   if (!has?.words && !has?.anki) return null;
-  const [here, inAnki] = await Promise.all([
+  const [here, inAnki, { today }] = await Promise.all([
     has.words ? studyWaiting(db, reader, settings) : null,
     has.anki ? deckWaiting(db, reader.id) : { due: 0, later: 0, fresh: 0, minutes: 0 },
+    studyDone(db, reader.id, settings, todayOf(settings)),
   ]);
   const { due = 0, later = 0, newLeft = 0 } = here?.counts ?? {};
   return {
     minutes: here?.behind ? null : (here?.minutes ?? 0) + inAnki.minutes,
     due: due + later + inAnki.due + inAnki.later,
     fresh: newLeft + inAnki.fresh,
-    picture: here && (await pictureFor(db, reader, here)),
+    done: today.words,
   };
 }

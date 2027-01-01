@@ -219,7 +219,7 @@ watch(
     actions.forget();
     unselect();
     if (id) void load();
-    else void router.replace(localePath('/study'));
+    else void router.replace(localePath('/srs'));
   },
 );
 
@@ -335,7 +335,7 @@ const brought = computed(() => {
         <button v-if="found.counts.next > 0" type="button" class="nd-btn nd-study-btn" data-testid="study-cards-show-next" @click="go({ filter: 'next' })">
           {{ t('study.cards.none.next', { count: formatNumber(found.counts.next) }, found.counts.next) }}
         </button>
-        <NuxtLink :to="localePath('/study')" class="nd-btn nd-study-btn">{{ t('study.cards.empty.lists') }}</NuxtLink>
+        <NuxtLink :to="localePath('/srs')" class="nd-btn nd-study-btn">{{ t('study.cards.empty.lists') }}</NuxtLink>
       </div>
       <div v-if="brought && (brought.known > 0 || brought.anki)" class="cards-none__brought" data-testid="study-cards-brought">
         <p v-if="brought.known > 0">

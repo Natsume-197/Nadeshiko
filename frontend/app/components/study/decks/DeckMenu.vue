@@ -22,7 +22,7 @@ const localePath = useLocalePath();
     <StudyMenuItem v-if="more" :icon="mdiPlus" :text="t('study.end.more', { count: more })" data-testid="study-deck-more" @click="emit('more')" />
     <StudyMenuItem :icon="mdiCogOutline" :text="t('study.decks.settings')" data-testid="study-deck-settings" @click="emit('settings')" />
     <!-- How many their Anki has is told by its own list. -->
-    <StudyMenuItem :icon="mdiFormatListBulleted" :text="t('study.decks.cards')" :end="deck.view ? undefined : formatNumber(deck.cards)" :to="localePath(`/study/cards?deck=${deck.id}`)" data-testid="study-deck-cards" />
+    <StudyMenuItem :icon="mdiFormatListBulleted" :text="t('study.decks.cards')" :end="deck.view ? undefined : formatNumber(deck.cards)" :to="localePath(`/srs/cards?deck=${deck.id}`)" data-testid="study-deck-cards" />
     <StudyMenuItem :icon="mdiPlus" :text="t('study.source.add')" data-testid="study-deck-add" @click="emit('add')" />
     <StudyMenuItem :icon="mdiPencilOutline" :text="t('study.decks.rename')" data-testid="study-deck-rename" @click="emit('rename')" />
     <StudyDecksPlaceLines :place="place" test-id="study-deck" @move="emit('move', $event)" />

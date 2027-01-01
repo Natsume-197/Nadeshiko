@@ -2,7 +2,7 @@
 import { enableAutoUnmount, flushPromises, mount, RouterLinkStub } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { reactive, ref } from 'vue';
-import { studyI18n } from '../../../test/study-i18n';
+import { studyI18n, studyI18nPlugin } from '../../../test/study-i18n';
 import { useStudyWaiting } from '~/composables/useStudyWaiting';
 import type { StudyGlance } from '~/utils/study';
 import { sendChange } from '~/utils/studyChanges';
@@ -21,10 +21,11 @@ vi.stubGlobal('useFormat', () => ({ formatNumber: (value: number) => value.toLoc
 vi.stubGlobal('useLocalePath', () => (path: string) => `/en${path}`);
 vi.stubGlobal('useStudyWaiting', useStudyWaiting);
 
+import HomeRing from './home/Ring.vue';
 import HeaderLink from './HeaderLink.vue';
 import HomeStrip from './HomeStrip.vue';
 
-const glance: StudyGlance = { minutes: 24, due: 1148, fresh: 1, picture: '/p.webp' };
+const glance: StudyGlance = { minutes: 24, due: 1148, fresh: 1, done: 0 };
 let served: StudyGlance | null;
 /** What the server is saving, until it is called. */
 let save: (() => void) | undefined;
@@ -36,7 +37,11 @@ vi.stubGlobal('$fetch', (path: string) =>
 enableAutoUnmount(afterEach);
 afterEach(() => vi.useRealTimers());
 
-const global = { components: { NuxtLink: RouterLinkStub }, stubs: { UiBaseIcon: true } };
+const global = {
+  plugins: [studyI18nPlugin],
+  components: { NuxtLink: RouterLinkStub, StudyHomeRing: HomeRing },
+  stubs: { UiBaseIcon: true },
+};
 async function show(more: Partial<StudyGlance> | null = {}) {
   served = more && { ...glance, ...more };
   const header = mount(HeaderLink, { global });
@@ -58,22 +63,22 @@ beforeEach(() => {
 describe('what waits today, outside the study area', () => {
   test('is counted in the header, said in minutes on hover, and with a way to begin on the home page', async () => {
     const { header, strip } = await show();
-    expect(header.text()).toBe('Review99+');
+    expect(header.text()).toBe('Learn99+');
     expect(header.attributes('title')).toContain('24 min');
     expect(strip.text()).toContain('24 min of review today');
-    expect(strip.text()).toContain('1 new word · 1,148 to review');
-    expect(start(strip)).toBe('/en/study/review');
+    expect(strip.text()).toContain('1 new word1,148 to review');
+    expect(start(strip)).toBe('/en/srs/learn');
   });
 
   test('who does not study sees the way to it, and nothing to do', async () => {
     const { header, strip } = await show(null);
-    expect(header.text()).toBe('Review');
+    expect(header.text()).toBe('Learn');
     expect(strip.text()).toBe('');
   });
 
   test('with nothing left, the way to the study area stays', async () => {
     const { header, strip } = await show({ minutes: 0, due: 0, fresh: 0 });
-    expect(header.text()).toBe('Review');
+    expect(header.text()).toBe('Learn');
     expect(strip.find('section').exists()).toBe(false);
   });
 
@@ -81,7 +86,8 @@ describe('what waits today, outside the study area', () => {
     const { header, strip } = await show({ minutes: null });
     expect(header.attributes('title')).not.toMatch(/min/);
     expect(strip.text()).not.toMatch(/\d/);
-    expect(start(strip)).toBe('/en/study');
+    expect(strip.find('[role="img"]').exists()).toBe(false);
+    expect(start(strip)).toBe('/en/srs');
   });
 
   describe('goes on as the reader goes from page to page', () => {
@@ -95,7 +101,7 @@ describe('what waits today, outside the study area', () => {
     test('and is asked again only once something was done, or after a while', async () => {
       const { header } = await show();
       await goTo('/en/media');
-      await goTo('/en/study');
+      await goTo('/en/srs');
       expect(fetch).toHaveBeenCalledTimes(1);
 
       const answer = sendChange('/reviews', {});
@@ -113,21 +119,22 @@ describe('what waits today, outside the study area', () => {
 
     test('and says what the study area shows at once, not what the server said before it had all of it', async () => {
       const { header, strip } = await show({ due: 12, fresh: 0 });
-      expect(header.text()).toBe('Review12');
-      useStudyWaiting().tell({ due: 7, fresh: 2, minutes: 1 });
+      expect(header.text()).toBe('Learn12');
+      useStudyWaiting().tell({ due: 7, fresh: 2, minutes: 1, done: 3 });
       await flushPromises();
-      expect(header.text()).toBe('Review9');
-      expect(strip.text()).toContain('2 new words · 7 to review');
-      expect(strip.find('img').attributes('src')).toBe('/p.webp');
+      expect(header.text()).toBe('Learn9');
+      expect(strip.text()).toContain('2 new words7 to review');
+      expect(strip.get('[role="img"]').attributes('aria-label')).toBe('3 of 12 done');
+      expect(strip.get('.day-ring__done').attributes('stroke-dasharray')).toBe('25 100');
 
       // The last answer is on its way as they go.
       void sendChange('/reviews', {});
       await goTo('/en/media');
-      expect(header.text()).toBe('Review9');
+      expect(header.text()).toBe('Learn9');
       served = { ...glance, due: 7, fresh: 2 };
       save?.();
       await goTo('/en/search');
-      expect(header.text()).toBe('Review9');
+      expect(header.text()).toBe('Learn9');
     });
   });
 
@@ -135,7 +142,7 @@ describe('what waits today, outside the study area', () => {
     states.set('nd-study-waiting', ref({ ...glance, due: 5, fresh: 0 }));
     states.set('nd-study-waiting-for', ref({ reader: '7', at: Date.now() + 5 * 60_000 }));
     const { header } = await show();
-    expect(header.text()).toBe('Review5');
+    expect(header.text()).toBe('Learn5');
     expect(fetch).not.toHaveBeenCalled();
     await new Promise((resolve) => setTimeout(resolve, 5));
     const answer = sendChange('/reviews', {});
@@ -151,7 +158,7 @@ describe('what waits today, outside the study area', () => {
     served = null;
     user.userId = '8';
     await flushPromises();
-    expect(header.text()).toBe('Review');
+    expect(header.text()).toBe('Learn');
     user.isLoggedIn = false;
     user.userId = null;
     await flushPromises();

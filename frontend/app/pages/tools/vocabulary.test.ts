@@ -737,7 +737,7 @@ describe("an app that keeps the reader's reviews", () => {
     expect(said.text()).toContain('vocabulary.imports.wordsOnly');
     const link = said.get('a');
     expect(link.text()).toBe(REVIEWS);
-    expect(link.attributes('href')).toBe(`/study/import?from=${app}`);
+    expect(link.attributes('href')).toBe(`/srs/import?from=${app}`);
     page.unmount();
   });
 
@@ -763,7 +763,7 @@ describe("an app that keeps the reader's reviews", () => {
     await flushPromises();
     const action = page.find('[data-testid="bring-reviews"]');
     expect(action.exists()).toBe(offered);
-    if (offered) expect(action.attributes('href')).toBe('/study/import?from=jiten');
+    if (offered) expect(action.attributes('href')).toBe('/srs/import?from=jiten');
     page.unmount();
   });
 });
@@ -962,7 +962,7 @@ describe('which way the reader came in', () => {
   });
 
   test.each([
-    [{}, '/es/study', 'link'],
+    [{}, '/es/srs', 'link'],
     [{}, null, 'direct'],
     [{ via: 'somewhere' }, null, 'direct'],
   ])('without a known way, says whether they came from this site (%j, %s)', async (query, back, via) => {

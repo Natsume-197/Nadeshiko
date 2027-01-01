@@ -107,10 +107,10 @@ export const allToday = (summary: StudySummary, anki: readonly AnkiDeckView[]): 
   anki.map(ankiToday).reduce(plus, wordsToday(summary));
 
 /** The same as the header of the site says it. Null for who does not study. */
-export function glanceOf(summary: StudySummary, anki: readonly AnkiDeckView[]): Omit<StudyGlance, 'picture'> | null {
+export function glanceOf(summary: StudySummary, anki: readonly AnkiDeckView[]): StudyGlance | null {
   if (summary.decks.length === 0 && summary.cards === 0) return null;
   const { fresh, learning, due, minutes } = allToday(summary, anki);
-  return { fresh, due: learning + due, minutes: summary.behind ? null : minutes };
+  return { fresh, due: learning + due, minutes: summary.behind ? null : minutes, done: summary.today.words };
 }
 
 /** The cards that decks of their Anki have waiting. Only those that are ready give any. */
@@ -158,7 +158,7 @@ export function listMark(list: string): string {
 
 /** The page with the words of a source: its cards, or the ones to come while it has none. */
 export const wordsPath = ({ id, words }: Pick<StudySource, 'id' | 'words'>): string =>
-  `/study/cards?${words.mature + words.young === 0 ? 'filter=next&' : ''}source=${id}`;
+  `/srs/cards?${words.mature + words.young === 0 ? 'filter=next&' : ''}source=${id}`;
 
 /** What kind of thing a source is, by the name of its text. */
 export function sourceKind({ kanji, list, media, text, collection }: SourceName): string {

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-/** On the home page, what waits today for a reader who studies. Nothing when nothing does. */
+/** On the home page, one line with what waits today for a reader who studies. Nothing when nothing does. */
 const { t } = useI18n();
 const { formatNumber } = useFormat();
 const localePath = useLocalePath();
@@ -7,30 +7,37 @@ const { waiting, prepare } = useStudyWaiting();
 onServerPrefetch(prepare);
 
 const has = computed(() => (waiting.value ? waiting.value.due + waiting.value.fresh > 0 : false));
+/** So much piled up that a total would only scare. */
+const isBehind = computed(() => waiting.value?.minutes === null);
 /** The start page is where a reader with a pile chooses how to go about it. */
-const to = computed(() => localePath(waiting.value?.minutes === null ? '/study' : '/study/review'));
-const counts = computed(() => {
-  const { due = 0, fresh = 0, minutes } = waiting.value ?? {};
-  if (minutes === null) return t('study.strip.behind');
-  return [
-    fresh > 0 && t('study.strip.fresh', { count: formatNumber(fresh) }, fresh),
-    due > 0 && t('study.strip.due', { count: formatNumber(due) }, due),
-  ]
-    .filter(Boolean)
-    .join(' · ');
+const to = computed(() => localePath(isBehind.value ? '/srs' : '/srs/learn'));
+const title = computed(() =>
+  isBehind.value
+    ? t('study.strip.behind')
+    : t('study.strip.title', { time: t('study.minutes', { count: formatNumber(waiting.value?.minutes ?? 0) }) }),
+);
+const ring = computed(() => {
+  const { due = 0, fresh = 0, done = 0 } = waiting.value ?? {};
+  const left = due + fresh;
+  const label = t('study.today.progress', { done: formatNumber(done), all: formatNumber(done + left) });
+  return { left, share: done / (done + left), label };
+});
+const kinds = computed(() => {
+  const { due = 0, fresh = 0 } = waiting.value ?? {};
+  return isBehind.value ? [] : ([['fresh', fresh], ['due', due]] as const).filter(([, count]) => count > 0);
 });
 </script>
 
 <template>
-  <section v-if="has && waiting" class="study-strip" :aria-label="t('study.title')" data-testid="home-study">
-    <img v-if="waiting.picture" :src="waiting.picture" alt="" width="112" height="63" class="study-strip__picture" />
-    <div class="study-strip__text">
-      <p class="study-strip__title">
-        {{ waiting.minutes === null ? t('study.title') : t('study.strip.title', { time: t('study.minutes', { count: formatNumber(waiting.minutes) }) }) }}
-      </p>
-      <p class="study-strip__counts">{{ counts }}</p>
-    </div>
-    <NuxtLink :to="to" class="nd-btn-accent study-strip__start" data-testid="home-study-start">{{ t('study.today.start') }}</NuxtLink>
+  <section v-if="has" :aria-label="t('study.title')" data-testid="home-study">
+    <NuxtLink :to="to" class="study-strip" data-testid="home-study-start">
+      <StudyHomeRing v-if="!isBehind" v-bind="ring" small />
+      <span class="study-strip__title">{{ title }}</span>
+      <i18n-t v-for="[kind, count] in kinds" :key="kind" :keypath="`study.strip.${kind}`" :plural="count" tag="span" scope="global" class="study-strip__count">
+        <template #count><b :class="`is-${kind}`">{{ formatNumber(count) }}</b></template>
+      </i18n-t>
+      <span class="study-strip__start">{{ t('study.today.start') }}</span>
+    </NuxtLink>
   </section>
 </template>
 
@@ -38,55 +45,68 @@ const counts = computed(() => {
 .study-strip {
   display: flex;
   align-items: center;
-  gap: 16px;
-  margin-block: 14px 18px;
-  padding: 10px 16px 10px 10px;
+  gap: 12px;
+  min-height: 44px;
+  margin-top: 10px;
+  padding: 6px 7px 6px 14px;
   border: 1px solid var(--line-subtle);
-  border-radius: 12px;
+  border-radius: 10px;
   background: var(--card-background);
   color: var(--ink);
+  font-size: 14px;
+  transition: background-color 150ms;
 }
 
-.study-strip__picture {
-  width: 112px;
-  aspect-ratio: 16 / 9;
-  border-radius: 8px;
-  object-fit: cover;
-}
-
-.study-strip__text {
-  min-width: 0;
-  flex: 1;
+.study-strip:hover {
+  background: var(--surface-hover);
 }
 
 .study-strip__title {
-  font-size: 16px;
-  font-weight: 700;
+  font-weight: 600;
 }
 
-.study-strip__counts {
-  font-size: 14px;
+.study-strip__count {
   color: var(--ink-muted);
 }
 
-.study-strip__start {
-  height: 44px;
-  flex-shrink: 0;
-  padding-inline: 20px;
+.study-strip__count b {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
 }
 
+.is-fresh {
+  color: var(--study-new);
+}
+
+.is-due {
+  color: var(--study-due);
+}
+
+.study-strip__start {
+  flex-shrink: 0;
+  margin-inline-start: auto;
+  padding: 4px 12px;
+  border-radius: 7px;
+  background: rgb(var(--c-brand) / 0.16);
+  color: color-mix(in srgb, rgb(var(--c-brand)) 78%, var(--ink));
+  font-weight: 600;
+  transition: background-color 150ms;
+}
+
+.study-strip:hover .study-strip__start {
+  background: rgb(var(--c-brand) / 0.26);
+}
+
+/* The minutes say enough where there is no room for the rest. */
 @media (max-width: 480px) {
   .study-strip {
-    gap: 12px;
-    padding-inline-start: 16px;
+    gap: 8px;
+    padding-inline-start: 12px;
+    font-size: 13px;
   }
 
-  .study-strip__picture {
+  .study-strip__count {
     display: none;
-  }
-
-  .study-strip__start {
-    padding-inline: 14px;
   }
 }
 </style>

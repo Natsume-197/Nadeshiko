@@ -55,7 +55,7 @@ vi.mock('~/stores/player', () => ({ usePlayerStore: () => ({ hidePlayer: vi.fn()
 
 const account = reactive({ userId: '7', isLoggedIn: true, getBasicInfo: vi.fn() });
 const router = { push: vi.fn(), replace: vi.fn() };
-const route = { query: {} as Record<string, string>, fullPath: '/study/review' };
+const route = { query: {} as Record<string, string>, fullPath: '/srs/learn' };
 const audio = {
   playing: ref(false),
   sounding: ref<string | null>(null),
@@ -107,7 +107,7 @@ vi.stubGlobal('useSessionUndo', useSessionUndo);
 vi.stubGlobal('useReviewKeys', useReviewKeys);
 vi.stubGlobal('useAnswerTimer', useAnswerTimer);
 
-import ReviewPage from './review.vue';
+import ReviewPage from './learn.vue';
 
 const t = (key: string, values: Record<string, unknown> = {}, count = 1) => studyI18n.t(key, values, count);
 const FILES = 'https://cards.test/d/pass-1/';
@@ -376,7 +376,7 @@ describe('a session of that deck', () => {
       await press('3');
     }
     await settle(2_000);
-    expect(router.replace).toHaveBeenCalledExactlyOnceWith('/study');
+    expect(router.replace).toHaveBeenCalledExactlyOnceWith('/srs');
     expect(states.get('nd-anki-deck')?.value).toMatchObject({ reader: '7', decks: [{ id: 5, waiting: 2 }] });
     expect(captured).toEqual([
       ['study_session_started', { cards: 2, anki: true }],
@@ -388,14 +388,14 @@ describe('a session of that deck', () => {
     ['', false],
     [' unless Anki has it', true],
   ])('its last answer can be taken back from there%s', async (_, isInAnki) => {
-    route.fullPath = '/study/review?deck=105';
+    route.fullPath = '/srs/learn?deck=105';
     await review(reviews(1));
     await press(' ');
     await press('3');
     await settle(2_000);
     page.unmount();
     if (isInAnki) server.taken.add(server.answers[0]?.clientId ?? '');
-    expect(await useSessionUndo().undo()).toBe(isInAnki ? null : '/study/review?deck=105');
+    expect(await useSessionUndo().undo()).toBe(isInAnki ? null : '/srs/learn?deck=105');
     expect(server.answers).toHaveLength(isInAnki ? 1 : 0);
     expect(infos).toEqual(isInAnki ? [t('ankiDeck.review.tooLate')] : []);
     // There is only one way back.
@@ -423,7 +423,7 @@ describe('a session of that deck', () => {
     ['its days are over', deckView({ until: null })],
   ])('leads to the start page, which says why, when %s', async (_, deck) => {
     await open(deck);
-    expect(router.replace).toHaveBeenCalledExactlyOnceWith('/study');
+    expect(router.replace).toHaveBeenCalledExactlyOnceWith('/srs');
     expect(captured).toEqual([]);
   });
 
@@ -438,7 +438,7 @@ describe('a session of that deck', () => {
     await review();
     account.userId = '8';
     await nextTick();
-    expect(router.replace).toHaveBeenCalledExactlyOnceWith('/study');
+    expect(router.replace).toHaveBeenCalledExactlyOnceWith('/srs');
     account.userId = '7';
   });
 });
@@ -685,7 +685,7 @@ describe('among the words that are studied here', () => {
     expect(router.replace).not.toHaveBeenCalled();
     await know();
     await settle(2_000);
-    expect(router.replace).toHaveBeenCalledExactlyOnceWith('/study');
+    expect(router.replace).toHaveBeenCalledExactlyOnceWith('/srs');
     expect(captured).toEqual([
       ['study_session_started', { cards: 5, anki: true }],
       ['study_session_finished', { answers: 5 }],
@@ -701,7 +701,7 @@ describe('among the words that are studied here', () => {
     for (const _ of [1, 2]) await know();
     await settle(2_000);
     expect([words.saved.length, server.seen.filter(({ path }) => path === '/session')]).toEqual([2, []]);
-    expect(router.replace).toHaveBeenCalledExactlyOnceWith('/study');
+    expect(router.replace).toHaveBeenCalledExactlyOnceWith('/srs');
   });
 });
 
@@ -745,7 +745,7 @@ describe('the start page behind a session', () => {
     expect([asked(), doneThere()]).toEqual([['answer'], 1]);
     // Nothing is new since.
     await at('study-exit').trigger('focus');
-    await leave({ path: '/study' });
+    await leave({ path: '/srs' });
     expect(asked()).toHaveLength(1);
   });
 
@@ -757,7 +757,7 @@ describe('the start page behind a session', () => {
     await settle(100);
     await know();
     let isGone = false;
-    void leave({ path: '/study' }).then(() => {
+    void leave({ path: '/srs' }).then(() => {
       isGone = true;
     });
     await settle(150);

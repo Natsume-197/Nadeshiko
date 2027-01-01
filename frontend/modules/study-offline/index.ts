@@ -4,8 +4,8 @@ import { addServerHandler, createResolver, defineNuxtModule } from '@nuxt/kit';
 
 /** What opens without a connection: two pages, the layout of each, and how every page writes dates and numbers. */
 const PARTS = [
-  'pages/study/index.vue',
-  'pages/study/review.vue',
+  'pages/srs/index.vue',
+  'pages/srs/learn.vue',
   'layouts/default.vue',
   'layouts/review.vue',
   '../i18n/i18n.config.ts',

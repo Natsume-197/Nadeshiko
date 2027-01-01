@@ -43,7 +43,7 @@
     },
     "deck": {
       "title": "Así será tu repaso",
-      "subtitle": "Con lo que nos contaste, armamos tu primer mazo. Puedes cambiarlo cuando quieras en Repasar.",
+      "subtitle": "Con lo que nos contaste, armamos tu primer mazo. Puedes cambiarlo cuando quieras en Aprender.",
       "yourDeck": "Tu mazo",
       "sources": "De dónde salen sus palabras",
       "show": "Sus palabras, de las que más se dicen a las que menos",
@@ -239,7 +239,7 @@
       "dictionaries": "Diccionarios",
       "reader": "Lector de libros",
       "readerShort": "Lector",
-      "study": "Repasar"
+      "study": "Aprender"
     },
     "menu": {
       "content": "Contenido",
@@ -249,7 +249,7 @@
       "library": "Biblioteca",
       "anki": "Anki",
       "explore": "Explorar",
-      "learn": "Aprender"
+      "learn": "Niveles JLPT"
     },
     "descriptions": {
       "collections": "Organiza tus frases guardadas",
@@ -1414,7 +1414,7 @@
       "reportsTitle": "Reportes resueltos",
       "reportsDescription": "Cuando se corrigen reportes de subtítulos o frases que enviaste.",
       "studyTitle": "Recordatorio de repaso",
-      "studyDescription": "Una vez al día, si lo activas en los ajustes de Repasar."
+      "studyDescription": "Una vez al día, si lo activas en los ajustes de Aprender."
     },
     "dictionaries": {
       "title": "Diccionarios personalizados",
@@ -3229,7 +3229,7 @@
       "community": "Comunidad",
       "lifecycle": "Ciclo de vida",
       "transactional": "Transaccionales",
-      "study": "Repasar"
+      "study": "Aprender"
     }
   },
   "adminWords": {
@@ -3643,7 +3643,7 @@
       "button": "Borrar todo",
       "dangerZone": "Zona de peligro",
       "desc": "Elimina todas las fuentes importadas, marcas manuales, Word Sets y la base de frecuencia.",
-      "studyStays": "Las palabras que estudias en Repasar se quedan, porque sus tarjetas siguen ahí."
+      "studyStays": "Las palabras que estudias en Aprender se quedan, porque sus tarjetas siguen ahí."
     },
     "confirmReset": "¿Eliminar todos tus datos de vocabulario en Nadeshiko? Esta acción no se puede deshacer.",
     "importSummaryJiten": "Se importaron {matched} palabras desde Jiten.",
@@ -4512,7 +4512,7 @@
         "customAbout": "Pega o escribe los kanjis que quieras"
       }
     },
-    "title": "Repasar",
+    "title": "Aprender",
     "loading": "Cargando",
     "close": "Cerrar",
     "minutes": "{count} min",
@@ -4824,7 +4824,7 @@
       "neverShown": "Nunca"
     },
     "add": {
-      "added": "{word} ya está en Repasar · {deck} | {count} palabras ya están en Repasar · {deck}",
+      "added": "{word} ya está en Aprender · {deck} | {count} palabras ya están en Aprender · {deck}",
       "already": "{word} ya estaba en tus repasos | Estas {count} palabras ya estaban en tus repasos",
       "removed": "{word} ya no está en tus repasos",
       "fromScene": "Estudiar una palabra",
@@ -4981,7 +4981,7 @@
         "title": "Todavía no tienes tarjetas",
         "about": "Repasa una palabra o guarda una desde una frase y su tarjeta estará aquí",
         "lists": "Ver tus mazos",
-        "here": "Aquí salen las palabras que estudias en Repasar.",
+        "here": "Aquí salen las palabras que estudias en Aprender.",
         "known": {
           "anki": "La que ya sabías por Anki está en {vocabulary}. | Las {count} que ya sabías por Anki están en {vocabulary}.",
           "ankiAndMore": "La que ya sabías por Anki y otras fuentes está en {vocabulary}. | Las {count} que ya sabías por Anki y otras fuentes están en {vocabulary}.",
@@ -5214,7 +5214,7 @@
         "jiten2": "Elige «Complete Backup», marca «Include word readings» y pulsa «Export Complete Vocabulary».",
         "jpdb1": "En jpdb, abre Settings.",
         "jpdb2": "Casi al final de la página, pulsa «Export vocabulary reviews (.json)».",
-        "nadeshiko1": "En Nadeshiko, abre Repasar → Ajustes y busca «Tus datos».",
+        "nadeshiko1": "En Nadeshiko, abre Aprender → Ajustes y busca «Tus datos».",
         "nadeshiko2": "Junto a «Copia de seguridad», pulsa Descargar.",
         "last": "Guarda el archivo y elígelo aquí.",
         "jpdbNote": "Ese archivo no trae las palabras que marcaste como «never forget» ni tu lista negra. Tampoco dice cuándo toca cada palabra: lo calculamos con tus repasos."
@@ -5501,7 +5501,7 @@
       "moveTo": "Pasarlas a",
       "moveToAbout": "Conservan sus fechas",
       "stop": "Dejar de estudiarlas",
-      "stopAbout": "Otro mazo puede volver a enseñarlas",
+      "stopAbout": "Se olvidan y, si otro mazo las tiene, empiezan de cero. Las que ya sabes siguen como conocidas.",
       "forget": "Borrar también su historial",
       "forgetAbout": "Sus repasos se quitan de tu calendario y tus estadísticas",
       "didDelete": "{name}: eliminado"

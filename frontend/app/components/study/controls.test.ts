@@ -8,7 +8,7 @@ import Nav from './Nav.vue';
 import SelectOther from './SelectOther.vue';
 
 const locale = ref('');
-const route = reactive({ path: '/study' });
+const route = reactive({ path: '/srs' });
 vi.stubGlobal('useI18n', () => studyI18n);
 vi.stubGlobal('useLocalePath', () => (path: string) => `${locale.value}${path}`);
 vi.stubGlobal('useRoute', () => route);
@@ -26,30 +26,30 @@ describe('the tabs', () => {
       .map((one) => one.text());
 
   test('are the four pages, in the language of the reader', () => {
-    const page = tabs('/es/study', '/es');
+    const page = tabs('/es/srs', '/es');
     expect(page.findAll('a').map((one) => [one.text(), one.attributes('href')])).toEqual([
-      ['Study', '/es/study'],
-      ['Browse', '/es/study/cards'],
-      ['Stats', '/es/study/stats'],
-      ['Settings', '/es/study/settings'],
+      ['Study', '/es/srs'],
+      ['Browse', '/es/srs/cards'],
+      ['Stats', '/es/srs/stats'],
+      ['Settings', '/es/srs/settings'],
     ]);
   });
 
   test('say which one it is, however its address is written', () => {
-    expect([current('/study'), current('/study/cards'), current('/study/stats/')]).toEqual([
+    expect([current('/srs'), current('/srs/cards'), current('/srs/stats/')]).toEqual([
       ['Study'],
       ['Browse'],
       ['Stats'],
     ]);
-    expect([current('/pt-br/study/settings', '/pt-BR'), current('/pt-BR/study', '/pt-BR')]).toEqual([
+    expect([current('/pt-br/srs/settings', '/pt-BR'), current('/pt-BR/srs', '/pt-BR')]).toEqual([
       ['Settings'],
       ['Study'],
     ]);
   });
 
   test('the pages that the first one leads to are part of it', () => {
-    for (const path of ['/study/import', '/study/listen']) expect(current(path)).toEqual(['Study']);
-    expect(current('/study/nothing')).toEqual([]);
+    for (const path of ['/srs/import', '/srs/listen']) expect(current(path)).toEqual(['Study']);
+    expect(current('/srs/nothing')).toEqual([]);
   });
 });
 

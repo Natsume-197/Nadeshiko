@@ -59,7 +59,7 @@ async function serve(path: string, { query }: { query: Record<string, string | n
 let page: VueWrapper;
 const router = createRouter({
   history: createMemoryHistory(),
-  routes: ['/study', '/study/stats', '/study/cards', '/study/history'].map((path) => ({
+  routes: ['/srs', '/srs/stats', '/srs/cards', '/srs/history'].map((path) => ({
     path,
     component: { template: '<i />' },
   })),
@@ -67,7 +67,7 @@ const router = createRouter({
 const at = (testId: string) => page.find(`[data-testid="study-stats-${testId}"]`);
 const query = () => router.currentRoute.value.query;
 
-async function visit(address = '/study/stats') {
+async function visit(address = '/srs/stats') {
   await router.push(address);
   page = mount(Stats, {
     attachTo: document.body,
@@ -139,7 +139,7 @@ describe('the statistics', () => {
   });
 
   test('look further back when asked, and the address remembers it', async () => {
-    await visit('/study/stats?deck=2');
+    await visit('/srs/stats?deck=2');
     expect(
       at('range')
         .findAll('label')
@@ -159,11 +159,11 @@ describe('the statistics', () => {
   });
 
   test('open on the range of the address, or on a month when it says something else', async () => {
-    await visit('/study/stats?days=all');
+    await visit('/srs/stats?days=all');
     expect(asked).toContain('stats all');
     page.unmount();
     asked = [];
-    await visit('/study/stats?days=28');
+    await visit('/srs/stats?days=28');
     expect(asked).toContain('stats 30');
   });
 
@@ -177,7 +177,7 @@ describe('the statistics', () => {
     await flushPromises();
     expect(query()).toEqual({ deck: '2' });
     expect(asked.sort()).toEqual(['cards of 2', 'history of 2', 'known 30 of 2', 'stats 30 of 2']);
-    expect(at('counts-young').attributes('href')).toBe('/study/cards?filter=young&deck=2');
+    expect(at('counts-young').attributes('href')).toBe('/srs/cards?filter=young&deck=2');
 
     await deck.setValue('All decks');
     await flushPromises();
@@ -186,7 +186,7 @@ describe('the statistics', () => {
 
   test('do not ask for the deck of who has one, and forget one that is not there any more', async () => {
     study.summary.value = null;
-    await visit('/study/stats?deck=9');
+    await visit('/srs/stats?deck=9');
     expect(asked).toContain('cards of 9');
     study.summary.value = summary({ decks: decks.slice(0, 1) });
     await flushPromises();
@@ -199,7 +199,7 @@ describe('the statistics', () => {
     cards = cardStats({ counts: { new: 3, ...none } });
     history = studyHistory({ since: null, days: [], streak: 0 });
     await visit();
-    expect(at('empty').get('a').attributes('href')).toBe('/study');
+    expect(at('empty').get('a').attributes('href')).toBe('/srs');
     expect(at('reviews').exists()).toBe(false);
     page.unmount();
 
@@ -271,7 +271,7 @@ describe('when something fails', () => {
 
 describe('a day of the calendar', () => {
   test('leads to what was answered that day, once it is read with a finger', async () => {
-    await visit('/study/stats?deck=2');
+    await visit('/srs/stats?deck=2');
     const [day] = history.days.at(-1) ?? [];
     const square = at('calendar').get(`[data-mark="${day}"]`);
     const touch = async () => {
@@ -281,9 +281,9 @@ describe('a day of the calendar', () => {
     };
     vi.spyOn(document, 'elementFromPoint').mockReturnValue(square.element);
     await touch();
-    expect(router.currentRoute.value.path).toBe('/study/stats');
+    expect(router.currentRoute.value.path).toBe('/srs/stats');
     await touch();
-    expect(router.currentRoute.value.fullPath).toBe(`/study/history?deck=2&day=${studyDayIso(Number(day))}`);
+    expect(router.currentRoute.value.fullPath).toBe(`/srs/history?deck=2&day=${studyDayIso(Number(day))}`);
   });
 });
 
@@ -301,6 +301,6 @@ describe('another account in the same tab', () => {
     user.userId = null;
     await flushPromises();
     expect(at('empty').exists()).toBe(false);
-    expect(router.currentRoute.value.path).toBe('/study');
+    expect(router.currentRoute.value.path).toBe('/srs');
   });
 });

@@ -26,7 +26,7 @@ onMounted(() => heading.value?.focus({ preventScroll: true }));
     </p>
     <div class="session-end__actions">
       <slot name="first" />
-      <NuxtLink :to="localePath('/study')" :class="$slots.first ? 'nd-btn' : 'nd-btn-accent'" data-testid="study-end-back">{{ t('study.end.back') }}</NuxtLink>
+      <NuxtLink :to="localePath('/srs')" :class="$slots.first ? 'nd-btn' : 'nd-btn-accent'" data-testid="study-end-back">{{ t('study.end.back') }}</NuxtLink>
       <slot name="actions" />
     </div>
   </section>

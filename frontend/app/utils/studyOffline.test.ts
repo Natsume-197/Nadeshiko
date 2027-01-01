@@ -434,7 +434,7 @@ describe('what this device keeps', () => {
     vi.stubGlobal('navigator', {
       serviceWorker: {
         getRegistrations: async () => [
-          { scope: 'http://localhost/es/study', unregister: unregister.study },
+          { scope: 'http://localhost/es/srs', unregister: unregister.study },
           { scope: 'http://localhost/', unregister: unregister.other },
         ],
       },

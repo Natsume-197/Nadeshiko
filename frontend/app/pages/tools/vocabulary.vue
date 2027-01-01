@@ -121,7 +121,7 @@ watch(() => route.query.tab, (tab) => {
 });
 const activeImport = ref<ImportSource>(null);
 const skippedOnboarding = ref(false);
-/** These apps keep the reader's reviews too, and only /study/import brings them. */
+/** These apps keep the reader's reviews too, and only /srs/import brings them. */
 type AppWithReviews = 'anki' | 'jpdb' | 'jiten';
 const banner = ref<{
   kind: 'ok' | 'err';
@@ -132,7 +132,7 @@ const banner = ref<{
   undo?: () => Promise<void>;
 } | null>(null);
 const appWithReviews = computed(() => (['anki', 'jpdb', 'jiten'] as const).find((app) => app === activeImport.value));
-const bringReviewsPath = (app: AppWithReviews) => localePath(`/study/import?from=${app}`);
+const bringReviewsPath = (app: AppWithReviews) => localePath(`/srs/import?from=${app}`);
 const highlightSearchReturn = computed(
   () => fromSearch && hasProfile.value && banner.value?.setupDone && banner.value.kind === 'ok' && overview.value?.quota?.remaining !== 0,
 );

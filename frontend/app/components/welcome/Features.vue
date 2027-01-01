@@ -40,7 +40,7 @@ const format = (number: number) => inFigures(number, locale.value);
 
 /** Each with how long it stays still. */
 const features = [
-  ['study', '/study', 2700],
+  ['study', '/srs', 2700],
   ['search', '/search', 3300],
   ['media', '/media', 3600],
   ['reader', '/reader', 2900],
@@ -76,7 +76,7 @@ const others = computed(
         'otherApps',
         [
           ['anki', 'navbar.buttons.anki', '/tools/anki', mdiSync],
-          ['cards', 'study.import.title', '/study/import', mdiTrayArrowDown],
+          ['cards', 'study.import.title', '/srs/import', mdiTrayArrowDown],
           ['cardHealth', 'navbar.buttons.cardHealth', '/tools/card-health', mdiHeartPulse],
         ],
       ],

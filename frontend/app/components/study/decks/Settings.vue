@@ -142,7 +142,7 @@ const isOwn = (key: Key) => isOwnWay(props.deck.settings, general.value, key);
       <StudyGroup :title="t('study.settings.cards')">
         <StudyLine :name="t('study.card.profile')">
           <template v-if="profile !== AS_IN_ANKI" #note>
-            <NuxtLink :to="localePath('/study/settings#card')" class="deck-settings__profile" data-testid="study-deck-profile-change" @click="looked = profile">
+            <NuxtLink :to="localePath('/srs/settings#card')" class="deck-settings__profile" data-testid="study-deck-profile-change" @click="looked = profile">
               {{ t('study.card.change') }}<UiBaseIcon :path="mdiChevronRight" w="w-[15px]" h="h-[15px]" :size="15" />
             </NuxtLink>
           </template>

@@ -89,7 +89,7 @@ test('shows the code to compare it, and connects nothing until the button is pre
   expect(document.activeElement).toBe(page.find('h1').element);
   // The rest is on this same page. Loaded again, it would only say that the code is spent.
   expect(page.find('[data-testid="next"]').exists()).toBe(true);
-  expect(window.location.pathname + window.location.search).toBe('/es/study');
+  expect(window.location.pathname + window.location.search).toBe('/es/srs');
 });
 
 test('where no deck can be reviewed, it leads to the rest of what Anki does', async () => {
@@ -193,7 +193,7 @@ test('is not for search engines, and without a code leads to how to do it', asyn
   const [guard] = meta.now?.middleware ?? [];
   expect(guard?.({ query: { code: 'x' } })).toBeUndefined();
   expect(guard?.({ query: {} })).toBe('elsewhere');
-  expect(navigateTo).toHaveBeenCalledExactlyOnceWith('/es/study#anki', { replace: true });
+  expect(navigateTo).toHaveBeenCalledExactlyOnceWith('/es/srs#anki', { replace: true });
   config.cardOrigin = '';
   guard?.({ query: {} });
   expect(navigateTo).toHaveBeenLastCalledWith('/es/tools/anki', { replace: true });

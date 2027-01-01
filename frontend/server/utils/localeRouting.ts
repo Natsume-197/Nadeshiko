@@ -51,7 +51,7 @@ export const KNOWN_LOCALIZED_ROOTS = new Set([
   'settings',
   'sources',
   'stats',
-  'study',
+  'srs',
   'terms-and-conditions',
   'unsubscribe',
   'user',

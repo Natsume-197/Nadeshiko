@@ -12,7 +12,7 @@ export default defineNuxtPlugin({
   setup(nuxtApp) {
     const router = useRouter();
     const account = userStore();
-    const isReviewing = () => /\/study\/review\/?$/.test(router.currentRoute.value.path);
+    const isReviewing = () => /\/srs\/learn\/?$/.test(router.currentRoute.value.path);
 
     async function look(): Promise<void> {
       if (!account.isLoggedIn || !takeOpened(Number(account.userId))) return;
@@ -28,7 +28,7 @@ export default defineNuxtPlugin({
         return;
       }
       if (!wantsNotices()) return;
-      const review = await nuxtApp.runWithContext(() => useLocalePath()('/study/review'));
+      const review = await nuxtApp.runWithContext(() => useLocalePath()('/srs/learn'));
       const notice = new Notification(title, { body: about, tag: 'nd-study-round', icon: '/logo-38d6e06a.webp' });
       notice.onclick = () => {
         window.focus();

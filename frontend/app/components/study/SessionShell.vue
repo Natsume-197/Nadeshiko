@@ -74,7 +74,7 @@ watch(otherReader, (other) => {
 watch(
   () => account.userId,
   (id) => {
-    if (id && Number(id) !== reader) void router.replace(localePath('/study'));
+    if (id && Number(id) !== reader) void router.replace(localePath('/srs'));
   },
 );
 
@@ -127,7 +127,7 @@ onBeforeUnmount(() => {
   <div class="review" :class="[`width-${width}`, { 'is-wide': wide, 'is-framed': framed && hasCard, 'is-compact': compact, 'is-card': hasCard, 'is-between': isBetween }]" data-testid="study-review">
     <h1 class="sr-only">{{ title }}</h1>
     <header class="review__bar">
-      <NuxtLink :to="localePath('/study')" class="review__icon" :aria-label="t('study.review.exit')" :title="t('study.review.exit')" data-testid="study-exit" @pointerenter="emit('exiting')" @focus="emit('exiting')">
+      <NuxtLink :to="localePath('/srs')" class="review__icon" :aria-label="t('study.review.exit')" :title="t('study.review.exit')" data-testid="study-exit" @pointerenter="emit('exiting')" @focus="emit('exiting')">
         <UiBaseIcon :path="mdiClose" :size="22" />
       </NuxtLink>
       <div

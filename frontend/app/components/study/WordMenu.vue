@@ -58,7 +58,7 @@ const card = computed(() => props.info?.card ?? props.info?.anki);
     </template>
     <NuxtLink
       v-if="card"
-      :to="localePath({ path: '/study/cards', query: { card } })"
+      :to="localePath({ path: '/srs/cards', query: { card } })"
       :target="newTab ? '_blank' : undefined"
       role="menuitem"
       class="word-menu__item"

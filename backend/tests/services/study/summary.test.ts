@@ -3,7 +3,7 @@ import { studyWeekday } from '@brigadasos/nadeshiko-shared/studyDay';
 import type { StudySourceTarget } from '@brigadasos/nadeshiko-shared/studyApi';
 import type { ImportedCard, ImportedReview } from '@brigadasos/nadeshiko-shared/studyImport';
 import { estimateMinutes, USUAL_PACE } from '@brigadasos/nadeshiko-shared/studyPace';
-import { ContentRating, Segment, type User } from '@app/models';
+import type { User } from '@app/models';
 import { seedCoreFixtures } from '../../fixtures/core';
 import { setupTestSuite, TestDataSource } from '../../helpers/setup';
 import {
@@ -21,21 +21,15 @@ import {
 } from '../../helpers/studyFixtures';
 import { bringIn, lookupOf, manyWords, sendFile, storeWords, type Word } from './import/files';
 
-const { pickScenes, search } = vi.hoisted(() => ({ pickScenes: vi.fn(), search: vi.fn() }));
-vi.mock('@app/services/study/scenes', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@app/services/study/scenes')>()),
-  pickScenes,
-}));
+const { search } = vi.hoisted(() => ({ search: vi.fn() }));
 vi.mock('@config/elasticsearch', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@config/elasticsearch')>()),
   client: { search },
 }));
 
-import { getSegmentImageUrl } from '@lib/utils/storage';
 import { actOnCards } from '@app/services/study/actions';
 import { addCards } from '@app/services/study/cards';
 import { addSources, updateDeck } from '@app/services/study/deckChanges';
-import { studyGlance } from '@app/services/study/glance';
 import { askForMoreWords } from '@app/services/study/moreWords';
 import { saveReviews } from '@app/services/study/reviews';
 import { loadStudySettings, updateStudySettings, type StudyOptions } from '@app/services/study/settings';
@@ -52,63 +46,11 @@ const summary = async () => studySummary(TestDataSource, reader, await loadStudy
 
 beforeEach(async () => {
   search.mockReset().mockResolvedValue({ aggregations: {} });
-  pickScenes.mockReset().mockResolvedValue(new Map());
   resetStudySourceCaches();
   resetWordSetCache();
   reader = (await seedCoreFixtures()).users.regular;
   await seedWords([TABERU, NOMU, KAO]);
   now = Date.now();
-});
-
-/** What the home page says beside what waits. */
-describe('the picture of the home page', () => {
-  const picture = async () =>
-    (await studyGlance(TestDataSource, reader, await loadStudySettings(TestDataSource, reader.id)))?.picture ?? null;
-  const pictureOf = (segment: Segment | undefined) => (segment ? getSegmentImageUrl(segment) : null);
-
-  it('is of the last scene they studied that anybody can see', async () => {
-    const { segments } = await seedTitle(['ラーメンを食べる', '飲む', '顔を見せて']);
-    const [first, second, rude] = segments.map(({ id }) => id);
-    await Segment.update({ id: rude }, { contentRating: ContentRating.EXPLICIT });
-    const seen = [
-      { word: TABERU, segmentId: first },
-      { word: NOMU, segmentId: second },
-      { word: KAO, segmentId: rude },
-    ];
-    await saveReviews(
-      TestDataSource,
-      reader.id,
-      seen.map(({ word, segmentId }, i) => knew(word, now - (9 - i) * 60_000, { segmentId })),
-    );
-    expect(await picture()).toBe(pictureOf(segments[1]));
-  });
-
-  it('is of a word they know from another app, or will meet, until they study one here', async () => {
-    const { segments } = await seedTitle(['ラーメンを食べる']);
-    pickScenes.mockImplementation(
-      async (_db, requests: Array<{ key: string }>) =>
-        new Map(requests.map(({ key }) => [key, segments.map(({ publicId }) => ({ segment: { publicId } }))])),
-    );
-    const askedFor = () =>
-      pickScenes.mock.calls.map(([, requests]) => requests.map((one: { wordId: number }) => one.wordId));
-
-    await seedDeck(reader.id, [{ kind: 'word_set', list: 'jlpt-n5' }]);
-    expect(await picture()).toBe(pictureOf(segments[0]));
-    await addCards(TestDataSource, reader.id, [{ wordId: KAO.id, reading: 'かお', origin: 'word' }]);
-    await picture();
-    await saveReviews(TestDataSource, reader.id, [knew(NOMU, now - 60_000)]);
-    expect(await picture()).toBe(pictureOf(segments[0]));
-    await picture();
-
-    expect(askedFor()).toEqual([[NOMU.id, TABERU.id], [KAO.id], [NOMU.id, KAO.id]]);
-  });
-
-  it('is not there when no scene can be looked for, and the rest is', async () => {
-    pickScenes.mockRejectedValue(new Error('search is down'));
-    await saveReviews(TestDataSource, reader.id, [knew(NOMU, now - 60_000)]);
-    expect(await picture()).toBeNull();
-    expect(await summary()).toMatchObject({ cards: 1 });
-  });
 });
 
 describe('the time a day takes', () => {

@@ -1075,7 +1075,7 @@ describe('the windows', () => {
     await page.get('form').trigger('submit');
     await flushPromises();
     expect(sent.at(-1)).toEqual(['POST rounds', { minutes: 240, every: 60, late: 'carry', cards: null, reader: 7 }]);
-    expect(push).toHaveBeenCalledWith('/study');
+    expect(push).toHaveBeenCalledWith('/srs');
   });
 
   describe('the keys', () => {
@@ -1175,7 +1175,7 @@ describe('the windows', () => {
       expect(files.save.mock.calls).toEqual([['anki'], ['csv'], ['json']]);
       await page.setProps({ cards: 0 });
       expect(at(page, 'study-export-csv').attributes('disabled')).toBeDefined();
-      expect(at(page, 'study-import-link').attributes('href')).toBe('/study/import');
+      expect(at(page, 'study-import-link').attributes('href')).toBe('/srs/import');
     });
 
     test('while one is made its line says how far it is, and can be stopped', async () => {

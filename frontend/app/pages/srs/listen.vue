@@ -53,7 +53,7 @@ watch(
   (id) => {
     clear();
     if (id) void load();
-    else void router.replace(localePath('/study'));
+    else void router.replace(localePath('/srs'));
   },
 );
 
@@ -116,7 +116,7 @@ const listenTo = (key: string) => listenFrom(playlist.value.findIndex(({ studied
     <div v-else-if="!list" class="listen__wait"><span class="nd-spinner" role="status" :aria-label="t('study.loading')" /></div>
     <div v-else-if="list.words.length === 0" class="listen__wait" data-testid="study-listen-empty">
       <p>{{ list.total > 0 ? t('study.listen.silent', { count: formatNumber(list.total) }, list.total) : t(`study.listen.none.${list.which}`) }}</p>
-      <NuxtLink v-if="list.which === 'today' && list.total === 0" :to="localePath('/study')" class="nd-btn nd-study-btn">{{ t('study.today.start') }}</NuxtLink>
+      <NuxtLink v-if="list.which === 'today' && list.total === 0" :to="localePath('/srs')" class="nd-btn nd-study-btn">{{ t('study.today.start') }}</NuxtLink>
     </div>
     <StudyGroup v-else page :title="heading" class="listen" :class="{ 'is-outdated': loading }" :aria-busy="loading">
       <template #side>

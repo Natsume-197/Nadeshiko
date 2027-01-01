@@ -18,7 +18,7 @@ vi.stubGlobal('onBeforeRouteLeave', (leave: (to: { fullPath: string }) => void) 
 
 import { takeFirstCards, useFirstCards } from './useFirstCards';
 
-const TODAY = '/es/study/review';
+const TODAY = '/es/srs/learn';
 const settle = (ms = 0) => vi.advanceTimersByTimeAsync(ms);
 
 /** What each request was for, and what the server says to it. */
@@ -110,7 +110,7 @@ describe('the first cards of a session', () => {
     basis.value = '45 to do';
     await settle(100);
     expect(go(`${TODAY}?ahead=20522`)).toBeNull();
-    expect(go('/es/study/cards')).toBeNull();
+    expect(go('/es/srs/cards')).toBeNull();
     for (const leave of leaves) leave({ fullPath: TODAY });
     expect(takeFirstCards('8', TODAY)).toBeNull();
     await settle(60_000);

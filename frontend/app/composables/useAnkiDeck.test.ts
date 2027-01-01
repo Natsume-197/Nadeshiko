@@ -138,11 +138,11 @@ describe('the decks', () => {
   test('are chosen where there is an add-on for it, or else a file is brought', async () => {
     const path = async () => (await on(useAnkiDoor)).path.value;
     server.deck = null;
-    expect(await path()).toBe('/study#anki');
+    expect(await path()).toBe('/srs#anki');
     config.ankiAddon = '';
-    expect(await path()).toBe('/study/import?from=anki');
+    expect(await path()).toBe('/srs/import?from=anki');
     Object.assign(config, { ankiAddon: '123', cardOrigin: '' });
-    expect(await path()).toBe('/study/import?from=anki');
+    expect(await path()).toBe('/srs/import?from=anki');
   });
 });
 

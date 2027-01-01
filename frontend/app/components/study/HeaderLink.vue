@@ -29,7 +29,7 @@ const title = computed(() => {
 
 <template>
   <NuxtLink
-    :to="localePath('/study')"
+    :to="localePath('/srs')"
     :aria-label="title"
     :title="title"
     prefetch-on="interaction"

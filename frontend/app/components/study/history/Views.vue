@@ -4,10 +4,10 @@ const { t } = useI18n();
 const localePath = useLocalePath();
 const route = useRoute();
 
-const isHistory = computed(() => /\/study\/history\/?$/i.test(route.path));
+const isHistory = computed(() => /\/srs\/history\/?$/i.test(route.path));
 const views = computed(() => [
-  { path: '/study/cards', name: t('study.answers.cards'), isHere: !isHistory.value },
-  { path: '/study/history', name: t('study.answers.title'), isHere: isHistory.value },
+  { path: '/srs/cards', name: t('study.answers.cards'), isHere: !isHistory.value },
+  { path: '/srs/history', name: t('study.answers.title'), isHere: isHistory.value },
 ]);
 </script>
 

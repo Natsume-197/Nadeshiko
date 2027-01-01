@@ -64,14 +64,14 @@ async function serve(_: string, { query }: { query: Record<string, unknown> }): 
 let page: VueWrapper;
 const router = createRouter({
   history: createMemoryHistory(),
-  routes: ['/study', '/study/cards', '/study/history'].map((path) => ({ path, component: { template: '<i />' } })),
+  routes: ['/srs', '/srs/cards', '/srs/history'].map((path) => ({ path, component: { template: '<i />' } })),
 });
 const at = (testId: string) => page.find(`[data-testid="study-history-${testId}"]`);
 const daysShown = () => page.findAll('[data-testid="study-history-of"]');
 const rows = () => page.findAll('.given');
 const address = () => router.currentRoute.value.fullPath;
 
-async function visit(to = '/study/history') {
+async function visit(to = '/srs/history') {
   await router.push(to);
   page = mount(History, {
     attachTo: document.body,
@@ -135,10 +135,10 @@ describe('the history', () => {
   });
 
   test('opens a card over the list, which stays as it is', async () => {
-    await visit('/study/history?failed=1');
+    await visit('/srs/history?failed=1');
     await rows()[0]?.get('a').trigger('click');
     await flushPromises();
-    expect(decodeURIComponent(address())).toBe('/study/history?failed=1&card=1:かな:reading');
+    expect(decodeURIComponent(address())).toBe('/srs/history?failed=1&card=1:かな:reading');
     expect(asked).toHaveLength(1);
   });
 
@@ -165,7 +165,7 @@ describe('the history', () => {
 
 describe('what is looked for', () => {
   test('goes in the address and to the server', async () => {
-    await visit('/study/history?q=taberu&deck=2&day=2026-12-28');
+    await visit('/srs/history?q=taberu&deck=2&day=2026-12-28');
     expect(asked[0]).toEqual({ q: 'taberu', kana: 'たべる', deck: 2, until: TODAY - 2, limit: 40, locale: 'en' });
     expect(studyDayIso(TODAY - 2)).toBe('2026-12-28');
 
@@ -174,7 +174,7 @@ describe('what is looked for', () => {
     expect(asked.at(-1)).toMatchObject({ failed: 1, deck: 2 });
     await at('today').trigger('click');
     await flushPromises();
-    expect(address()).toBe('/study/history?q=taberu&failed=1&deck=2');
+    expect(address()).toBe('/srs/history?q=taberu&failed=1&deck=2');
   });
 
   test('can be a day', async () => {
@@ -182,12 +182,12 @@ describe('what is looked for', () => {
     await at('day').setValue('2026-12-28');
     await flushPromises();
     expect(asked.at(-1)).toMatchObject({ until: TODAY - 2 });
-    expect(address()).toBe('/study/history?day=2026-12-28');
+    expect(address()).toBe('/srs/history?day=2026-12-28');
   });
 
   test('can be nothing that there is, which is not to have no answers', async () => {
     answers = [];
-    await visit('/study/history?failed=1');
+    await visit('/srs/history?failed=1');
     expect(at('none').text()).toContain('No answers match');
     await at('none').get('button').trigger('click');
     await flushPromises();
@@ -212,7 +212,7 @@ test('leads to the cards and back', async () => {
       .findAll('[data-testid="study-views"] a')
       .map((view) => [view.attributes('href'), view.attributes('aria-current')]),
   ).toEqual([
-    ['/study/cards', undefined],
-    ['/study/history', 'page'],
+    ['/srs/cards', undefined],
+    ['/srs/history', 'page'],
   ]);
 });

@@ -362,7 +362,7 @@ out-of-memory kill there never touches the API.
   catches sentences removed one at a time. `data:sync` fills titles with none
   (`episode_figures`, `npm run media:episode-figures`; `-- --all` rebuilds
   every title).
-- **Memory of each reader (`/study`):** once an hour the web schedules a look at
+- **Memory of each reader (`/srs`):** once an hour the web schedules a look at
   who has enough new answers for their own scheduling weights, and sends one job
   more when a reader asks for it in their settings («Work it out now»). If there is
   anybody, a child process (`npm run study:fit`, up to about 420 MB beside whatever
@@ -1324,7 +1324,7 @@ its `.ankiaddon` file. Without it nobody is told to install anything, and Ankis 
 `OLDEST_ADDON` in `packages/nadeshiko-shared/src/ankiAddon.ts` is the oldest add-on that still works with the server: an
 older one asks its reader to update it. Raise it only when the server can no longer talk to that version.
 
-A reader can also review their own decks here (`/study`). Their pictures and sounds, up to 2 GB each reader, go
+A reader can also review their own decks here (`/srs`). Their pictures and sounds, up to 2 GB each reader, go
 to the private store of the custom dictionaries, under `<prefix>/anki/`; there is nothing to set up. A row that leaves
 `AnkiFile`, even with the whole account, leaves its key in `AnkiTrash`, and the file is deleted then or that night. Keys
 that stay there for days mean that the store refuses to delete:
@@ -1335,7 +1335,7 @@ SELECT count(*), min(after) FROM "AnkiTrash";
 
 ## Card designs (`cards.nadeshiko.co`)
 
-Readers of `/study` can pick a community card design (Kiku, Lapis, Senren). Each one is a program that somebody else
+Readers of `/srs` can pick a community card design (Kiku, Lapis, Senren). Each one is a program that somebody else
 wrote, so it never runs on the site's own address: it runs in a frame without an origin, served by
 `cards.nadeshiko.co` (`cards-stg.nadeshiko.co` on staging). The frontend container answers that host too:
 `frontend/server/plugins/08-card-host.ts` takes every request for it before the site does and serves two folders of the

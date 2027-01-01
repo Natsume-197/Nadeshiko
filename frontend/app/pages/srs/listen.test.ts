@@ -66,7 +66,7 @@ let ready: Promise<void>;
 let page: VueWrapper;
 const router = createRouter({
   history: createMemoryHistory(),
-  routes: ['/study', '/study/listen'].map((path) => ({ path, component: { template: '<i />' } })),
+  routes: ['/srs', '/srs/listen'].map((path) => ({ path, component: { template: '<i />' } })),
 });
 const global = {
   plugins: [router],
@@ -79,7 +79,7 @@ const word = (index: number) => at(`${index}:かな:reading`);
 const heading = () => page.find('h2').text();
 const heard = () => [player.currentResult?.segment.publicId, player.isPlaying];
 
-async function visit(address = '/study/listen') {
+async function visit(address = '/srs/listen') {
   await router.push(address);
   page = mount(Listen, { attachTo: document.body, global });
   await flushPromises();
@@ -218,7 +218,7 @@ test('has the words of tomorrow and the ones that are often forgotten', async ()
   expect(asked).toEqual(['today en', 'tomorrow en', 'slipping en']);
 
   page.unmount();
-  await visit('/study/listen?words=tomorrow');
+  await visit('/srs/listen?words=tomorrow');
   expect(asked.at(-1)).toBe('tomorrow en');
 });
 
@@ -262,7 +262,7 @@ test('leads to the cards before there is anything to hear, and tries again when 
   await page.find('.stats-retry button').trigger('click');
   await flushPromises();
   expect(at('empty').text()).toContain('The words you review will be here to listen to.');
-  expect(at('empty').find('a').attributes('href')).toBe('/study');
+  expect(at('empty').find('a').attributes('href')).toBe('/srs');
 });
 
 test('leaves with the reader who signs out', async () => {
@@ -270,6 +270,6 @@ test('leaves with the reader who signs out', async () => {
   user.userId = null;
   await flushPromises();
 
-  expect(router.currentRoute.value.path).toBe('/study');
+  expect(router.currentRoute.value.path).toBe('/srs');
   expect(start().exists()).toBe(false);
 });

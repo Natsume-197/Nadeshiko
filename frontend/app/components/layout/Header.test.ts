@@ -135,7 +135,7 @@ test.each([false, true])(
     isLoggedIn.value = signedIn;
     const wrapper = render();
     for (const [page, name] of [
-      ['study', 'navbar.buttons.study'],
+      ['srs', 'navbar.buttons.study'],
       ['reader', 'navbar.buttons.readerShort'],
     ]) {
       // Once, besides the button that Review has on a small screen.
@@ -145,7 +145,7 @@ test.each([false, true])(
     }
 
     await openDrawer(wrapper);
-    expect(get(wrapper, 'nav-study-mobile').attributes('href')).toBe('/en/study');
+    expect(get(wrapper, 'nav-study-mobile').attributes('href')).toBe('/en/srs');
     expect(get(wrapper, 'nav-study-mobile').text()).toBe('navbar.buttons.study');
     expect(get(wrapper, 'nav-reader-mobile').attributes('href')).toBe('/en/reader');
     expect(get(wrapper, 'nav-reader-mobile').text()).toBe('navbar.buttons.readerShort');
@@ -174,7 +174,7 @@ test('on a small screen Review is a button before the bell, with its count, for 
   waiting.value = { due: 9, fresh: 3, minutes: 4 };
   const wrapper = render();
   const button = get(wrapper, 'nav-study-button');
-  expect(button.attributes('href')).toBe('/en/study');
+  expect(button.attributes('href')).toBe('/en/srs');
   expect(button.text()).toBe('12');
   expect(button.attributes('aria-label')).toContain('navbar.buttons.study');
   const inOrder = '[data-testid="nav-study-button"], notificationsnotificationbell, [data-testid="hamburger-menu"]';

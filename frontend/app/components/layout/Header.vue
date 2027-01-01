@@ -287,7 +287,7 @@ watch(isAuth, () => void vocabularyMoved.check());
                 </div>
 
                 <div class="flex flex-col py-2">
-                    <NuxtLink :to="localePath('/study')" data-testid="nav-study-mobile"
+                    <NuxtLink :to="localePath('/srs')" data-testid="nav-study-mobile"
                         class="nd-sidebar-link flex items-center gap-3 px-5 py-3 text-sm font-semibold text-gray-800 hover:bg-gray-100 dark:text-neutral-200 dark:hover:bg-neutral-700">
                         <UiBaseIcon :path="mdiCardsOutline" :size="18" class="shrink-0 text-ink-muted" />
                         {{ $t("navbar.buttons.study") }}

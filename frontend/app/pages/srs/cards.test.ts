@@ -77,7 +77,7 @@ vi.stubGlobal('useSceneAudio', () => ({ playing: ref(false), play: vi.fn(), stop
 const vocabulary = ref<{ counts: { known: number }; sources: Array<{ source: string; count: number }> } | null>(null);
 const loadOverview = vi.fn();
 vi.stubGlobal('useVocabulary', () => ({ overview: vocabulary, loadOverview }));
-vi.stubGlobal('useAnkiDoor', () => ({ isSynced: computed(() => true), path: computed(() => '/study#anki') }));
+vi.stubGlobal('useAnkiDoor', () => ({ isSynced: computed(() => true), path: computed(() => '/srs#anki') }));
 
 import Cards from './cards.vue';
 
@@ -222,7 +222,7 @@ function serve(
 let page: VueWrapper;
 const router = createRouter({
   history: createMemoryHistory(),
-  routes: ['/study', '/study/cards', '/search/:word', '/tools/vocabulary'].map((path) => ({
+  routes: ['/srs', '/srs/cards', '/search/:word', '/tools/vocabulary'].map((path) => ({
     path,
     component: { template: '<i />' },
   })),
@@ -307,7 +307,7 @@ afterEach(() => page.unmount());
 
 describe('the list', () => {
   test('shows what its address asks for, a page at a time', async () => {
-    await visit('/study/cards?filter=young&sort=lapses&page=3');
+    await visit('/srs/cards?filter=young&sort=lapses&page=3');
 
     expect(rows()).toBe(20);
     expect(at('study-cards-range').text()).toBe('101–120 of 120');
@@ -322,12 +322,12 @@ describe('the list', () => {
   test('has what a review that was just left still had to send', async () => {
     const [act, key] = [{ clientId: 'a', reviewedAt: 1, action: 'suspend' as const }, '1:かな:reading'];
     new StudyOutbox(7).add({ ...act, key });
-    await visit('/study/cards?filter=paused');
+    await visit('/srs/cards?filter=paused');
     expect([rows(), at(`study-card-${key}`).exists()]).toEqual([1, true]);
   });
 
   test('a search goes to the address, with the kana it spells, and starts from the first page', async () => {
-    await visit('/study/cards?page=2');
+    await visit('/srs/cards?page=2');
 
     await at('study-cards-search').setValue('taberu ');
     await vi.waitFor(() => expect(query()).toEqual({ q: 'taberu' }));
@@ -345,7 +345,7 @@ describe('the list', () => {
   });
 
   test('what is typed while the address changes is not lost', async () => {
-    await visit('/study/cards');
+    await visit('/srs/cards');
     const box = at('study-cards-search');
     await box.setValue('た');
     const stop = router.afterEach(() => {
@@ -359,7 +359,7 @@ describe('the list', () => {
 
   test('a reader without cards is told where they come from', async () => {
     cards = [];
-    await visit('/study/cards');
+    await visit('/srs/cards');
 
     expect(at('study-cards-empty').text()).toContain('You have no cards yet');
     expect(page.get('p[role="status"]').text()).toBe('You have no cards yet');
@@ -376,15 +376,15 @@ describe('the list', () => {
         { source: 'nadeshiko', count: 2 },
       ],
     };
-    await visit('/study/cards');
+    await visit('/srs/cards');
 
     expect(loadOverview).toHaveBeenCalled();
     expect(at('study-cards-brought').text()).toContain(
-      'This is where the words you study in Review show up. The 4,120 you already knew from Anki and other sources are in My Vocabulary.',
+      'This is where the words you study in Learn show up. The 4,120 you already knew from Anki and other sources are in My Vocabulary.',
     );
     expect(at('study-cards-vocabulary').attributes('href')).toBe('/tools/vocabulary?via=browse');
     expect(at('study-cards-anki').text()).toBe('Review your Anki decks here');
-    expect(at('study-cards-anki').attributes('href')).toBe('/study#anki');
+    expect(at('study-cards-anki').attributes('href')).toBe('/srs#anki');
   });
 
   test.each([
@@ -393,7 +393,7 @@ describe('the list', () => {
   ])('what it says of them depends on where they come from (%j)', async (sources, said, anki) => {
     cards = [];
     vocabulary.value = { counts: { known: 30 }, sources };
-    await visit('/study/cards');
+    await visit('/srs/cards');
     expect(at('study-cards-brought').text()).toContain(said);
     expect(at('study-cards-anki').exists()).toBe(anki);
   });
@@ -401,20 +401,20 @@ describe('the list', () => {
   test('says nothing of My vocabulary to whoever has only their reviews, or cards already', async () => {
     cards = [];
     vocabulary.value = { counts: { known: 3 }, sources: [{ source: 'nadeshiko', count: 3 }] };
-    await visit('/study/cards');
+    await visit('/srs/cards');
     expect(at('study-cards-empty').exists()).toBe(true);
     expect(at('study-cards-brought').exists()).toBe(false);
     page.unmount();
 
     cards = [{ key: '1:かな:reading', standing: 'young' }];
     loadOverview.mockClear();
-    await visit('/study/cards');
+    await visit('/srs/cards');
     expect(loadOverview).not.toHaveBeenCalled();
   });
 
   test('one who took all of them out can still look for them', async () => {
     cards = cards.slice(0, 2).map(({ key }) => ({ key, standing: 'removed' }));
-    await visit('/study/cards');
+    await visit('/srs/cards');
     expect(at('study-cards-empty').exists()).toBe(false);
     await press('study-mark-removed');
     expect(query()).toEqual({ filter: 'removed' });
@@ -427,7 +427,7 @@ describe('the list', () => {
       answer = resolve;
     });
     vi.stubGlobal('$fetch', async (path: string, options = {}) => held.then(() => serve(path, options)));
-    await visit('/study/cards');
+    await visit('/srs/cards');
     expect(at('study-cards-skeleton').attributes('aria-label')).toBe('Loading');
     answer();
     await flushPromises();
@@ -436,7 +436,7 @@ describe('the list', () => {
 
   test('when it can not be loaded, trying again brings it', async () => {
     broken = '/cards';
-    await visit('/study/cards');
+    await visit('/srs/cards');
     expect(page.find('[role="alert"]').text()).toContain(studyI18n.t('study.review.loadFailed'));
 
     broken = '';
@@ -446,7 +446,7 @@ describe('the list', () => {
   });
 
   test('the arrows go through it', async () => {
-    await visit('/study/cards');
+    await visit('/srs/cards');
     const down = (n: number, key: string) => at(`study-card-${n}:かな:reading`).trigger('keydown', { key });
     (at('study-card-1:かな:reading').element as HTMLElement).focus();
     await down(1, 'ArrowDown');
@@ -456,19 +456,19 @@ describe('the list', () => {
   });
 
   test('nothing of the reader stays on the screen after they sign out', async () => {
-    await visit('/study/cards');
+    await visit('/srs/cards');
     user.userId = null;
     await flushPromises();
 
     expect(rows()).toBe(0);
-    expect(router.currentRoute.value.path).toBe('/study');
+    expect(router.currentRoute.value.path).toBe('/srs');
   });
 });
 
 describe('what it is narrowed to', () => {
   test('is one state at a time, each with how many there are', async () => {
     cards[0] = { key: '1:かな:reading', standing: 'mature' };
-    await visit('/study/cards?page=2');
+    await visit('/srs/cards?page=2');
     expect(at('study-filter-all').attributes('aria-pressed')).toBe('true');
     expect(at('study-filter-young').text()).toMatch(/^Young\s*119$/);
     await press('study-filter-mature');
@@ -480,7 +480,7 @@ describe('what it is narrowed to', () => {
   test('has the words they knew already apart from the ones they learned', async () => {
     cards[0] = { key: '1:かな:reading', standing: 'mature' };
     cards[1] = { key: '2:かな:reading', standing: 'known' };
-    await visit('/study/cards');
+    await visit('/srs/cards');
     expect(at('study-filter-mature').text()).toMatch(/^Mature\s*1$/);
     expect(at('study-filter-known').text()).toMatch(/^Already knew\s*1$/);
     await press('study-filter-known');
@@ -489,7 +489,7 @@ describe('what it is narrowed to', () => {
   });
 
   test('is also what the menu of filters says, in sight and one press from going away', async () => {
-    await visit('/study/cards?filter=young');
+    await visit('/srs/cards?filter=young');
     // Only the places that some card came from.
     expect(at('study-from-list').exists()).toBe(true);
     expect(at('study-from-anki').exists()).toBe(false);
@@ -507,7 +507,7 @@ describe('what it is narrowed to', () => {
   });
 
   test('can be the leeches of any state, with a button in sight or in the menu of states', async () => {
-    await visit('/study/cards?filter=paused');
+    await visit('/srs/cards?filter=paused');
     const pressed = () => at('study-mark-slipping').attributes('aria-pressed');
     expect(at('study-mark-slipping').text()).toMatch(/^Leeches\s*2$/);
     expect(pressed()).toBe('false');
@@ -528,7 +528,7 @@ describe('what it is narrowed to', () => {
   });
 
   test('can be the words of a source, by its name', async () => {
-    await visit('/study/cards?source=12');
+    await visit('/srs/cards?source=12');
     expect(at('study-without-source').text()).toBe('the list jlpt-n5');
     await press('study-without-source');
     expect(query()).toEqual({});
@@ -537,7 +537,7 @@ describe('what it is narrowed to', () => {
 
 describe('the words that our model changed', () => {
   test('are for admins only', async () => {
-    await visit('/study/cards?source=17&filter=changed');
+    await visit('/srs/cards?source=17&filter=changed');
     expect(saidAsked).toEqual([]);
     expect(at('study-filter-changed').exists()).toBe(false);
     expect(at('model-report').exists()).toBe(false);
@@ -546,7 +546,7 @@ describe('the words that our model changed', () => {
 
   test('are one more list of a title, and what is typed looks among them', async () => {
     user.isAdmin = true;
-    await visit('/study/cards?source=17');
+    await visit('/srs/cards?source=17');
     expect(saidAsked).toEqual([{ media: 'suzume', locale: 'en' }]);
     await press('study-filter-changed');
     expect(query()).toEqual({ source: '17', filter: 'changed' });
@@ -565,7 +565,7 @@ describe('the words that our model changed', () => {
 
   test('can go back to the one from before, in all their sentences', async () => {
     user.isAdmin = true;
-    await visit('/study/cards?source=17&filter=changed');
+    await visit('/srs/cards?source=17&filter=changed');
     await press('study-changed-すずめ');
     expect(
       at('study-changed')
@@ -585,7 +585,7 @@ describe('the words that our model changed', () => {
   test('can be given another word', async () => {
     user.isAdmin = true;
     said = said.map((one) => (one.surface === 'すみません' ? { ...one, surface: 'すみませんー' } : one));
-    await visit('/study/cards?source=17&filter=changed');
+    await visit('/srs/cards?source=17&filter=changed');
     await press('study-changed-すみませんー');
     await press('study-changed-other');
     const picker = page.findAllComponents({ name: 'StudyCardsWordPicker' }).find((one) => one.props('about'));
@@ -597,7 +597,7 @@ describe('the words that our model changed', () => {
 
 describe('its order', () => {
   test('turns round when it is chosen again, in the menu and at the top of the columns', async () => {
-    await visit('/study/cards');
+    await visit('/srs/cards');
     await press('study-sort-lapses');
     expect(query()).toEqual({ sort: 'lapses' });
     await press('study-sort-lapses');
@@ -622,7 +622,7 @@ describe('the words of the deck of their Anki', () => {
   });
 
   test('are among the others, with a deck to look at only them', async () => {
-    await visit('/study/cards');
+    await visit('/srs/cards');
     expect(rows()).toBe(3);
     await at('study-cards-deck').setValue('Mining');
     await flushPromises();
@@ -636,7 +636,7 @@ describe('the words of the deck of their Anki', () => {
   });
 
   test('stay out of what is done to a selection', async () => {
-    await visit('/study/cards');
+    await visit('/srs/cards');
     await at('study-select-page').setValue(true);
     expect(at('study-cards-selected').text()).toBe('1 selected');
     // All that can be picked is.
@@ -645,7 +645,7 @@ describe('the words of the deck of their Anki', () => {
   });
 
   test('open over the list, with the arrows between them and the rest', async () => {
-    await visit('/study/cards?card=anki:1');
+    await visit('/srs/cards?card=anki:1');
     expect(at('study-card-in-anki-word').text()).toContain('anki:1');
     await press('study-card-next');
     expect(query()).toEqual({ card: '1:かな:reading' });
@@ -660,7 +660,7 @@ describe('a selection', () => {
       { key: 'kanji:雨:writing', standing: 'young' },
       { key: 'kanji:空:recognition', standing: 'next' },
     ];
-    await visit('/study/cards');
+    await visit('/srs/cards');
     await at('study-select-page').setValue(true);
     expect(at('study-cards-known').exists()).toBe(false);
     expect(at('study-cards-suspend').exists()).toBe(true);
@@ -672,7 +672,7 @@ describe('a selection', () => {
 
   test('outlives the page, grows to everything, and one Undo takes back what was done to it', async () => {
     cards[0] = { key: '1:かな:reading', standing: 'paused' };
-    await visit('/study/cards');
+    await visit('/srs/cards');
     await at('study-select-2:かな:reading').setValue(true);
     await press('study-cards-next');
     await at('study-select-page').setValue(true);
@@ -692,7 +692,7 @@ describe('a selection', () => {
   });
 
   test('is acted on once however often the button is pressed', async () => {
-    await visit('/study/cards');
+    await visit('/srs/cards');
     const requests = vi.fn(async (path: string, options = {}) => serve(path, options));
     vi.stubGlobal('$fetch', requests);
     await at('study-select-page').setValue(true);
@@ -705,7 +705,7 @@ describe('a selection', () => {
   });
 
   test('leaves the keyboard at the list', async () => {
-    await visit('/study/cards');
+    await visit('/srs/cards');
     await at('study-select-page').setValue(true);
     (at('study-cards-suspend').element as HTMLElement).focus();
     await press('study-cards-suspend');
@@ -719,7 +719,7 @@ describe('a selection', () => {
   });
 
   test('goes away with another filter, and stays when what was asked could not be done', async () => {
-    await visit('/study/cards');
+    await visit('/srs/cards');
     await at('study-select-page').setValue(true);
     broken = '/cards/actions';
     await press('study-cards-remove');
@@ -732,7 +732,7 @@ describe('a selection', () => {
 
   test('keeps what a request that failed left to do, and what was done can be taken back', async () => {
     cards = Array.from({ length: 1200 }, (_, i) => ({ key: `${i + 1}:かな:reading`, standing: 'young' }));
-    await visit('/study/cards');
+    await visit('/srs/cards');
     await at('study-select-page').setValue(true);
     await press('study-select-all');
     let requests = 0;
@@ -749,7 +749,7 @@ describe('a selection', () => {
   });
 
   test('emptying the last page goes to the one before', async () => {
-    await visit('/study/cards?page=3');
+    await visit('/srs/cards?page=3');
     await at('study-select-page').setValue(true);
     await press('study-cards-remove');
 
@@ -758,13 +758,13 @@ describe('a selection', () => {
   });
 
   test('lets go of a card that was dealt with on its own, and follows one that got another word', async () => {
-    await visit('/study/cards');
+    await visit('/srs/cards');
     for (const n of [1, 2, 3]) await at(`study-select-${n}:かな:reading`).setValue(true);
     await press('study-card-1:かな:reading');
     await press('study-card-remove');
     expect(at('study-cards-selected').text()).toBe('2 selected');
 
-    await router.replace('/study/cards?card=2:かな:reading');
+    await router.replace('/srs/cards?card=2:かな:reading');
     await flushPromises();
     const word = { wordId: 500, headword: '仮名', reading: 'かな', gloss: 'kana' };
     await page.findComponent({ name: 'StudyCardsWordPicker' }).props('move')(word);
@@ -779,7 +779,7 @@ describe('a selection', () => {
 
   test('deleted cards can only be brought back', async () => {
     cards = cards.slice(0, 3).map(({ key }) => ({ key, standing: 'removed' }));
-    await visit('/study/cards?filter=removed');
+    await visit('/srs/cards?filter=removed');
     await at('study-select-page').setValue(true);
 
     expect(page.findAll('.cards-picked__action').map((button) => button.text())).toEqual(['Bring back']);
@@ -789,7 +789,7 @@ describe('a selection', () => {
 
 describe('one card', () => {
   test('opens at its own address over the list, and leaves the list as it was', async () => {
-    await visit('/study/cards?filter=young&page=2');
+    await visit('/srs/cards?filter=young&page=2');
     await press('study-card-51:かな:reading');
 
     expect(query()).toEqual({ filter: 'young', page: '2', card: '51:かな:reading' });
@@ -803,7 +803,7 @@ describe('one card', () => {
   });
 
   test('opens with what its row says, and the rest when it comes', async () => {
-    await visit('/study/cards');
+    await visit('/srs/cards');
     let answer = () => {};
     vi.stubGlobal('$fetch', async (path: string, options = {}) => {
       if (path.endsWith('/cards/detail')) await new Promise<void>((resolve) => (answer = resolve));
@@ -822,7 +822,7 @@ describe('one card', () => {
   });
 
   test('is here before it is pressed when the pointer stays on its row, and is not read twice', async () => {
-    await visit('/study/cards');
+    await visit('/srs/cards');
     // One that the pointer only passes over is not.
     await at('study-card-4:かな:reading').trigger('pointerenter');
     await at('study-card-4:かな:reading').trigger('pointerleave');
@@ -841,14 +841,14 @@ describe('one card', () => {
   });
 
   test('has the ones around it read, for the arrows', async () => {
-    await visit('/study/cards?card=2:かな:reading');
+    await visit('/srs/cards?card=2:かな:reading');
     expect(read).toEqual(['2', '3', '4', '1'].map((n) => `${n}:かな:reading`));
     await press('study-card-next');
     expect(read.slice(4)).toEqual(['5:かな:reading']);
   });
 
   test('what is done to it shows in the card and in the list behind', async () => {
-    await visit('/study/cards?card=1:かな:reading');
+    await visit('/srs/cards?card=1:かな:reading');
     await press('study-card-suspend');
 
     expect(at('study-card-state').text()).toContain('paused');
@@ -858,7 +858,7 @@ describe('one card', () => {
   });
 
   test('its buttons wait until it was read again, and a double click presses only the first', async () => {
-    await visit('/study/cards?card=1:かな:reading');
+    await visit('/srs/cards?card=1:かな:reading');
     let answer = () => {};
     vi.stubGlobal('$fetch', async (path: string, options = {}) => {
       if (path.endsWith('/cards/detail')) await new Promise<void>((resolve) => (answer = resolve));
@@ -877,7 +877,7 @@ describe('one card', () => {
 
   test('the ones before and after it in the list are one press away, or one key', async () => {
     cards = cards.slice(0, 3);
-    await visit('/study/cards');
+    await visit('/srs/cards');
     await press('study-card-2:かな:reading');
     await press('study-card-next');
     expect(query()).toEqual({ card: '3:かな:reading' });
@@ -894,7 +894,7 @@ describe('one card', () => {
   });
 
   test('going on through them goes through the pages', async () => {
-    await visit('/study/cards?card=50:かな:reading');
+    await visit('/srs/cards?card=50:かな:reading');
     await press('study-card-next');
     expect(query()).toEqual({ page: '2', card: '51:かな:reading' });
     expect(dialog().text()).toContain('51 of 120');
@@ -905,7 +905,7 @@ describe('one card', () => {
 
   test('one that leaves the list stays open, between those that were around it', async () => {
     cards = cards.slice(0, 3);
-    await visit('/study/cards?filter=young&card=2:かな:reading');
+    await visit('/srs/cards?filter=young&card=2:かな:reading');
     await press('study-card-suspend');
     expect(at('study-card-state').text()).toContain('paused');
     expect(dialog().text()).not.toContain(' of ');
@@ -914,7 +914,7 @@ describe('one card', () => {
   });
 
   test('one that is not there anymore says so', async () => {
-    await visit('/study/cards?card=999:x:reading');
+    await visit('/srs/cards?card=999:x:reading');
     expect(dialog().text()).toContain('This card is not here anymore');
   });
 });
@@ -926,7 +926,7 @@ describe('the decks', () => {
   const deckOf = (key: string) => cards.find((card) => card.key === key)?.deck;
 
   test('can be chosen', async () => {
-    await visit('/study/cards');
+    await visit('/srs/cards');
     const choice = at('study-cards-deck');
     expect(choice.findAll('option').map((option) => option.text())).toEqual(['All decks', 'Essentials', 'Immersion']);
     await choice.setValue('Immersion');
@@ -936,7 +936,7 @@ describe('the decks', () => {
   });
 
   test('can be changed for many cards at once, and one Undo puts each back where it was', async () => {
-    await visit('/study/cards');
+    await visit('/srs/cards');
     await at('study-select-page').setValue(true);
     await press('study-cards-deck-change');
     await press('study-to-deck-2');
@@ -948,7 +948,7 @@ describe('the decks', () => {
   });
 
   test('can be changed for the card that is open', async () => {
-    await visit('/study/cards?card=1:かな:reading');
+    await visit('/srs/cards?card=1:かな:reading');
     expect(at('study-card-state').text()).toContain('Essentials');
     await press('study-card-deck');
     expect(at('study-to-deck-3').attributes('disabled')).toBeDefined();
@@ -964,7 +964,7 @@ describe('the words to come', () => {
   });
 
   test('are one more list, in their own order, where the reader says which ones they know', async () => {
-    await visit('/study/cards?sort=lapses');
+    await visit('/srs/cards?sort=lapses');
     expect(rows()).toBe(1);
     await press('study-filter-next');
     expect(rows()).toBe(3);
@@ -984,7 +984,7 @@ describe('the words to come', () => {
 
   test('open the card they will have, which closes when the word stops coming', async () => {
     const [first] = cards;
-    await visit(`/study/cards?filter=next&card=${first?.key}`);
+    await visit(`/srs/cards?filter=next&card=${first?.key}`);
     expect(at('study-card-state').text()).toBe('next Essentials');
     for (const id of ['facts', 'edit', 'scenes', 'suspend', 'remove', 'deck']) {
       expect(at(`study-card-${id}`).exists()).toBe(false);
@@ -997,7 +997,7 @@ describe('the words to come', () => {
 
   test('are offered to a reader who has no cards yet', async () => {
     cards = cards.slice(0, 3);
-    await visit('/study/cards');
+    await visit('/srs/cards');
     expect(at('study-cards-show-next').text()).toBe('See the 3 words to come');
     await press('study-cards-show-next');
     expect(rows()).toBe(3);

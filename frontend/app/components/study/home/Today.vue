@@ -36,7 +36,7 @@ const { t, locale } = useI18n();
 const { formatNumber } = useFormat();
 const router = useRouter();
 const localePath = useLocalePath();
-const review = computed(() => localePath('/study/review'));
+const review = computed(() => localePath('/srs/learn'));
 const near = useHoverIntent(() => emit('near'));
 
 /** The decks of their Anki that they study here too, and the ones that give cards. */
@@ -206,7 +206,7 @@ const moreItems = computed((): Item[] => {
       ? [{ id: 'ahead', icon: mdiSkipForwardOutline, text: t('study.later.ahead', { count: summary.ahead }, summary.ahead), run: () => router.push(`${review.value}?ahead=${summary.day}`) }]
       : []),
     ...(summary.cards > summary.saved
-      ? [{ id: 'listen', icon: mdiHeadphones, text: t(summary.today.words > 0 ? 'study.listen.open' : 'study.listen.openLast'), run: () => router.push(localePath('/study/listen')) }]
+      ? [{ id: 'listen', icon: mdiHeadphones, text: t(summary.today.words > 0 ? 'study.listen.open' : 'study.listen.openLast'), run: () => router.push(localePath('/srs/listen')) }]
       : []),
   ];
 });
@@ -262,7 +262,7 @@ useReviewKeys(
         </div>
         <template v-else>
           <ul class="today__figures" data-testid="study-day-figures">
-            <li v-for="{ id, count, name } in figures" :key="id"><b>{{ formatNumber(count) }}</b>{{ name }}</li>
+            <li v-for="{ id, count, name } in figures" :key="id"><b :class="`is-${id}`">{{ formatNumber(count) }}</b>{{ name }}</li>
           </ul>
           <!-- On a phone these are what the colours of the decks mean. -->
           <ul class="today__kinds">
@@ -339,6 +339,15 @@ useReviewKeys(
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   color: var(--ink);
+}
+
+/* The colours of the kinds of cards, as on the home page of the site. */
+.today__figures .is-new {
+  color: var(--study-new);
+}
+
+.today__figures .is-reviews {
+  color: var(--study-due);
 }
 
 .today__kinds {

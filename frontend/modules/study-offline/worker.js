@@ -1,6 +1,6 @@
 /**
  * Opens the study pages without a connection. It is registered on the devices whose reader asked for it, and only for
- * /<language>/study: the rest of the site never goes through here. It keeps the review page as the server gives it to
+ * /<language>/srs: the rest of the site never goes through here. It keeps the review page as the server gives it to
  * anybody, with no reader in it, and the files it needs. The cards are not its business: the page reads those itself
  * (app/utils/studyOffline.ts).
  *
@@ -9,7 +9,7 @@
 const { build, files, texts } = PAGE;
 
 const HOME = new URL(self.registration.scope).pathname;
-const REVIEW = `${HOME}/review`;
+const REVIEW = `${HOME}/learn`;
 const LANGUAGE = HOME.split('/')[1];
 const CACHES = `nd-study-page:${LANGUAGE}:`;
 const CACHE = CACHES + build;

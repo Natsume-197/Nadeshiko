@@ -103,7 +103,7 @@ async function studyMore(count: number, deck?: number) {
   starting.value = true;
   const saved = await study.askForMore(count, deck);
   starting.value = false;
-  if (saved) await router.push(localePath(deck === undefined ? '/study/review' : `/study/review?deck=${deck}`));
+  if (saved) await router.push(localePath(deck === undefined ? '/srs/learn' : `/srs/learn?deck=${deck}`));
 }
 
 /** Takes away the extra words of today that they have not begun. */
@@ -170,7 +170,7 @@ useComingBack(() => {
     <div v-else-if="(!settings || !summary || isSettling || lastTime.isShown.value || lastTime.isOld.value) && isOutOfReach" class="study__wait">
         <p v-if="kept">{{ kept === 'cards' ? t('study.offline.home') : t('study.offline.done') }}</p>
         <p v-else>{{ t('study.review.loadFailed') }}</p>
-        <NuxtLink v-if="kept === 'cards'" :to="localePath('/study/review')" class="nd-btn-accent study__start" data-testid="study-start-offline">
+        <NuxtLink v-if="kept === 'cards'" :to="localePath('/srs/learn')" class="nd-btn-accent study__start" data-testid="study-start-offline">
           <UiBaseIcon :path="mdiPlay" size="22" />
           {{ t('study.today.start') }}
         </NuxtLink>

@@ -84,7 +84,7 @@ useDragOrder(list, { isOn: () => isInOrder.value && !props.busy, move });
         <UiBaseIcon :path="mdiChevronRight" w="w-5" h="h-5" :size="20" />
       </button>
       <!-- In Anki a deck is studied by its name. Here the whole row does it. -->
-      <NuxtLink v-if="can" :to="localePath(`/study/review?deck=${deck.id}`)" class="deck__name" draggable="false" data-testid="study-deck-start" v-on="near"><span>{{ deck.name }}</span></NuxtLink>
+      <NuxtLink v-if="can" :to="localePath(`/srs/learn?deck=${deck.id}`)" class="deck__name" draggable="false" data-testid="study-deck-start" v-on="near"><span>{{ deck.name }}</span></NuxtLink>
       <button v-else type="button" class="deck__name" data-testid="study-deck-start" @click="press"><span>{{ deck.name }}</span></button>
       <p v-for="{ kind, name } in COUNTS" :key="kind" class="deck__count" :class="deck.today[kind] > 0 ? `is-${kind}` : 'is-zero'">
         <span v-if="coming" class="nd-study-bone deck__coming" />

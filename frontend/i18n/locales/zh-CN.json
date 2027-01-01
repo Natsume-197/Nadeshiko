@@ -43,7 +43,7 @@
     },
     "deck": {
       "title": "你的复习会是这样",
-      "subtitle": "根据你的回答，我们建立了你的第一个卡组。随时可以在复习页面修改。",
+      "subtitle": "根据你的回答，我们建立了你的第一个卡组。随时可以在“学习”页面修改。",
       "yourDeck": "你的卡组",
       "sources": "单词来自哪里",
       "show": "这部作品的单词，按出现次数排序",
@@ -239,7 +239,7 @@
       "dictionaries": "词典",
       "reader": "图书阅读器",
       "readerShort": "阅读器",
-      "study": "复习"
+      "study": "学习"
     },
     "menu": {
       "content": "内容",
@@ -249,7 +249,7 @@
       "library": "资料库",
       "anki": "Anki",
       "explore": "探索",
-      "learn": "学习"
+      "learn": "JLPT 等级"
     },
     "descriptions": {
       "collections": "整理收藏的例句",
@@ -1414,7 +1414,7 @@
       "reportsTitle": "Resolved reports",
       "reportsDescription": "When subtitle or sentence reports you submitted are fixed.",
       "studyTitle": "复习提醒",
-      "studyDescription": "每天一次，需在“复习”的设置中开启。"
+      "studyDescription": "每天一次，需在“学习”的设置中开启。"
     },
     "dictionaries": {
       "title": "自定义词典",
@@ -3229,7 +3229,7 @@
       "community": "社区",
       "lifecycle": "生命周期",
       "transactional": "事务性",
-      "study": "复习"
+      "study": "学习"
     }
   },
   "adminWords": {
@@ -3643,7 +3643,7 @@
       "button": "Delete all",
       "dangerZone": "Danger zone",
       "desc": "Deletes all imported sources, manual marks, word set subscriptions, and frequency baseline.",
-      "studyStays": "你在复习中学习的单词会保留，因为它们的卡片还在。"
+      "studyStays": "你在“学习”中学的单词会保留，因为它们的卡片还在。"
     },
     "confirmReset": "Delete all your vocabulary data on Nadeshiko? This cannot be undone.",
     "importSummaryJiten": "Imported {matched} words from Jiten.",
@@ -4512,7 +4512,7 @@
         "customAbout": "粘贴或输入任何你想学习的汉字"
       }
     },
-    "title": "复习",
+    "title": "学习",
     "loading": "加载中",
     "close": "关闭",
     "minutes": "{count} 分钟",
@@ -4824,7 +4824,7 @@
       "neverShown": "从不"
     },
     "add": {
-      "added": "{word} 已加入复习 · {deck} | {count} 个单词已加入复习 · {deck}",
+      "added": "{word} 已加入“学习” · {deck} | {count} 个单词已加入“学习” · {deck}",
       "already": "{word} 已经在复习中 | 这 {count} 个单词已经在复习中",
       "removed": "{word} 已从复习中移除",
       "fromScene": "学习单词",
@@ -4981,7 +4981,7 @@
         "title": "你还没有卡片",
         "about": "复习一个单词，或从例句中保存一个，它的卡片就会出现在这里",
         "lists": "查看你的牌组",
-        "here": "这里显示你在“复习”中学习的单词。",
+        "here": "这里显示你在“学习”中学的单词。",
         "known": {
           "anki": "你通过 Anki 已掌握的 {count} 个单词在{vocabulary}里。 | 你通过 Anki 已掌握的 {count} 个单词在{vocabulary}里。",
           "ankiAndMore": "你通过 Anki 和其他来源已掌握的 {count} 个单词在{vocabulary}里。 | 你通过 Anki 和其他来源已掌握的 {count} 个单词在{vocabulary}里。",
@@ -5214,7 +5214,7 @@
         "jiten2": "选择“Complete Backup”，勾选“Include word readings”，然后点击“Export Complete Vocabulary”。",
         "jpdb1": "在 jpdb 中打开 Settings。",
         "jpdb2": "在页面靠近底部的位置，点击“Export vocabulary reviews (.json)”。",
-        "nadeshiko1": "在 Nadeshiko 打开“复习”→“设置”，找到“你的数据”。",
+        "nadeshiko1": "在 Nadeshiko 打开“学习”→“设置”，找到“你的数据”。",
         "nadeshiko2": "点击“备份”旁边的“下载”。",
         "last": "保存文件，然后在这里选择它。",
         "jpdbNote": "这个文件不包含你标记为“never forget”的单词，也不包含黑名单。它也没有写明每个单词的下次复习日期：我们会根据你的复习记录推算。"
@@ -5501,7 +5501,7 @@
       "moveTo": "移到",
       "moveToAbout": "日期保持不变",
       "stop": "不再学习",
-      "stopAbout": "其他牌组可以再教你",
+      "stopAbout": "这些单词会被忘记；如果其他牌组里有，会从头开始。你已掌握的仍算已掌握。",
       "forget": "同时清除它的历史记录",
       "forgetAbout": "它的复习会从你的日历和统计中移除",
       "didDelete": "已删除 {name}"

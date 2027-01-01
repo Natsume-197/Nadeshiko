@@ -43,7 +43,7 @@
     },
     "deck": {
       "title": "Assim será sua revisão",
-      "subtitle": "Com o que você nos contou, montamos seu primeiro deck. Você pode mudá-lo quando quiser em Revisar.",
+      "subtitle": "Com o que você nos contou, montamos seu primeiro deck. Você pode mudá-lo quando quiser em Aprender.",
       "yourDeck": "Seu deck",
       "sources": "De onde vêm as palavras",
       "show": "As palavras dela, das mais ditas às menos",
@@ -239,7 +239,7 @@
       "dictionaries": "Dicionários",
       "reader": "Leitor de livros",
       "readerShort": "Leitor",
-      "study": "Revisar"
+      "study": "Aprender"
     },
     "menu": {
       "content": "Conteúdo",
@@ -249,7 +249,7 @@
       "library": "Biblioteca",
       "anki": "Anki",
       "explore": "Explorar",
-      "learn": "Aprender"
+      "learn": "Níveis JLPT"
     },
     "descriptions": {
       "collections": "Organize suas frases salvas",
@@ -1414,7 +1414,7 @@
       "reportsTitle": "Resolved reports",
       "reportsDescription": "When subtitle or sentence reports you submitted are fixed.",
       "studyTitle": "Lembrete de revisão",
-      "studyDescription": "Uma vez por dia, se você ativar nas configurações de Revisar."
+      "studyDescription": "Uma vez por dia, se você ativar nas configurações de Aprender."
     },
     "dictionaries": {
       "title": "Dicionários personalizados",
@@ -3229,7 +3229,7 @@
       "community": "Comunidade",
       "lifecycle": "Ciclo de vida",
       "transactional": "Transacionais",
-      "study": "Revisar"
+      "study": "Aprender"
     }
   },
   "adminWords": {
@@ -3643,7 +3643,7 @@
       "button": "Delete all",
       "dangerZone": "Danger zone",
       "desc": "Deletes all imported sources, manual marks, word set subscriptions, and frequency baseline.",
-      "studyStays": "As palavras que você estuda em Revisar continuam, porque os cartões delas ficam."
+      "studyStays": "As palavras que você estuda em Aprender continuam, porque os cartões delas ficam."
     },
     "confirmReset": "Delete all your vocabulary data on Nadeshiko? This cannot be undone.",
     "importSummaryJiten": "Imported {matched} words from Jiten.",
@@ -4512,7 +4512,7 @@
         "customAbout": "Cole ou digite os kanjis que quiser"
       }
     },
-    "title": "Revisar",
+    "title": "Aprender",
     "loading": "Carregando",
     "close": "Fechar",
     "minutes": "{count} min",
@@ -4824,7 +4824,7 @@
       "neverShown": "Nunca"
     },
     "add": {
-      "added": "{word} agora está em Revisar · {deck} | {count} palavras agora estão em Revisar · {deck}",
+      "added": "{word} agora está em Aprender · {deck} | {count} palavras agora estão em Aprender · {deck}",
       "already": "{word} já estava nas suas revisões | Estas {count} palavras já estavam nas suas revisões",
       "removed": "{word} não está mais nas suas revisões",
       "fromScene": "Estudar uma palavra",
@@ -4981,7 +4981,7 @@
         "title": "Você ainda não tem cartões",
         "about": "Revise uma palavra ou salve uma de uma frase e o cartão dela aparece aqui",
         "lists": "Ver seus baralhos",
-        "here": "Aqui aparecem as palavras que você estuda em Revisar.",
+        "here": "Aqui aparecem as palavras que você estuda em Aprender.",
         "known": {
           "anki": "A palavra que você já sabia pelo Anki está no {vocabulary}. | As {count} que você já sabia pelo Anki estão no {vocabulary}.",
           "ankiAndMore": "A palavra que você já sabia pelo Anki e outras fontes está no {vocabulary}. | As {count} que você já sabia pelo Anki e outras fontes estão no {vocabulary}.",
@@ -5214,7 +5214,7 @@
         "jiten2": "Escolha “Complete Backup”, marque “Include word readings” e clique em “Export Complete Vocabulary”.",
         "jpdb1": "No jpdb, abra Settings.",
         "jpdb2": "Perto do fim da página, clique em “Export vocabulary reviews (.json)”.",
-        "nadeshiko1": "No Nadeshiko, abra Revisar → Ajustes e procure “Seus dados”.",
+        "nadeshiko1": "No Nadeshiko, abra Aprender → Ajustes e procure “Seus dados”.",
         "nadeshiko2": "Ao lado de “Cópia de segurança”, clique em Baixar.",
         "last": "Salve o arquivo e escolha-o aqui.",
         "jpdbNote": "Esse arquivo não traz as palavras que você marcou como “never forget” nem a sua lista negra. Ele também não diz quando cada palavra volta: calculamos isso com as suas revisões."
@@ -5501,7 +5501,7 @@
       "moveTo": "Mover para",
       "moveToAbout": "Elas mantêm as datas",
       "stop": "Parar de estudá-las",
-      "stopAbout": "Outro baralho pode ensiná-las de novo",
+      "stopAbout": "São esquecidas e, se outro baralho as tiver, começam do zero. As que você já sabe continuam como conhecidas.",
       "forget": "Apagar também o histórico dele",
       "forgetAbout": "As revisões dele saem do seu calendário e das suas estatísticas",
       "didDelete": "{name} excluído"

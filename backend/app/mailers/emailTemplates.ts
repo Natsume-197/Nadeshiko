@@ -539,7 +539,7 @@ export async function buildStudyReminderEmail(
     subject,
     username,
     waiting,
-    ctaUrl: withCampaignTags('/study/review', input.campaign, 'cta'),
+    ctaUrl: withCampaignTags('/srs/learn', input.campaign, 'cta'),
     ctaLabel: 'Review now',
     unsubscribeUrl: input.unsubscribeUrl,
     logoUrl: getLogoUrl(),

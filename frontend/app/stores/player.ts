@@ -370,7 +370,7 @@ interface PlayerState {
   shadowGap: ShadowGap;
   repeatTimes: RepeatTimes;
   /**
-   * A list to hear with the screen off, from one end to the other (`/study/listen`). It opens in
+   * A list to hear with the screen off, from one end to the other (`/srs/listen`). It opens in
    * listening mode and goes on by itself. Its page counts it once: its clips send nothing.
    */
   isHandsFree: boolean;

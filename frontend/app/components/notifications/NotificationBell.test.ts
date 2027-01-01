@@ -166,7 +166,7 @@ describe('NotificationBell', () => {
     await flushPromises();
 
     const link = wrapper.get('[data-testid="notification-link"]');
-    expect(link.attributes('href')).toBe('/en/study/review');
+    expect(link.attributes('href')).toBe('/en/srs/learn');
     expect(link.attributes('aria-label')).toContain('notifications.kinds.studyReminder');
   });
 

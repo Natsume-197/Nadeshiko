@@ -53,7 +53,7 @@ export type SearchResult = {
    * does not move card timestamps, YouTube links or Anki timestamps; see `resolveClipWindow`.
    */
   expandedWindow: ClipWindow | null;
-  /** The word that a list to listen to (`/study/listen`) plays it for. */
+  /** The word that a list to listen to (`/srs/listen`) plays it for. */
   studiedWord?: StudiedWord;
 };
 

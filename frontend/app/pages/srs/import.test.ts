@@ -170,15 +170,13 @@ const settle = async () => {
   await flushPromises();
 };
 
-async function visit(address = '/study/import') {
+async function visit(address = '/srs/import') {
   router = createRouter({
     history: createMemoryHistory(),
-    routes: ['/study', '/study/cards', '/study/import', '/study/settings', '/user/sync', '/tools/vocabulary'].map(
-      (path) => ({
-        path,
-        component: { template: '<i />' },
-      }),
-    ),
+    routes: ['/srs', '/srs/cards', '/srs/import', '/srs/settings', '/user/sync', '/tools/vocabulary'].map((path) => ({
+      path,
+      component: { template: '<i />' },
+    })),
   });
   await router.push(address);
   page = mount(Import, {
@@ -265,16 +263,16 @@ test('from the app to the words, and back out of them', async () => {
 
 test('the decks of an Anki have a page of their own, where there is an add-on to bring them', async () => {
   await visit();
-  expect(at('anki').attributes('href')).toBe('/study/import?from=anki');
+  expect(at('anki').attributes('href')).toBe('/srs/import?from=anki');
   page.unmount();
   config.ankiAddon = '123';
   await visit();
-  expect(at('anki').attributes('href')).toBe('/study#anki');
+  expect(at('anki').attributes('href')).toBe('/srs#anki');
   config.ankiAddon = '';
 });
 
 test('a file that is not from an app says so, and the next one is read', async () => {
-  await visit('/study/import?from=jpdb');
+  await visit('/srs/import?from=jpdb');
   await choose(new File(['{"hello":1}'], 'other.json'));
   expect(at('problem').attributes('role')).toBe('alert');
   await choose(jpdb(['犬']));
@@ -282,14 +280,14 @@ test('a file that is not from an app says so, and the next one is read', async (
 });
 
 test('a file of another app than the one they said is still read', async () => {
-  await visit('/study/import?from=jiten');
+  await visit('/srs/import?from=jiten');
   await choose(jpdb(['犬']));
   expect(router.currentRoute.value.query.from).toBe('jpdb');
 });
 
 test('words they study here already bring the reviews that are missing', async () => {
   serve({ found: { words: 0, merged: 2, reviews: 40 } });
-  await visit('/study/import?from=jpdb');
+  await visit('/srs/import?from=jpdb');
   await choose(jpdb(['犬', '猫']));
   expect(at('words').text()).toBe('40 new reviews');
   expect(page.text()).toContain('2 you already study here');
@@ -304,7 +302,7 @@ test('words they study here already bring the reviews that are missing', async (
 
 test('the words that need no card go to My vocabulary, which is a link once they are there', async () => {
   serve({ found: { vocabulary: 3 } });
-  await visit('/study/import?from=jpdb');
+  await visit('/srs/import?from=jpdb');
   await choose(jpdb(['犬', '猫']));
   expect(page.text()).toContain('3 more you know or ignore. They go to your vocabulary, without a card.');
   // Not before they say yes: it would take them out of the import half way.
@@ -332,14 +330,14 @@ test('one that brought no words is remembered by what it did bring', () => {
 
 test('a file with nothing new says that all of it is here', async () => {
   serve({ found: { words: 0, merged: 2, reviews: 0 } });
-  await visit('/study/import?from=jpdb');
+  await visit('/srs/import?from=jpdb');
   await choose(jpdb(['犬', '猫']));
   expect(at('nothing').text()).toContain('already have all of this here');
   expect(at('bring').exists()).toBe(false);
 });
 
 test('with nothing to bring there is no button to bring it', async () => {
-  await visit('/study/import?from=jpdb');
+  await visit('/srs/import?from=jpdb');
   await choose(jpdb(['ぬるぽ']));
   expect(at('nothing').exists()).toBe(true);
   expect(at('bring').exists()).toBe(false);
@@ -355,7 +353,7 @@ describe('the cards of an Anki', () => {
     page.findAll<HTMLInputElement>('.import-choice__deck input').map(({ element }) => element.checked);
   async function open(overview?: AnkiOverview) {
     if (overview) opened = { ...liveAnki, overview };
-    await visit('/study/import?from=anki');
+    await visit('/srs/import?from=anki');
     if (overview) return choose(new File(['PK'], 'deck.apkg'), 'next');
     await at('live').trigger('click');
     await settle();
@@ -446,7 +444,7 @@ describe('the cards of an Anki', () => {
 });
 
 test('Anki: only the decks with a known word field are chosen, and the settings only for who begins', async () => {
-  await visit('/study/import?from=anki');
+  await visit('/srs/import?from=anki');
   await at('live').trigger('click');
   await settle();
   await at('as-ours').get('input').trigger('change');
@@ -486,7 +484,7 @@ describe('what the words of a deck mean', () => {
     return read.mock.calls[0]?.[0]?.meanings;
   };
   beforeEach(async () => {
-    await visit('/study/import?from=anki');
+    await visit('/srs/import?from=anki');
     await at('live').trigger('click');
     await settle();
     await at('as-ours').get('input').trigger('change');
@@ -518,7 +516,7 @@ describe('what the words of a deck mean', () => {
 
 test('says how many of the words our scenes have, and how many bring a note, before and after they come', async () => {
   serve({ found: { scenes: 2, notes: 1 } });
-  await visit('/study/import?from=jpdb');
+  await visit('/srs/import?from=jpdb');
   await choose(jpdb(['犬', '猫', '鳥']));
   expect(page.text()).toContain('2 have real scenes here, with their picture and sound.');
   expect(page.text()).toContain('1 comes with a note, shown with the answer.');
@@ -531,7 +529,7 @@ test('says how many of the words our scenes have, and how many bring a note, bef
 
 test('says which words come back after they were deleted', async () => {
   serve({ found: { words: 0, back: 2 } });
-  await visit('/study/import?from=jpdb');
+  await visit('/srs/import?from=jpdb');
   await choose(jpdb(['犬', '猫']));
   expect(at('nothing').exists()).toBe(false);
   expect(page.text()).toContain('2 you had deleted come back with their progress.');
@@ -545,7 +543,7 @@ test('says which words come back after they were deleted', async () => {
 
 test('a file can bring only what the words here mean', async () => {
   serve({ found: { words: 0, merged: 2, reviews: 0, texts: 3 } });
-  await visit('/study/import?from=jpdb');
+  await visit('/srs/import?from=jpdb');
   await choose(jpdb(['犬', '猫']));
   expect(at('nothing').exists()).toBe(false);
   // Nothing of the file goes with their own history.
@@ -566,7 +564,7 @@ test.each([
 ])('when Anki cannot be read, says what to do and offers the file: %s', async (failure, result, title, remedy) => {
   anki.connectFailure = failure;
   anki.executeAction.mockResolvedValueOnce(result && { result, error: null });
-  await visit('/study/import?from=anki');
+  await visit('/srs/import?from=anki');
   await at('live').trigger('click');
   await settle();
   expect(at('problem').attributes('role')).toBe('alert');
@@ -580,7 +578,7 @@ test.each([
 test('a file without its history says so before anything is sent', async () => {
   const overview = liveAnki.overview as AnkiOverview;
   opened = { ...liveAnki, overview: { ...overview, noHistory: true } };
-  await visit('/study/import?from=anki');
+  await visit('/srs/import?from=anki');
   await choose(new File(['PK'], 'deck.apkg'), 'next');
   expect(at('no-history').text()).toContain('Include scheduling information');
   expect(page.find('.sr-only[role="status"]').text()).toContain('Include scheduling information');
@@ -596,7 +594,7 @@ test('a deck that they downloaded comes in by the same way as one of theirs', as
   await visit();
   expect(at('anki').text()).toContain('or one you downloaded');
   // An address of when it had a page of its own.
-  await visit('/study/import?from=anki&deck=downloaded');
+  await visit('/srs/import?from=anki&deck=downloaded');
   expect(heading()).toBe('Your file from Anki');
   expect(page.text()).toContain('A deck you downloaded, like the ones on AnkiWeb, works just as it is.');
   // Who downloaded it did not save it with any steps.
@@ -605,7 +603,7 @@ test('a deck that they downloaded comes in by the same way as one of theirs', as
 });
 
 test('one that was taken back is not in the list any more', async () => {
-  await visit('/study/import?from=jpdb');
+  await visit('/srs/import?from=jpdb');
   await choose(jpdb(['犬', '猫']));
   await at('bring').trigger('click');
   await settle();
@@ -634,7 +632,7 @@ describe('the pictures and sounds of a deck', () => {
     inFile = media();
     opened = { ...liveAnki, files: () => inFile };
     serve({ found });
-    await visit('/study/import?from=anki');
+    await visit('/srs/import?from=anki');
     await choose(new File(['PK'], 'deck.apkg'), 'next');
     await at('next').trigger('click');
     await settle();
@@ -683,20 +681,20 @@ describe('the pictures and sounds of a deck', () => {
 
   test('cannot come from a file that was made without them, which says so first', async () => {
     opened = { ...liveAnki, overview: { ...(liveAnki.overview as AnkiOverview), noMedia: true } };
-    await visit('/study/import?from=anki');
+    await visit('/srs/import?from=anki');
     await choose(new File(['PK'], 'deck.apkg'), 'next');
     expect(at('no-media').text()).toContain('Include media');
   });
 
   test('that never came are asked for again', async () => {
-    await visit('/study/import');
+    await visit('/srs/import');
     expect(at('missing').text()).toContain('2 pictures and sounds of your cards have not come');
   });
 });
 
 test('going back while choosing leaves the file', async () => {
-  await visit('/study/import');
-  await router.push('/study/import?from=anki');
+  await visit('/srs/import');
+  await router.push('/srs/import?from=anki');
   await flushPromises();
   await at('live').trigger('click');
   await settle();
@@ -706,7 +704,7 @@ test('going back while choosing leaves the file', async () => {
 });
 
 test('one that stopped half way can go on, or be undone', async () => {
-  await visit('/study/import?from=jpdb');
+  await visit('/srs/import?from=jpdb');
   await choose(jpdb(['犬']));
   await at('bring').trigger('click');
   Object.assign(server.all()[0] ?? {}, { status: 'failed', error: 'failed' });
@@ -721,7 +719,7 @@ test('signing out goes back to the study page', async () => {
   await visit();
   user.isLoggedIn = false;
   await flushPromises();
-  await vi.waitFor(() => expect(router.currentRoute.value.path).toBe('/study'));
+  await vi.waitFor(() => expect(router.currentRoute.value.path).toBe('/srs'));
 });
 
 /** What their Anki does when it opens and finds the wish. */
@@ -759,31 +757,31 @@ describe('with their Anki connected', () => {
 
   test('is not a file, which is only a copy: the page says so, and how to use both at once', async () => {
     const copy = () => page.find('[data-testid="study-import-copy"]');
-    await visit('/study/import?from=anki');
+    await visit('/srs/import?from=anki');
     expect(copy().text()).toContain('your deck in Anki does not change, and what you review here does not go into it');
     // There is nowhere to get the add-on yet.
     expect(copy().find('a').exists()).toBe(false);
     page.unmount();
     state = new Map();
     config.ankiAddon = '123';
-    await visit('/study/import?from=anki');
-    expect(copy().get('a').attributes('href')).toBe('/study#anki');
+    await visit('/srs/import?from=anki');
+    expect(copy().get('a').attributes('href')).toBe('/srs#anki');
     config.ankiAddon = '';
     page.unmount();
-    await visit('/study/import?from=jiten');
+    await visit('/srs/import?from=jiten');
     expect(copy().exists()).toBe(false);
   });
 
   test('is not offered while no Anki has told what it has', async () => {
     ankis.links = [ankiLink({ collection: null })];
-    await visit('/study/import?from=anki');
+    await visit('/srs/import?from=anki');
     expect(at('addon').exists()).toBe(false);
     expect(at('file').exists()).toBe(true);
   });
 
   test('asks it for a deck, waits for it, and shows what came', async () => {
     ankis.links = [ankiLink()];
-    await visit('/study/import?from=anki');
+    await visit('/srs/import?from=anki');
     expect(heading()).toBe('Your cards');
     expect(at('addon-ask').attributes('disabled')).toBeDefined();
     await ask();
@@ -814,7 +812,7 @@ describe('with their Anki connected', () => {
 
   test('they can change their mind, and what had arrived goes away', async () => {
     ankis.links = [ankiLink()];
-    await visit('/study/import?from=anki');
+    await visit('/srs/import?from=anki');
     await ask();
     await at('forget').trigger('click');
     await settle();
@@ -840,7 +838,7 @@ describe('with their Anki connected', () => {
   test('does not ask while nobody looks', async () => {
     const history = { decksQuery: 'deck:"Mining"', wordField: 'Expression', readingField: null, import: null };
     ankis.links = [ankiLink({ history })];
-    await visit('/study/import?from=anki');
+    await visit('/srs/import?from=anki');
     const hidden = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
     const asked = ankis.seen.length;
     await settle();
@@ -852,7 +850,7 @@ describe('with their Anki connected', () => {
 
   test('says it when it found nothing in those decks', async () => {
     ankis.links = [ankiLink()];
-    await visit('/study/import?from=anki');
+    await visit('/srs/import?from=anki');
     await ask();
     await (await openAnki([])).rest();
     await settle();

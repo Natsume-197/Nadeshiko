@@ -69,7 +69,7 @@ watch(
   (id) => {
     for (const part of [...main, known]) part.clear();
     if (id) loadAll();
-    else void router.replace(localePath('/study'));
+    else void router.replace(localePath('/srs'));
   },
 );
 
@@ -110,7 +110,7 @@ const isEmpty = computed(() => {
     <div v-else-if="isEmpty" class="stats__wait" data-testid="study-stats-empty">
       <h2>{{ t('study.stats.empty.title') }}</h2>
       <p>{{ t('study.stats.empty.about') }}</p>
-      <NuxtLink :to="localePath('/study')" class="nd-btn">{{ t('study.today.start') }}</NuxtLink>
+      <NuxtLink :to="localePath('/srs')" class="nd-btn">{{ t('study.today.start') }}</NuxtLink>
     </div>
 
     <template v-else>

@@ -46,7 +46,7 @@ export const answerListingQuery = ({ q, failed, deck, day }: AnswerListing): Loc
 
 /** The page of the history with some of it. */
 export const historyOf = (listing: Partial<AnswerListing>) => ({
-  path: '/study/history',
+  path: '/srs/history',
   query: answerListingQuery({ ...EVERY_ANSWER, ...listing }),
 });
 

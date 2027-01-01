@@ -102,7 +102,7 @@ const told = computed(() => {
       <progress v-if="isGoing" class="nd-progress in-step__share" :value="share" max="1" :aria-label="t('ankiDeck.keep.step')" data-testid="study-deck-keep-share" />
       <template v-else-if="why">
         <button type="button" class="nd-btn nd-study-btn" @click="isAsking = false">{{ t('study.close') }}</button>
-        <NuxtLink v-if="isAlone" :to="localePath('/study/settings#anki')" class="nd-btn-accent">{{ t('ankiDeck.alone.connect') }}</NuxtLink>
+        <NuxtLink v-if="isAlone" :to="localePath('/srs/settings#anki')" class="nd-btn-accent">{{ t('ankiDeck.alone.connect') }}</NuxtLink>
       </template>
       <template v-else>
         <button type="button" class="nd-btn nd-study-btn" data-testid="study-deck-keep-cancel" @click="isAsking = false">{{ t('study.edit.cancel') }}</button>

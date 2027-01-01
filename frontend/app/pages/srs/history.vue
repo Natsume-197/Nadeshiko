@@ -67,7 +67,7 @@ watch(
     clear();
     actions.forget();
     if (id) void begin();
-    else void router.replace(localePath('/study'));
+    else void router.replace(localePath('/srs'));
   },
 );
 
@@ -145,7 +145,7 @@ const isLost = computed(() => failed.value && !adding);
         <button v-if="isNarrowed" type="button" class="nd-btn nd-study-btn" @click="go(EVERY_ANSWER)">{{ t('study.answers.none.clear') }}</button>
         <template v-else>
           <p>{{ t('study.answers.empty.about') }}</p>
-          <NuxtLink :to="localePath('/study')" class="nd-btn nd-study-btn">{{ t('study.today.start') }}</NuxtLink>
+          <NuxtLink :to="localePath('/srs')" class="nd-btn nd-study-btn">{{ t('study.today.start') }}</NuxtLink>
         </template>
       </div>
       <template v-else>

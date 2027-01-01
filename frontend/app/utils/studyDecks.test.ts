@@ -65,10 +65,10 @@ test('of a source, what is known and what is to go', () => {
   expect(toGo(words)).toBe(1_808);
   expect(shareDone(words)).toBeCloseTo(0.4188, 3);
   expect(shareDone({ ...words, total: 0 })).toBe(0);
-  expect(wordsPath(studySource({ id: 4 }))).toBe('/study/cards?source=4');
+  expect(wordsPath(studySource({ id: 4 }))).toBe('/srs/cards?source=4');
   // One with words that are known and no card yet has only the ones to come to show.
   const none = { all: 700, total: 700, known: 40, mature: 0, young: 0, left: 660, out: 0 };
-  expect(wordsPath(studySource({ id: 4, words: none }))).toBe('/study/cards?filter=next&source=4');
+  expect(wordsPath(studySource({ id: 4, words: none }))).toBe('/srs/cards?filter=next&source=4');
 });
 
 test('looks as in Anki while it has cards that came so, unless the reader wants ours', () => {

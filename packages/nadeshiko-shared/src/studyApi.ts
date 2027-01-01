@@ -675,8 +675,8 @@ export interface StudyGlance {
   /** Answers and new words, in Nadeshiko and in the deck of their Anki. */
   due: number;
   fresh: number;
-  /** A scene they studied lately. */
-  picture: string | null;
+  /** Words done on this study day, as the start page counts them. */
+  done: number;
 }
 
 export interface SavedAnswer {

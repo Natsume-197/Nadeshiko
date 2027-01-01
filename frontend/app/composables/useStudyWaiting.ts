@@ -55,8 +55,8 @@ export function useStudyWaiting() {
   }
 
   /** What the study area shows, for the header to say the same at once. */
-  function tell(now: Omit<StudyGlance, 'picture'> | null): void {
-    waiting.value = now && { picture: null, ...waiting.value, ...now };
+  function tell(now: StudyGlance | null): void {
+    waiting.value = now;
   }
 
   return { waiting, prepare, load, tell };

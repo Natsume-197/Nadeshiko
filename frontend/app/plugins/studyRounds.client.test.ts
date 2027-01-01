@@ -9,7 +9,7 @@ vi.mock('~/utils/toast', () => ({ useToastInfo: (text: string) => toast(text) })
 vi.mock('~/utils/reportError', () => ({ reportError: vi.fn() }));
 
 const account = { isLoggedIn: true, userId: '7' };
-const router = { currentRoute: { value: { path: '/en/study' } }, push: vi.fn() };
+const router = { currentRoute: { value: { path: '/en/srs' } }, push: vi.fn() };
 vi.stubGlobal('defineNuxtPlugin', (plugin: unknown) => plugin);
 vi.stubGlobal('useRouter', () => router);
 vi.stubGlobal('userStore', () => account);
@@ -56,7 +56,7 @@ beforeEach(async () => {
   toast.mockReset();
   notices.length = 0;
   router.push.mockReset();
-  router.currentRoute.value.path = '/en/study';
+  router.currentRoute.value.path = '/en/srs';
   Notice.permission = 'default';
   look = 'visible';
   left = 40;
@@ -71,7 +71,7 @@ test('whoever looks at the page is told there, once, and not in the middle of a 
   expect(toast).not.toHaveBeenCalled();
   await pass(MINUTE);
   expect(toast).toHaveBeenCalledExactlyOnceWith('study.rounds.opened 2,2. study.rounds.waiting 40');
-  router.currentRoute.value.path = '/en/study/review';
+  router.currentRoute.value.path = '/en/srs/learn';
   await pass(3 * MINUTE);
   expect(toast).toHaveBeenCalledOnce();
 });
@@ -89,7 +89,7 @@ test('away from the page, the browser tells whoever asked for it, and takes them
   await pass(MINUTE);
   expect(notices.map(({ title }) => title)).toEqual(['study.rounds.opened 2,2']);
   notices[0]?.onclick?.();
-  expect(router.push).toHaveBeenCalledExactlyOnceWith('/en/study/review');
+  expect(router.push).toHaveBeenCalledExactlyOnceWith('/en/srs/learn');
   await setNotices(false);
   expect(wantsNotices()).toBe(false);
 });

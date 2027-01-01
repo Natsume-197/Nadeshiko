@@ -135,7 +135,7 @@ const handleGlobalKeydown = (event: KeyboardEvent) => {
 };
 
 /** Pages with something to play, and the ones that their results lead to. */
-const PLAYING_PATHS = ['/search', '/sentence', '/study/listen'];
+const PLAYING_PATHS = ['/search', '/sentence', '/srs/listen'];
 
 watch(
   () => route.path,

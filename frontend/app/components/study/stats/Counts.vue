@@ -27,7 +27,7 @@ const kinds = computed(() => {
       ...KINDS[kind],
       count,
       percent: formatPercent(Math.round(share * 1000) / 1000),
-      to: filter && localePath({ path: '/study/cards', query: { filter, ...(props.deck === null ? {} : { deck: props.deck }) } }),
+      to: filter && localePath({ path: '/srs/cards', query: { filter, ...(props.deck === null ? {} : { deck: props.deck }) } }),
       /** Its part of the ring, in hundredths, with a gap after it unless it is all of it. */
       part: share === 1 ? 100 : Math.max(0.25, share * 100 - 0.4),
       before,

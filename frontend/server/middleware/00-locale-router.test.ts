@@ -53,11 +53,11 @@ describe('locale router', () => {
     expect(visit('/auth/callback?code=123')).toEqual({ location: '/en/auth/callback?code=123', status: 301 });
   });
 
-  test.each(['', '/review', '/cards', '/stats', '/settings', '/import'])(
-    'a bare /study%s goes to the study area in the language the reader chose',
+  test.each(['', '/learn', '/cards', '/stats', '/settings', '/import'])(
+    'a bare /srs%s goes to the study area in the language the reader chose',
     (page) => {
-      expect(visit(`/study${page}`, { 'nd-locale-preference': 'ja' })).toEqual({
-        location: `/ja/study${page}`,
+      expect(visit(`/srs${page}`, { 'nd-locale-preference': 'ja' })).toEqual({
+        location: `/ja/srs${page}`,
         status: 302,
       });
     },

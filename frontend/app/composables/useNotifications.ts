@@ -114,7 +114,7 @@ export function notificationTarget(entry: NotificationEntry): string | null {
   if (isOfficialEntry(entry)) return null;
   if (entry.kind === 'report-resolved') return null;
   if (entry.kind === 'request-update') return entry.payload.path ?? '/requests';
-  if (entry.kind === 'study-reminder') return '/study/review';
+  if (entry.kind === 'study-reminder') return '/srs/learn';
   const words = entry.payload.words ?? [];
   if (words.length === 1 && words[0]) return wordPath(words[0]);
   return null;

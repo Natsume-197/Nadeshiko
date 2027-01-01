@@ -38,7 +38,7 @@ vi.stubGlobal('usePhone', () => ref(false));
 vi.stubGlobal('usePostHog', () => undefined);
 const push = vi.fn();
 vi.stubGlobal('useRouter', () => ({ push }));
-const route = reactive({ path: '/study' });
+const route = reactive({ path: '/srs' });
 vi.stubGlobal('useRoute', () => route);
 const door = { isSynced: ref(true) };
 vi.stubGlobal('useAnkiDoor', () => door);
@@ -172,7 +172,7 @@ beforeEach(() => {
   isLinked.value = true;
   options.value.words = true;
   overview.value = { enabled: true, ankiConfig: { decks_query: 'deck:Mining' }, frequencyBootstrapRank: null };
-  route.path = '/study';
+  route.path = '/srs';
   study.settings.value = settings();
   study.summary.value = summary({ known: 812, cards: 150, decks: [studyDeck()] });
   ideas.value = [BOCCHI, DEATH_NOTE, SUZUME];
@@ -437,7 +437,7 @@ describe('a new deck', () => {
     expect(isOpen()).toBe(false);
     expect(said).toEqual([['Thrillers is ready', 'Study now']]);
     run?.();
-    expect(push).toHaveBeenCalledWith('/study/review?deck=9');
+    expect(push).toHaveBeenCalledWith('/srs/learn?deck=9');
     // It opens on the start page, and the others close.
     expect(JSON.parse(localStorage.getItem('nd-study-open') ?? '')).toEqual([9]);
   });
@@ -736,7 +736,7 @@ describe('with Anki', () => {
     const input = it.at('study-new-file');
     Object.defineProperty(input.element, 'files', { value: [file] });
     await input.trigger('change');
-    expect(push).toHaveBeenCalledWith('/study/import?from=anki');
+    expect(push).toHaveBeenCalledWith('/srs/import?from=anki');
     expect(takeImport()).toBe(file);
     // It is taken once.
     expect(takeImport()).toBeNull();

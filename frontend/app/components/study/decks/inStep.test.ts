@@ -262,7 +262,7 @@ describe('what cannot be only here', () => {
     const { at, about, leave } = await show({ whole: false });
     expect(about()).toBe(t('alone.title'));
     await leave();
-    expect(at('keep-window').get('a').attributes('href')).toBe('/study/settings#anki');
+    expect(at('keep-window').get('a').attributes('href')).toBe('/srs/settings#anki');
   });
 
   test('is one that has no cards here yet', async () => {

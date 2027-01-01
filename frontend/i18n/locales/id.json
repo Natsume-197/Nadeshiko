@@ -43,7 +43,7 @@
     },
     "deck": {
       "title": "Begini ulasanmu nanti",
-      "subtitle": "Dari jawabanmu, kami susun dek pertamamu. Kamu bisa mengubahnya kapan saja di Tinjau.",
+      "subtitle": "Dari jawabanmu, kami susun dek pertamamu. Kamu bisa mengubahnya kapan saja di Belajar.",
       "yourDeck": "Dekmu",
       "sources": "Asal kata-katanya",
       "show": "Kata-katanya, dari yang paling sering diucapkan",
@@ -239,7 +239,7 @@
       "dictionaries": "Kamus",
       "reader": "Pembaca buku",
       "readerShort": "Pembaca",
-      "study": "Tinjau"
+      "study": "Belajar"
     },
     "menu": {
       "content": "Konten",
@@ -249,7 +249,7 @@
       "library": "Koleksi",
       "anki": "Anki",
       "explore": "Jelajahi",
-      "learn": "Belajar"
+      "learn": "Level JLPT"
     },
     "descriptions": {
       "collections": "Atur kalimat tersimpan",
@@ -1414,7 +1414,7 @@
       "reportsTitle": "Resolved reports",
       "reportsDescription": "When subtitle or sentence reports you submitted are fixed.",
       "studyTitle": "Pengingat tinjauan",
-      "studyDescription": "Sekali sehari, kalau kamu mengaktifkannya di pengaturan Tinjau."
+      "studyDescription": "Sekali sehari, kalau kamu mengaktifkannya di pengaturan Belajar."
     },
     "dictionaries": {
       "title": "Kamus Kustom",
@@ -3229,7 +3229,7 @@
       "community": "Komunitas",
       "lifecycle": "Siklus hidup",
       "transactional": "Transaksional",
-      "study": "Tinjau"
+      "study": "Belajar"
     }
   },
   "adminWords": {
@@ -3643,7 +3643,7 @@
       "button": "Delete all",
       "dangerZone": "Danger zone",
       "desc": "Deletes all imported sources, manual marks, word set subscriptions, and frequency baseline.",
-      "studyStays": "Kata yang kamu pelajari di Tinjau tetap ada karena kartunya tetap ada."
+      "studyStays": "Kata yang kamu pelajari di Belajar tetap ada karena kartunya tetap ada."
     },
     "confirmReset": "Delete all your vocabulary data on Nadeshiko? This cannot be undone.",
     "importSummaryJiten": "Imported {matched} words from Jiten.",
@@ -4512,7 +4512,7 @@
         "customAbout": "Tempel atau ketik kanji apa saja yang diinginkan"
       }
     },
-    "title": "Tinjau",
+    "title": "Belajar",
     "loading": "Memuat",
     "close": "Tutup",
     "minutes": "{count} mnt",
@@ -4824,7 +4824,7 @@
       "neverShown": "Tidak pernah"
     },
     "add": {
-      "added": "{word} sekarang ada di Tinjau · {deck} | {count} kata sekarang ada di Tinjau · {deck}",
+      "added": "{word} sekarang ada di Belajar · {deck} | {count} kata sekarang ada di Belajar · {deck}",
       "already": "{word} sudah ada di tinjauanmu | {count} kata ini sudah ada di tinjauanmu",
       "removed": "{word} tidak lagi ada di tinjauanmu",
       "fromScene": "Pelajari satu kata",
@@ -4981,7 +4981,7 @@
         "title": "Kamu belum punya kartu",
         "about": "Tinjau sebuah kata atau simpan dari sebuah kalimat, dan kartunya akan ada di sini",
         "lists": "Lihat dekmu",
-        "here": "Di sini muncul kata yang kamu pelajari di Tinjau.",
+        "here": "Di sini muncul kata yang kamu pelajari di Belajar.",
         "known": {
           "anki": "Kata yang sudah kamu kuasai lewat Anki ada di {vocabulary}. | {count} kata yang sudah kamu kuasai lewat Anki ada di {vocabulary}.",
           "ankiAndMore": "Kata yang sudah kamu kuasai lewat Anki dan sumber lain ada di {vocabulary}. | {count} kata yang sudah kamu kuasai lewat Anki dan sumber lain ada di {vocabulary}.",
@@ -5214,7 +5214,7 @@
         "jiten2": "Pilih “Complete Backup”, centang “Include word readings”, lalu tekan “Export Complete Vocabulary”.",
         "jpdb1": "Di jpdb, buka Settings.",
         "jpdb2": "Di dekat akhir halaman, tekan “Export vocabulary reviews (.json)”.",
-        "nadeshiko1": "Di Nadeshiko, buka Tinjau → Setelan dan cari “Datamu”.",
+        "nadeshiko1": "Di Nadeshiko, buka Belajar → Setelan dan cari “Datamu”.",
         "nadeshiko2": "Di sebelah “Cadangan”, tekan Unduh.",
         "last": "Simpan filenya lalu pilih di sini.",
         "jpdbNote": "File itu tidak berisi kata yang kamu tandai “never forget” maupun daftar hitammu. File itu juga tidak menyebut kapan tiap kata muncul lagi: kami menghitungnya dari tinjauanmu."
@@ -5501,7 +5501,7 @@
       "moveTo": "Pindahkan ke",
       "moveToAbout": "Tanggalnya tetap",
       "stop": "Berhenti mempelajarinya",
-      "stopAbout": "Dek lain bisa mengajarkannya lagi",
+      "stopAbout": "Kata itu dilupakan dan mulai dari awal jika ada di dek lain. Yang sudah kamu kuasai tetap dianggap dikuasai.",
       "forget": "Hapus juga riwayatnya",
       "forgetAbout": "Tinjauannya hilang dari kalender dan statistikmu",
       "didDelete": "{name} dihapus"

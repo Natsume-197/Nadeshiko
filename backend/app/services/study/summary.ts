@@ -1,14 +1,10 @@
 import type { DataSource } from 'typeorm';
-import { logger } from '@config/log';
 import { estimateMinutes, type StudyPace, USUAL_PACE } from '@brigadasos/nadeshiko-shared/studyPace';
 import type { DeckNumbers, StudyDeck, StudySummary } from '@brigadasos/nadeshiko-shared/studyApi';
-import { Cache, createCacheNamespace } from '@lib/cache';
-import { getSegmentImageUrl } from '@lib/utils/storage';
 import { deckDone } from '@app/services/anki/deck/history';
 import { hasPlus } from '@app/services/vocabulary/quota';
 import { countInDecks } from './browse';
-import { pickScenes } from './scenes';
-import { sceneReader, type StudyReader, vocabularyOf } from './session';
+import { type StudyReader, vocabularyOf } from './session';
 import { todayOf, type StudySettings, dayOf, startOfDay } from './settings';
 import { byDeck, loadDecks } from './decks';
 import { loadSupply, newWordsOfEach, newWordsOn, newWordsToday } from './newWords';
@@ -96,91 +92,6 @@ async function hasPile(db: DataSource, userId: number, day: Day): Promise<boolea
   return today > 2 * ((await usualDay(db, userId, day.settings)) ?? 0);
 }
 
-/** How many of the latest answers the scene is looked for in. */
-const SCENE_ANSWERS = 200;
-
-/** The picture of the first of these scenes that anybody can have on their screen. */
-async function pictureToShow(db: DataSource, segmentIds: readonly number[]): Promise<string | null> {
-  if (segmentIds.length === 0) return null;
-  const [scene]: Array<Parameters<typeof getSegmentImageUrl>[0]> = await db.query(
-    `SELECT s.episode, s.media_id AS "mediaId", s.storage, s.hashed_id AS "hashedId",
-            s.storage_base_path AS "storageBasePath"
-       FROM "Segment" s JOIN "Media" m ON m.id = s.media_id
-      WHERE s.id = ANY($1::int[]) AND s.status = 'ACTIVE' AND s.content_rating = 'SAFE'
-        AND m.category IN ('ANIME', 'JDRAMA')
-      ORDER BY array_position($1::int[], s.id) LIMIT 1`,
-    [segmentIds],
-  );
-  return scene ? getSegmentImageUrl(scene) : null;
-}
-
-/** Of the last scene they studied. */
-async function latestPicture(db: DataSource, userId: number): Promise<string | null> {
-  const seen: Array<{ id: number }> = await db.query(
-    `SELECT segment_id AS id FROM (SELECT segment_id, reviewed_at FROM "StudyReview"
-              WHERE user_id = $1 ORDER BY reviewed_at DESC LIMIT ${SCENE_ANSWERS}) latest
-      WHERE segment_id IS NOT NULL ORDER BY reviewed_at DESC`,
-    [userId],
-  );
-  return pictureToShow(
-    db,
-    seen.map(({ id }) => id),
-  );
-}
-
-const FIRST_PICTURES = createCacheNamespace('studyFirstPictures', 1_000);
-const FIRST_PICTURE_MS = 3_600_000;
-/** Words to look for a scene of: some have none. */
-const FIRST_SCENE_WORDS = 5;
-
-/** For who has not studied any scene here yet: one of the words they studied last in another app, saved, or will meet
- * first. */
-async function firstPicture(db: DataSource, reader: StudyReader, next: readonly number[]): Promise<string | null> {
-  const cards: Array<{ word_id: number }> = await db.query(
-    `SELECT word_id FROM "StudyCard" WHERE user_id = $1 AND kind = 0 AND removed_at IS NULL
-      ORDER BY last_review_at DESC NULLS LAST, id LIMIT ${FIRST_SCENE_WORDS}`,
-    [reader.id],
-  );
-  const words =
-    cards.length > 0 ? cards.map((card) => card.word_id) : next.filter((id) => id > 0).slice(0, FIRST_SCENE_WORDS);
-  if (words.length === 0) return null;
-  try {
-    const { picture } = await Cache.getOrCompute(
-      FIRST_PICTURES,
-      `${reader.id}:${words}`,
-      FIRST_PICTURE_MS,
-      async () => {
-        const requests = words.map((wordId) => ({ key: String(wordId), wordId, seed: wordId, count: 3 }));
-        const found = await pickScenes(db, requests, await sceneReader(db, reader));
-        const scenes = words.flatMap((wordId) => found.get(String(wordId)) ?? []);
-        const ids: Array<{ id: number }> = await db.query(
-          `SELECT s.id FROM unnest($1::varchar[]) WITH ORDINALITY AS o(public_id, place)
-           JOIN "Segment" s ON s.public_id = o.public_id ORDER BY o.place`,
-          [scenes.map(({ segment }) => segment.publicId)],
-        );
-        // None is an answer to keep too.
-        const chosen = ids.map(({ id }) => id);
-        return { picture: await pictureToShow(db, chosen) };
-      },
-    );
-    return picture;
-  } catch (error) {
-    // The page is as useful without a picture.
-    logger.warn({ err: error }, 'Could not find a picture for the home page');
-    return null;
-  }
-}
-
-/** Of the last scene they studied, or of one that fits for who has not studied any here. */
-export async function pictureFor(
-  db: DataSource,
-  reader: StudyReader,
-  { from: { words, next } }: Pick<StudyWaiting, 'from'>,
-): Promise<string | null> {
-  const coming = [...words, ...next].map(({ wordId }) => wordId);
-  return (await latestPicture(db, reader.id)) ?? firstPicture(db, reader, coming);
-}
-
 /** What each deck does when no catch-up is going on. */
 const withoutCatchUp = ({ settings, decks }: Pick<Day, 'settings' | 'decks'>) =>
   byDeck({ ...settings, options: { ...settings.options, catchUp: null } }, decks);
@@ -242,11 +153,9 @@ async function whatWaits(db: DataSource, reader: StudyReader, settings: StudySet
     nextDueAt: counts.due > 0 ? null : (all?.next?.getTime() ?? null),
     cards: all?.cards ?? 0,
     /** What it all comes from, for whoever says more of it. */
-    from: { vocabulary, day, pace, words, each, next, supply },
+    from: { vocabulary, day, pace, each, next, supply },
   };
 }
-
-type StudyWaiting = Awaited<ReturnType<typeof whatWaits>>;
 
 /** The part of the start page that says what waits, for whoever shows only that. */
 export const studyWaiting = whatWaits;
@@ -264,6 +173,36 @@ function numbersOf(
   return { fresh, learning, due, minutes: estimateMinutes(pace, learning + due, fresh) };
 }
 
+/** What was done on a study day, here or in another app, and in the decks of their Anki. `ankiSince`: the days
+ * with answers in those. */
+export async function studyDone(
+  db: DataSource,
+  userId: number,
+  settings: StudySettings,
+  day: number,
+): Promise<{ today: StudySummary['today']; ankiSince: number[] }> {
+  const [inAnki, [here]] = await Promise.all([
+    deckDone(db, userId, settings),
+    db.query(
+      `SELECT count(*)::int AS answers, count(DISTINCT c.word_id) FILTER (WHERE c.word_id > 0)::int AS words,
+              (COALESCE(sum(r.duration_ms), 0) / 1000.0)::float8 AS seconds
+         FROM "StudyReview" r JOIN "StudyCard" c ON c.id = r.card_id
+        WHERE r.user_id = $1 AND r.reviewed_at >= $2 AND r.undone_at IS NULL AND r.forgotten_at IS NULL AND r.rating > 0
+          AND NOT ${COUNTED_IN_ANKI}`,
+      [userId, startOfDay(settings, day)],
+    ) as Promise<Array<StudySummary['today']>>,
+  ]);
+  const there = inAnki.find((done) => done.day === day);
+  return {
+    today: {
+      answers: (here?.answers ?? 0) + (there?.answers ?? 0),
+      words: (here?.words ?? 0) + (there?.words ?? 0),
+      seconds: Math.round((here?.seconds ?? 0) + (there?.minutes ?? 0) * 60),
+    },
+    ankiSince: inAnki.filter(({ answers }) => answers > 0).map((done) => done.day),
+  };
+}
+
 export async function studySummary(
   db: DataSource,
   reader: StudyReader,
@@ -271,23 +210,12 @@ export async function studySummary(
 ): Promise<StudySummary> {
   const { from, ...waits } = await whatWaits(db, reader, settings);
   const { vocabulary, day, pace, each, next, supply } = from;
-  const [plus, sources, cards, withLooks, inAnki, [today], [first]] = await Promise.all([
+  const [plus, sources, cards, withLooks, done, [first]] = await Promise.all([
     hasPlus(reader),
     describeSources(db, reader, vocabulary),
     countInDecks(db, reader.id, settings),
     decksWithLooks(db, reader.id),
-    deckDone(db, reader.id, settings).then((days) => ({
-      today: days.find((done) => done.day === waits.day),
-      since: days.filter(({ answers }) => answers > 0).map((done) => done.day),
-    })),
-    db.query(
-      `SELECT count(*)::int AS answers, count(DISTINCT c.word_id) FILTER (WHERE c.word_id > 0)::int AS words,
-              (COALESCE(sum(r.duration_ms), 0) / 1000.0)::float8 AS seconds
-         FROM "StudyReview" r JOIN "StudyCard" c ON c.id = r.card_id
-        WHERE r.user_id = $1 AND r.reviewed_at >= $2 AND r.undone_at IS NULL AND r.forgotten_at IS NULL AND r.rating > 0
-          AND NOT ${COUNTED_IN_ANKI}`,
-      [reader.id, startOfDay(settings, waits.day)],
-    ) as Promise<Array<StudySummary['today']>>,
+    studyDone(db, reader.id, settings, waits.day),
     db.query(
       `SELECT reviewed_at AS at FROM "StudyReview" WHERE user_id = $1 AND undone_at IS NULL AND forgotten_at IS NULL
           AND rating > 0 ORDER BY reviewed_at LIMIT 1`,
@@ -331,7 +259,7 @@ export async function studySummary(
     const inEach = [...each].reduce((sum, [id, words]) => sum + Math.min(words, newToday(usual, id)), 0);
     return Math.max(0, waits.counts.newLeft - Math.min(inEach, newLeftToday(usual)));
   };
-  const begun = [...inAnki.since, ...(first ? [dayOf(settings, first.at.getTime())] : [])];
+  const begun = [...done.ankiSince, ...(first ? [dayOf(settings, first.at.getTime())] : [])];
   return {
     ...waits,
     plus,
@@ -341,11 +269,7 @@ export async function studySummary(
     more: decks.some(({ more }) => more),
     newWait: newWait(),
     extraLeft: extraLeft(),
-    today: {
-      answers: (today?.answers ?? 0) + (inAnki.today?.answers ?? 0),
-      words: (today?.words ?? 0) + (inAnki.today?.words ?? 0),
-      seconds: Math.round((today?.seconds ?? 0) + (inAnki.today?.minutes ?? 0) * 60),
-    },
+    today: done.today,
     known: vocabulary.knownSet.size,
     since: begun.length > 0 ? Math.min(waits.day, ...begun) : null,
   };

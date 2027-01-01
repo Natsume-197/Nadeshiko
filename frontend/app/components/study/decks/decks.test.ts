@@ -185,7 +185,7 @@ describe('the table', () => {
     expect(list.get('.source__facts').text()).toBe('Word list313 of 700 words0%');
     // Without young ones they are not said, nor the ones known without a card.
     expect(list.get('.source__counts').text()).toBe('0 mature313 to go');
-    expect(list.get('.source__name a').attributes('href')).toBe('/study/cards?filter=next&source=22');
+    expect(list.get('.source__name a').attributes('href')).toBe('/srs/cards?filter=next&source=22');
   });
 
   test('a course of kana counts its kana, not its words', () => {
@@ -350,7 +350,7 @@ describe('the table', () => {
     known.value = { names: [] };
     await nextTick();
     expect(at(page, 'anki-deck-resume').exists()).toBe(false);
-    expect(at(page, 'anki-deck-connect').attributes('href')).toBe('/study/settings#anki');
+    expect(at(page, 'anki-deck-connect').attributes('href')).toBe('/srs/settings#anki');
   });
 
   test.each(['fsrs', 'filtered', 'big', 'missing', 'inside'] as const)(

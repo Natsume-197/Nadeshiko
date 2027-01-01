@@ -67,7 +67,7 @@ export function useOfflineStudy() {
       await describe(next);
     }
     await keepLook(id);
-    await keepOfflinePage(localePath('/study'));
+    await keepOfflinePage(localePath('/srs'));
     status.value = 'ready';
   }
 
