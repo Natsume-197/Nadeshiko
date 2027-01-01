@@ -1,10 +1,18 @@
+import { createHash } from 'node:crypto';
 import type { DataSource } from 'typeorm';
 import { logger } from '@config/log';
 import { pendingSentences, storeSentences, type WordsOfPass } from '@app/services/study/showSentences';
 import { countTitleKanji } from './countTitleKanji';
 import { episodeWords, topWordIds, type EpisodeWords } from './episodePrep';
 import { grammarCounts } from './grammarCounts';
-import { episodeMinutes, loadEpisodeTimeline, loadTitleCorpus, titleInsights, type TitleCorpus } from './titleInsights';
+import {
+  episodeMinutes,
+  forgetTitleFigures,
+  loadEpisodeTimeline,
+  loadTitleCorpus,
+  titleInsights,
+  type TitleCorpus,
+} from './titleInsights';
 import { titleWords, type TitleWords } from './titleWords';
 
 /**
@@ -14,7 +22,8 @@ import { titleWords, type TitleWords } from './titleWords';
  * - `data:sync` fills the title-wide figures of titles that have none or out-of-date ones (`title_figures`);
  * - the `jobs` role rebuilds a title's rows after its sentences are indexed, and every title nightly;
  * - a visit that finds an out-of-date row serves it and asks for a rebuild; a visit that finds none builds it once
- *   and stores it. Per-episode rows only exist for episodes someone opened, so they are only ever built that way.
+ *   and stores it. Per-episode rows only exist for episodes someone opened, so they are only ever built that way;
+ * - a pass over many titles leaves the episode rows that would come out the same (`source_hash`).
  */
 
 /** The figures stored per title (`part` is empty) or per episode (`part` names the episode, and the language). */
@@ -22,7 +31,8 @@ export interface StoredFigureKind<T> {
   kind: string;
   /** Bump when `build` changes what it answers, so every stored row is built again. */
   version: number;
-  /** What else the figures are built from; a row built against another key is out of date. */
+  /** What else the figures are built from; a row built against another key is out of date. What a per-episode kind reads
+   * of the sentences has to be in the hash of `loadTitleCorpus`, or a pass leaves its rows as they were. */
   inputs: (ds: DataSource) => Promise<string>;
   /** The figures, or null when there is nothing to show (no such episode, or an incomplete answer). `corpus` reads the
    * sentences of the title. */
@@ -151,13 +161,15 @@ export async function readStoredFigures<T>(
   return { data: row.data, current: row.figures_key === (await keyOf(ds, def)) };
 }
 
-/** Build one row and store it; a row with nothing to show is removed. A title deleted meanwhile is skipped. */
+/** Build one row and store it; a row with nothing to show is removed. A title deleted meanwhile is skipped. `source` is
+ * the hash of the sentences it is built from, read before it. */
 export async function storeFigures<T>(
   ds: DataSource,
   def: StoredFigureKind<T>,
   mediaId: number,
   part = '',
   corpus: () => Promise<TitleCorpus> = () => loadTitleCorpus(mediaId),
+  source: string | null = null,
 ): Promise<T | null> {
   const key = await keyOf(ds, def);
   const data = await def.build(ds, mediaId, part, corpus);
@@ -170,46 +182,58 @@ export async function storeFigures<T>(
     return null;
   }
   await ds.query(
-    `INSERT INTO "MediaStoredFigures" (media_id, kind, part, data, figures_key, computed_at)
-     SELECT $1, $2, $3, $4::jsonb, $5, now() WHERE EXISTS (SELECT 1 FROM "Media" WHERE id = $1)
+    `INSERT INTO "MediaStoredFigures" (media_id, kind, part, data, figures_key, source_hash, computed_at)
+     SELECT $1, $2, $3, $4::jsonb, $5, $6, now() WHERE EXISTS (SELECT 1 FROM "Media" WHERE id = $1)
      ON CONFLICT (media_id, kind, part) DO UPDATE
-       SET data = excluded.data, figures_key = excluded.figures_key, computed_at = excluded.computed_at`,
-    [mediaId, def.kind, part, JSON.stringify(data), key],
+       SET data = excluded.data, figures_key = excluded.figures_key, source_hash = excluded.source_hash,
+           computed_at = excluded.computed_at`,
+    [mediaId, def.kind, part, JSON.stringify(data), key, source],
   );
   return data;
 }
 
 /**
  * Rebuild a title's stored figures: the title-wide ones, every episode row someone already opened, and its packed
- * sentences (`showSentences.ts`). A row that fails is logged and left as it was; the count of failures is returned.
+ * sentences (`showSentences.ts`). In a `pass`, an episode row built from the same sentences, dictionary and frequency
+ * list is left as it is (`kept`): from one night to the next nearly all are, and they are most of the work. All the
+ * episodes of a title go together, because the words of one say in which others they are heard. A row that fails is
+ * logged and left as it was; the count of failures is returned.
  */
 export async function refreshStoredFigures(
   ds: DataSource,
   mediaId: number,
   pass?: WordsOfPass,
-): Promise<{ failed: number }> {
-  const rows: Array<{ kind: string; part: string }> = await ds.query(
-    'SELECT kind, part FROM "MediaStoredFigures" WHERE media_id = $1 AND part <> \'\'',
+): Promise<{ failed: number; kept: number }> {
+  const rows: Array<{ kind: string; part: string; figures_key: string; source_hash: string | null }> = await ds.query(
+    'SELECT kind, part, figures_key, source_hash FROM "MediaStoredFigures" WHERE media_id = $1 AND part <> \'\'',
     [mediaId],
   );
-  const work: Array<[StoredFigureKind<unknown>, string]> = [
-    ...TITLE_KINDS.map((def): [StoredFigureKind<unknown>, string] => [def, '']),
-    ...rows.flatMap((row): Array<[StoredFigureKind<unknown>, string]> => {
-      const def = EPISODE_KINDS.find((candidate) => candidate.kind === row.kind);
-      return def ? [[def, row.part]] : [];
-    }),
-  ];
   let failed = 0;
-  // The sentences of a title are read once for all that is made of them.
-  let read: Promise<TitleCorpus> | undefined;
-  const corpus = () => (read ??= loadTitleCorpus(mediaId));
-  for (const [def, part] of work) {
+  let kept = 0;
+  const store = async (def: StoredFigureKind<unknown>, part: string, source: string | null) => {
     try {
-      await storeFigures(ds, def, mediaId, part, corpus);
+      await storeFigures(ds, def, mediaId, part, corpus, source);
     } catch (error) {
       failed++;
       logger.warn({ err: error, mediaId, kind: def.kind, part }, 'Could not refresh stored figures');
     }
+  };
+  // This process does not hear of what the web indexes: what it holds of the title may be from before.
+  forgetTitleFigures(mediaId);
+  // The sentences of a title are read once for all that is made of them.
+  const hash = createHash('md5');
+  let read: Promise<TitleCorpus> | undefined;
+  const corpus = () => (read ??= loadTitleCorpus(mediaId, hash));
+  for (const def of TITLE_KINDS) await store(def, '', null);
+  const source = await corpus().then(
+    () => hash.digest('hex'),
+    () => null,
+  );
+  for (const row of rows) {
+    const def = EPISODE_KINDS.find((candidate) => candidate.kind === row.kind);
+    if (!def) continue;
+    if (pass && source !== null && row.source_hash === source && row.figures_key === (await keyOf(ds, def))) kept++;
+    else await store(def, row.part, source);
   }
   try {
     await storeSentences(ds, mediaId, await corpus(), pass);
@@ -217,7 +241,7 @@ export async function refreshStoredFigures(
     failed++;
     logger.warn({ err: error, mediaId }, 'Could not store the sentences of a title');
   }
-  return { failed };
+  return { failed, kept };
 }
 
 /** Titles missing a current title-wide row of any kind, or their packed sentences. */
@@ -242,7 +266,7 @@ const PASS_PAUSE_MS = 200;
 export async function refreshAllStoredFigures(
   ds: DataSource,
   { onlyPending = false, pauseMs = PASS_PAUSE_MS }: { onlyPending?: boolean; pauseMs?: number } = {},
-): Promise<{ refreshed: number; failed: number }> {
+): Promise<{ refreshed: number; failed: number; kept: number }> {
   const ids = onlyPending
     ? await pendingStoredFigures(ds)
     : ((await ds.query('SELECT id FROM "Media" ORDER BY id')) as Array<{ id: number }>).map((row) => Number(row.id));
@@ -250,13 +274,15 @@ export async function refreshAllStoredFigures(
   const pass: WordsOfPass = { key: '', known: new Map() };
   let refreshed = 0;
   let failed = 0;
+  let kept = 0;
   for (const [index, mediaId] of ids.entries()) {
     if (index > 0 && pauseMs > 0) await new Promise((resolve) => setTimeout(resolve, pauseMs));
     const result = await refreshStoredFigures(ds, mediaId, pass);
+    kept += result.kept;
     if (result.failed > 0) failed++;
     else refreshed++;
   }
-  return { refreshed, failed };
+  return { refreshed, failed, kept };
 }
 
 /**

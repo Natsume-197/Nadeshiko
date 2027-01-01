@@ -1,3 +1,4 @@
+import type { Hash } from 'node:crypto';
 import { client, INDEX_NAME } from '@config/elasticsearch';
 import { AppDataSource } from '@config/database';
 import { computeEpisodeImpact, type EpisodeSentenceInput } from './episodeImpact';
@@ -245,7 +246,15 @@ export function readerInsights(corpus: TitleCorpus, known: ReadonlySet<number>, 
   };
 }
 
-export async function loadTitleCorpus(mediaId: number): Promise<TitleCorpus> {
+/** What `loadTitleCorpus` reads of a sentence, and what it adds for a `hash`. */
+const CORPUS_FIELDS = ['episode', 'wordIds', 'difficulty', 'characterCount'];
+const HASHED_FIELDS = ['episode', 'publicId', 'startTimeMs', 'endTimeMs', 'characterCount', 'contentRating', 'wordIds'];
+
+/**
+ * A title's sentences, read from the index. With a `hash`, everything that an episode's stored figures are built from
+ * goes into it too: two readings of a title with the same hash make the same figures (`storedFigures.ts`).
+ */
+export async function loadTitleCorpus(mediaId: number, hash?: Hash): Promise<TitleCorpus> {
   const ranks: { word_id: number; rank: number }[] = await AppDataSource.query(
     'SELECT word_id, rank FROM dict.frequency WHERE rank <= 20000',
   );
@@ -256,7 +265,7 @@ export async function loadTitleCorpus(mediaId: number): Promise<TitleCorpus> {
     size: 2000,
     scroll: '30s',
     _source: false,
-    docvalue_fields: ['episode', 'wordIds', 'difficulty', 'characterCount'],
+    docvalue_fields: hash ? [...new Set([...CORPUS_FIELDS, ...HASHED_FIELDS])] : CORPUS_FIELDS,
     sort: [{ episode: 'asc' }, { startTimeMs: 'asc' }, { publicId: 'asc' }],
     query: {
       bool: {
@@ -278,17 +287,23 @@ export async function loadTitleCorpus(mediaId: number): Promise<TitleCorpus> {
         characterCount?: number[];
       };
       title.add(Number(fields.episode[0]), fields.wordIds ?? [], fields.difficulty?.[0], fields.characterCount?.[0]);
+      hash?.update(`${JSON.stringify(HASHED_FIELDS.map((field) => hit.fields?.[field] ?? null))}\n`);
     }
   }
-  // Unlike indexed vocabulary ids, spoken tokens include repetitions. Exclude unparsed lines from both sums.
-  const speeds: { episode: number; wpm: number }[] = await AppDataSource.query(
-    `SELECT episode, round(60000.0 * sum(jsonb_array_length(jsonb_path_query_array(tokens, '$[*] ? (@.kind != "symbol")')))
-     / sum(end_time_ms - start_time_ms))::int AS wpm
-     FROM "Segment" WHERE media_id = $1 AND status = 'ACTIVE' AND NOT recurring_repeat
-     AND tokens IS NOT NULL AND end_time_ms > start_time_ms GROUP BY episode`,
+  // Unlike indexed vocabulary ids, spoken tokens include repetitions. Exclude unparsed lines from both sums. OFFSET 0
+  // keeps the tokens of a sentence from being read again for each sum.
+  const speeds: { episode: number; wpm: number | null; parsed: number; spoken: number }[] = await AppDataSource.query(
+    `SELECT episode, count(words)::int AS parsed, coalesce(sum(words), 0)::int AS spoken,
+            round(60000.0 * sum(words) FILTER (WHERE lasts > 0)
+                  / sum(lasts) FILTER (WHERE lasts > 0 AND words IS NOT NULL))::int AS wpm
+       FROM (SELECT episode, end_time_ms - start_time_ms AS lasts,
+                    jsonb_array_length(jsonb_path_query_array(tokens, '$[*] ? (@.kind != "symbol")')) AS words
+               FROM "Segment" WHERE media_id = $1 AND status = 'ACTIVE' AND NOT recurring_repeat OFFSET 0) said
+      GROUP BY episode ORDER BY episode`,
     [mediaId],
   );
-  return title.build(new Map(speeds.map((row) => [row.episode, row.wpm])));
+  hash?.update(JSON.stringify(speeds.map(({ episode, parsed, spoken }) => [episode, parsed, spoken])));
+  return title.build(new Map(speeds.flatMap(({ episode, wpm }) => (wpm === null ? [] : [[episode, wpm] as const]))));
 }
 
 /** A title's figures that are the same for every reader, from the per-process cache; `load` builds them on a miss,
