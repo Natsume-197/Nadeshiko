@@ -749,6 +749,18 @@ describe('the windows', () => {
       expect(at(page, 'study-sample-front').find('img').attributes('src')).toBe('https://cdn.test/scene-1.webp');
     });
 
+    test('is one side at a time: the one that the page is about, or the one they press', async () => {
+      sample();
+      const { page, open } = render();
+      const inSight = () => at(page, 'study-sample').get('.is-on [data-testid]').attributes('data-testid');
+      await open('front');
+      expect(inSight()).toBe('study-sample-front');
+      await open('answer');
+      expect(inSight()).toBe('study-sample-answer');
+      await at(page, 'study-sample-side-front').setValue();
+      expect(inSight()).toBe('study-sample-front');
+    });
+
     test('is asked for once, whichever of the pages is first', async () => {
       sample();
       const { open, page } = render();
@@ -796,7 +808,7 @@ describe('the windows', () => {
       answers['GET sample'] = () => ({ card: null });
       const { page, open } = render();
       await open('front');
-      expect(at(page, 'study-sample').text()).toBe('FrontAnswer');
+      expect(at(page, 'study-sample').text()).toMatch(/^Front\s*Answer$/);
       expect(at(page, 'study-set-front').exists()).toBe(true);
     });
   });

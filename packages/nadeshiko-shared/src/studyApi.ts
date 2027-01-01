@@ -153,6 +153,8 @@ export interface StudyOptions {
   forecast: boolean;
   /** Other ways for the cards to be, for a deck to choose one. The usual one is what the settings above say. */
   profiles: CardProfile[];
+  /** They have done the first steps of the start page, or put them away. */
+  introduced: boolean;
 }
 
 /** What says how a card is: its design, what it shows, its scene and its sound. A profile has all of it. */

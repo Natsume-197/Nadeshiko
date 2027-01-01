@@ -40,6 +40,7 @@ import { useReviewKeys } from '~/composables/useReviewKeys';
 import { useSessionUndo } from '~/composables/useSessionUndo';
 import { useStudy } from '~/composables/useStudy';
 import { useStudyWaiting } from '~/composables/useStudyWaiting';
+import { useStudyChoices } from '~/composables/useStudyChoices';
 import { useStudyDecks } from '~/composables/useStudyDecks';
 import { useKnownRounds, useStudyRounds } from '~/composables/useStudyRounds';
 import { useStudySession } from '~/composables/useStudySession';
@@ -58,6 +59,12 @@ vi.mock('~/utils/reportError', () => ({ reportError: vi.fn() }));
 vi.mock('~/utils/studyOffline', async (original) => ({
   ...(await original<typeof import('~/utils/studyOffline')>()),
   keptFor: vi.fn(async () => null),
+}));
+const firstSteps = vi.hoisted(() => ({ shown: false }));
+vi.mock('~/utils/studyFirstSteps', () => ({
+  get FIRST_STEPS_SHOWN() {
+    return firstSteps.shown;
+  },
 }));
 vi.mock('~/stores/player', () => ({ usePlayerStore: () => ({ hidePlayer: vi.fn() }) }));
 
@@ -88,11 +95,18 @@ vi.stubGlobal('useLocalePath', () => (path: string) => path);
 vi.stubGlobal('useRouter', () => router);
 vi.stubGlobal('useRoute', () => route);
 vi.stubGlobal('useLoginModal', () => ({ isLoginModalOpen: ref(false), openLoginModal: vi.fn() }));
-vi.stubGlobal('useCardTemplates', () => ({ templateOf: (id?: string) => (id === 'nadeshiko' ? null : id) }));
+vi.stubGlobal('useCardTemplates', () => ({
+  templateOf: (id?: string) => (id === 'nadeshiko' ? null : id),
+  offered: ['kiku', 'lapis', 'senren'],
+  folder: (id: string) => `https://cards.test/${id}/`,
+}));
+vi.stubGlobal('useStudyChoices', useStudyChoices);
+vi.stubGlobal('useDaysAhead', () => new Map([[10, { day: { minutes: 12 } }]]));
 vi.stubGlobal('useSceneAudio', () => audio);
 const isAnyModalOpen = ref(false);
 vi.stubGlobal('useModalState', () => ({ isAnyModalOpen }));
-vi.stubGlobal('usePhone', () => ref(false));
+const isPhone = ref(false);
+vi.stubGlobal('usePhone', () => isPhone);
 const dropdown = ref<string | null>(null);
 const wordCard = ref(false);
 vi.stubGlobal('useDropdownState', () => ({
@@ -224,6 +238,7 @@ function reply(call: string, body: unknown): object {
     if (call === 'DELETE /rounds') saved.options.rounds = null;
     return { last: null, pace: 10, ...going, rounds: saved.options.rounds, now: Date.now() };
   }
+  if (call === 'GET /sample') return { card: studyCard('1:たべる:reading') };
   if (call === 'POST /reviews') return { results: [] };
   if (call === 'POST /scenes') return { scenes: [] };
   if (call === 'POST /more') return { settings: saved };
@@ -284,6 +299,9 @@ function open(page: typeof ReviewPage | typeof StudyPage) {
         StudyFilesComing: true,
         StudyHomeWelcome: true,
         StudyTemplateCard: true,
+        StudySettingsSampleFrame: true,
+        StudySettingsSampleSide: true,
+        'i18n-t': true,
         StudyEditCard: true,
         StudyShortcuts: true,
         LazySearchModalContext: true,
@@ -1101,6 +1119,144 @@ describe('the start page', () => {
     const page = await start({ cards: 0, decks: [], since: null });
     expect(page.findComponent({ name: 'StudyHomeFirstVisit' }).exists()).toBe(true);
     expect(at(page, 'study-decks').exists()).toBe(false);
+  });
+});
+
+describe('the first steps', () => {
+  const beginner = () => settings({ options: { introduced: false } as StudySettings['options'] });
+  beforeEach(() => {
+    firstSteps.shown = true;
+    router.push.mockImplementation(({ hash }) => void (route.hash = hash));
+    router.replace.mockImplementation(() => void (route.hash = ''));
+  });
+  afterEach(() => {
+    router.push.mockReset();
+    router.replace.mockReset();
+    isPhone.value = false;
+    firstSteps.shown = false;
+    route.hash = '';
+  });
+  async function home(change: Partial<StudySummary> = {}) {
+    saved = beginner();
+    numbers = summary({ cards: 0, since: null, ...change });
+    const page = open(StudyPage);
+    await settle();
+    return page;
+  }
+  const isThere = (page: Page) => at(page, 'study-first-box').exists();
+  const next = async (page: Page) => {
+    await at(page, 'study-first-next').trigger('click');
+    await settle();
+  };
+  const step = (page: Page) => at(page, 'study-first-steps').attributes('data-step');
+
+  test('are seen by nobody while they are put away, not even at their address', async () => {
+    firstSteps.shown = false;
+    route.hash = '#first-steps';
+    const page = await home();
+    expect(isThere(page)).toBe(false);
+    expect(at(page, 'study-first-steps').exists()).toBe(false);
+  });
+
+  test('say how it works, and then ask how many new words a day and which design', async () => {
+    const page = await home();
+    await at(page, 'study-first-start').trigger('click');
+    await settle();
+    expect(step(page)).toBe('how');
+    const cardsOfHow = at(page, 'study-how')
+      .findAll('.how__card')
+      .map((one) => one.text());
+    expect(cardsOfHow[0]).toMatch(/^犬$/);
+    expect(cardsOfHow[1]).toContain('dog');
+    // The waits are the ones that a new word really has.
+    expect(cardsOfHow[2]?.replace(/\s+/g, ' ')).toMatch(/\d+ ?d.*10 ?m/);
+    await next(page);
+    expect(step(page)).toBe('decks');
+    expect(at(page, 'study-how-decks').text()).toMatch(/犬.*Each word is a card/);
+    await next(page);
+    expect(step(page)).toBe('card');
+    expect(at(page, 'study-how-card').text()).toMatch(/I already know it\s*You will not be asked it again/);
+    await next(page);
+    expect(at(page, 'study-first-pace-10').text()).toMatch(/About 12 min a day\s*Recommended/);
+    expect(at(page, 'study-first-pace-20').text()).toContain('Intense');
+    await at(page, 'study-first-pace-20').get('input').trigger('change');
+    await next(page);
+    expect(step(page)).toBe('design');
+    // Ours is not among them, and the usual one is chosen.
+    expect(page.findAll('.first-steps__names input').map((one) => one.attributes('value'))).toEqual([
+      'senren',
+      'kiku',
+      'lapis',
+    ]);
+    expect(at(page, 'study-first-sample-senren').classes()).toContain('is-on');
+    await at(page, 'study-first-design-lapis').setValue();
+    expect(at(page, 'study-first-sample-lapis').classes()).toContain('is-on');
+    expect(at(page, 'study-first-credit').exists()).toBe(true);
+    // A review to play with: nothing of it is saved.
+    await at(page, 'study-try-card').trigger('click');
+    // A second tap as quick as that would be for the button that was there.
+    vi.setSystemTime(Date.now() + 400);
+    await at(page, 'study-answer-3').trigger('click');
+    expect(at(page, 'study-try-says').text()).toMatch(/come back in \d+ days/);
+    expect(at(page, 'study-reveal').exists()).toBe(true);
+    expect(calls).not.toContain('PATCH /settings');
+    const loads = calls.filter((call) => call === 'GET ').length;
+    await next(page);
+    expect(sent['PATCH /settings']).toMatchObject({ newPerDay: 20, options: { introduced: true, template: 'lapis' } });
+    expect(calls.filter((call) => call === 'GET ')).toHaveLength(loads + 1);
+    expect(isThere(page)).toBe(false);
+  });
+
+  test('tell how it works one card at a time on a phone', async () => {
+    isPhone.value = true;
+    const page = await home();
+    await at(page, 'study-first-start').trigger('click');
+    await settle();
+    const told = () => page.findAll('.how__says h3').map((one) => one.text());
+    expect(told()).toEqual(['1. See the word']);
+    await next(page);
+    expect([step(page), told()]).toEqual(['how', ['2. Look at the answer']]);
+    await next(page);
+    await next(page);
+    expect([step(page), told().length]).toEqual(['decks', 3]);
+    await at(page, 'study-first-back').trigger('click');
+    expect([step(page), told()]).toEqual(['how', ['3. It comes back']]);
+    // Turned, there is room for the three.
+    isPhone.value = false;
+    await settle();
+    expect(told()).toHaveLength(3);
+    await next(page);
+    expect(step(page)).toBe('decks');
+  });
+
+  test('wait for whoever leaves them, and go away for good with "×"', async () => {
+    const page = await home();
+    await at(page, 'study-first-start').trigger('click');
+    // They take the place of the page.
+    expect([isThere(page), at(page, 'study-first-steps').exists()]).toEqual([false, true]);
+    await at(page, 'study-first-close').trigger('click');
+    await settle();
+    expect([isThere(page), at(page, 'study-first-steps').exists()]).toEqual([true, false]);
+    expect(calls).not.toContain('PATCH /settings');
+
+    await at(page, 'study-first-away').trigger('click');
+    expect(isThere(page)).toBe(false);
+    await settle();
+    expect(saved.options).toMatchObject({ introduced: true, template: 'nadeshiko' });
+    closePages();
+    const again = open(StudyPage);
+    await settle();
+    expect(isThere(again)).toBe(false);
+  });
+
+  test('are there before the first deck, and not for whoever has studied for long', async () => {
+    const before = await home({ decks: [] });
+    expect([isThere(before), before.find('study-home-first-visit-stub').exists()]).toEqual([true, true]);
+    closePages();
+    const { day } = summary();
+    expect(isThere(await home({ cards: 9, since: day - 6 }))).toBe(true);
+    closePages();
+    expect(isThere(await home({ cards: 9, since: day - 7 }))).toBe(false);
   });
 });
 

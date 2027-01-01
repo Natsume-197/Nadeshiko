@@ -1,11 +1,14 @@
 <script setup lang="ts">
 import type { StudyCard, StudyOptions } from '~/utils/study';
+import type { CardPart } from '~/utils/studyCardParts';
 
-/** One of the reader's own cards as it will be, on both sides. */
+/** One of the reader's own cards as it will be on this device, one side at a time. */
 const props = defineProps<{
   /** Null while it is on its way. */
   card: StudyCard | null;
   look: StudyOptions;
+  /** The page of the settings that is open, which may be about one of the sides. */
+  part?: CardPart | null;
 }>();
 
 const { t } = useI18n();
@@ -17,22 +20,31 @@ watch(template, () => {
   isFailed.value = false;
 });
 const sides = computed(() => [
-  { id: 'front', back: false, name: t('study.settings.frontSide') },
-  { id: 'answer', back: true, name: t('study.settings.answerSide') },
+  { value: 'front' as const, label: t('study.settings.frontSide') },
+  { value: 'answer' as const, label: t('study.settings.answerSide') },
 ]);
+const side = ref<'front' | 'answer'>('answer');
+watch(
+  () => props.part,
+  (part) => {
+    if (part === 'front' || part === 'answer') side.value = part;
+  },
+  { immediate: true },
+);
 </script>
 
 <template>
   <div class="sample" data-testid="study-sample">
-    <figure v-for="{ id, back, name } in sides" :key="id">
-      <figcaption>{{ name }}</figcaption>
-      <div class="sample__card">
-        <template v-if="card">
-          <StudySettingsSampleFrame v-if="template && !isFailed" :template="template" :card="card" :look="look" :back="back" :label="name" @failed="isFailed = true" />
-          <StudySettingsSampleSide v-else :card="card" :look="look" :back="back" />
-        </template>
-      </div>
-    </figure>
+    <StudySegments v-model="side" :options="sides" :label="t('study.settings.sampleSide')" test-id="study-sample-side" class="sample__which" />
+    <div class="sample__card">
+      <!-- Both are drawn, so that changing to the other shows it at once. -->
+      <template v-if="card">
+        <div v-for="{ value, label } in sides" :key="value" class="sample__side" :class="{ 'is-on': value === side }" :inert="value !== side || undefined">
+          <StudySettingsSampleFrame v-if="template && !isFailed" :template="template" :card="card" :look="look" :back="value === 'answer'" :label="label" @failed="isFailed = true" />
+          <StudySettingsSampleSide v-else :card="card" :look="look" :back="value === 'answer'" />
+        </div>
+      </template>
+    </div>
     <p v-if="isFailed" class="sample__failed" role="status">{{ t('study.settings.designFailed') }}</p>
   </div>
 </template>
@@ -40,52 +52,42 @@ const sides = computed(() => [
 <style scoped>
 .sample {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 16px;
-  margin-top: -8px;
+  gap: 12px;
   padding-bottom: 20px;
   border-bottom: 1px solid var(--study-line);
 }
 
-.sample figure {
-  display: flex;
-  min-width: 0;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.sample figcaption {
-  font-size: 13px;
-  line-height: 20px;
-  color: var(--ink-muted);
+@media (min-width: 641px) {
+  .sample__which {
+    justify-self: start;
+  }
 }
 
 .sample__card {
   position: relative;
-  display: grid;
-  min-height: 300px;
-  flex: 1;
   overflow: hidden;
+  height: clamp(280px, 100dvh - 480px, 400px);
   border: 1px solid var(--line);
   border-radius: 8px;
   background: var(--background);
+  container-type: size;
+}
+
+.sample__side {
+  position: absolute;
+  display: grid;
+  inset: 0;
+  opacity: 0;
+}
+
+.sample__side.is-on {
+  z-index: 1;
+  opacity: 1;
 }
 
 .sample__failed {
-  grid-column: 1 / -1;
   font-size: 13px;
   line-height: 20px;
   color: var(--ink-muted);
-}
-
-@media (max-width: 640px) {
-  .sample {
-    gap: 8px;
-    margin-top: 0;
-  }
-
-  .sample__card {
-    min-height: 252px;
-  }
 }
 </style>

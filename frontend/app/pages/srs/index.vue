@@ -1,14 +1,19 @@
 <script setup lang="ts">
 import { mdiPlay } from '@mdi/js';
 import { DECK_WAYS } from '~/composables/useNewDeck';
+import type { StudySettingsPatch } from '~/utils/study';
 import { canStudyToday, cardsOf, glanceOf } from '~/utils/studyDecks';
 import { patienceFor } from '~/utils/studyDevice';
+import { FIRST_STEPS_SHOWN } from '~/utils/studyFirstSteps';
 import { keptFor } from '~/utils/studyOffline';
 
 definePageMeta({ robots: false, middleware: ['locale-preference'] });
 
 /** The numbers are as good as new for so long, if nothing is done here. */
 const FRESH_MS = 10_000;
+const BEGINNING_DAYS = 7;
+/** They have an address, so that going back in the browser leaves them. */
+const FIRST_STEPS = '#first-steps';
 
 const { t } = useI18n();
 const route = useRoute();
@@ -40,6 +45,16 @@ const unsent = computed(() => study.unsent.value + anki.unsent.value);
 
 const { today, decks } = useStudyDecks(summary);
 const isFirstVisit = computed(() => summary.value?.decks.length === 0 && summary.value.cards === 0);
+/** The first steps are for whoever has just begun: nobody who has studied for longer needs them. */
+const hasFirstSteps = computed(() => {
+  if (!FIRST_STEPS_SHOWN || !settings.value || !summary.value || settings.value.options.introduced) return false;
+  const { since, day } = summary.value;
+  return since === null || day - since < BEGINNING_DAYS;
+});
+async function saveFirstSteps(patch: StudySettingsPatch) {
+  // The numbers of today depend on how many new words it has.
+  if ((await study.saveSettings(patch)) && patch.newPerDay !== undefined) await study.load();
+}
 const actions = useDeckActions(study, anki.load);
 useKeepDeck(() => decks.value, anki.load);
 /** The ones that their Anki has yet to bring. When one comes, its words are no longer asked with the cards of here. */
@@ -164,7 +179,8 @@ useComingBack(() => {
 </script>
 
 <template>
-  <StudyArea :alone="!account.isLoggedIn" :titled="!account.isLoggedIn">
+  <StudyHomeFirstStepsPage v-if="hasFirstSteps && settings && route.hash === FIRST_STEPS" :settings="settings" @save="saveFirstSteps" @close="router.replace({ path: route.path, query: route.query })" />
+  <StudyArea v-else :alone="!account.isLoggedIn" :titled="!account.isLoggedIn">
     <StudyHomeWelcome v-if="!account.isLoggedIn" @start="openLoginModal('study')" />
 
     <div v-else-if="(!settings || !summary || isSettling || lastTime.isShown.value || lastTime.isOld.value) && isOutOfReach" class="study__wait">
@@ -178,9 +194,13 @@ useComingBack(() => {
     </div>
     <StudyHomeSkeleton v-else-if="!settings || !summary" />
 
-    <StudyHomeFirstVisit v-else-if="isFirstVisit" />
+    <div v-else-if="isFirstVisit" class="study">
+      <StudyHomeFirstSteps v-if="hasFirstSteps" @start="router.push({ hash: FIRST_STEPS })" @away="saveFirstSteps({ options: { introduced: true } })" />
+      <StudyHomeFirstVisit />
+    </div>
 
     <div v-else class="study">
+      <StudyHomeFirstSteps v-if="hasFirstSteps" @start="router.push({ hash: FIRST_STEPS })" @away="saveFirstSteps({ options: { introduced: true } })" />
       <p v-if="unsent > 0" class="study__unsent" role="status" data-testid="study-unsent">
         {{ t('study.review.unsent', { count: unsent }, unsent) }}
         <button type="button" class="nd-btn nd-btn-sm" :disabled="loading" @click="loadAll">{{ t('study.review.retry') }}</button>

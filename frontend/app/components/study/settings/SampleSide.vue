@@ -78,7 +78,11 @@ const translation = computed(() => {
 </template>
 
 <style scoped>
+/* As narrow as this on a computer too, and its picture leaves room for its words. */
 .sample-side {
+  width: 100%;
+  max-width: clamp(220px, (100cqh - 200px) * 1.9, 420px);
+  margin-inline: auto;
   display: flex;
   min-width: 0;
   flex-direction: column;

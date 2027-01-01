@@ -408,7 +408,7 @@ describe('a new deck', () => {
     await it.choose('study-source-what', 'The most common words');
     await it.press('study-source-kind-expression', 'study-new-next');
     expect(it.step()).toBe('name');
-    expect(it.at('study-new-name').element).toHaveProperty('value', 'Death Note');
+    expect(it.at('study-new-name').element).toHaveProperty('value', 'My deck');
     // They have said already what they know.
     expect(it.at('study-new-level').exists()).toBe(false);
     await it.at('study-new-name').setValue('  Thrillers ');
@@ -569,7 +569,7 @@ describe('a new deck', () => {
     expect(first().attributes('aria-pressed')).toBe('true');
     expect(it.at('study-lists-jlpt').get('.way__chosen').text()).toBe('1');
     await it.press('study-new-next', 'study-new-next');
-    expect(it.at('study-new-name').element).toHaveProperty('value', 'First 1,500 words');
+    expect(it.at('study-new-name').element).toHaveProperty('value', 'My deck');
     await it.finish();
     expect(created().sources.map(({ list }) => list)).toEqual(['starter-1500', 'jlpt-n4']);
   });
@@ -582,7 +582,7 @@ describe('a new deck', () => {
     expect([it.step(), it.title()]).toEqual(['one', 'A song']);
     await it.press('study-new-next');
     await it.finish();
-    expect(created()).toMatchObject({ name: 'A song', sources: [{ kind: 'text', text: 4 }] });
+    expect(created()).toMatchObject({ name: 'My deck', sources: [{ kind: 'text', text: 4 }] });
   });
 
   test('can be empty', async () => {
@@ -686,7 +686,37 @@ test('from the page of an episode its words go to a deck of theirs, or to a new 
   expect(other.at('study-new-into-1').get('input').element).toHaveProperty('checked', true);
   await other.at('study-new-into-new').get('input').setValue();
   await other.finish();
-  expect(created().name).toBe('Bocchi the Rock!');
+  expect(created().name).toBe('My deck');
+});
+
+test('whoever makes a deck is told once that it can have many sources', async () => {
+  const fresh = await open();
+  expect(fresh.text('study-new-tip')).toContain('one deck brings together several sources');
+  await fresh.press('study-way-show');
+  expect(fresh.at('study-new-tip').exists()).toBe(false);
+
+  const further = await open({ way: 'show' });
+  expect(further.at('study-new-tip').exists()).toBe(false);
+  await further.press('study-show-note', 'study-new-next', 'study-new-next');
+  expect([further.step(), further.at('study-new-tip').exists()]).toEqual(['name', true]);
+
+  // One that is there gets sources already.
+  const adding = await open({ deck: { id: 1, name: 'JLPT N5' } });
+  expect(adding.at('study-new-tip').exists()).toBe(false);
+});
+
+test('a new deck is a new one, and another one of the same name gets a number', async () => {
+  const before = study.summary.value;
+  study.summary.value = summary({ decks: [studyDeck({ id: 1, name: 'My deck' }), studyDeck({ id: 2, name: 'Work' })] });
+  const it = await open();
+  await it.press('study-way-show', 'study-show-note', 'study-new-next', 'study-new-next');
+  expect(it.title()).toBe('New deck');
+  expect(it.at('study-new-into-1').exists()).toBe(false);
+  // It was told as they began.
+  expect(it.at('study-new-tip').exists()).toBe(false);
+  await it.finish();
+  expect(created().name).toBe('My deck 2');
+  study.summary.value = before;
 });
 
 test('the places of the shows are there until they come, and until it is known what the reader has', async () => {

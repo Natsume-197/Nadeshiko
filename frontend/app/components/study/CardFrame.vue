@@ -26,6 +26,8 @@ const props = defineProps<{
   drag?: Pick<CardDrag, 'touch' | 'mouse'>;
   /** How big all of it is. */
   zoom?: number;
+  /** As on a phone, wherever it is. */
+  phone?: boolean;
   /** Something else is on the table: the page is up, with nothing in it, for when the card comes. */
   idle?: boolean;
 }>();
@@ -115,7 +117,7 @@ function draw() {
   const { html, bodyClass, back, isOwn } = props.side;
   if (!ready.value || html === null) return;
   turn += 1;
-  const platform = platformClass();
+  const platform = props.phone ? '' : platformClass();
   send({
     type: 'show',
     turn,

@@ -6,6 +6,7 @@ import {
   DEFAULT_NEW_PER_DAY,
   DEFAULT_RETENTION,
   DEFAULT_STEPS,
+  DEFAULT_TEMPLATE,
   MAX_INTERVAL_DAYS,
   MAX_NEW_PER_DAY,
   MAX_RETENTION,
@@ -72,7 +73,7 @@ const DEFAULT_OPTIONS: StudyOptions = {
   buttons: 2,
   front: 'word',
   frontReading: 'never',
-  template: 'nadeshiko',
+  template: DEFAULT_TEMPLATE,
   picture: 'back',
   frontSound: 'none',
   backSound: 'scene',
@@ -126,6 +127,7 @@ const DEFAULT_OPTIONS: StudyOptions = {
   calendar: true,
   forecast: true,
   profiles: [],
+  introduced: false,
 };
 
 const isNumber = (value: unknown, min: number, max: number): value is number =>
@@ -264,6 +266,7 @@ const OPTION_CHECKS: { [K in keyof StudyOptions]: (value: unknown) => boolean } 
   calendar: isBoolean,
   forecast: isBoolean,
   profiles: isProfiles,
+  introduced: isBoolean,
 };
 const isNewPerDay = (value: unknown): value is number => isInteger(value, 0, MAX_NEW_PER_DAY);
 const isRetention = (value: unknown): value is number => isNumber(value, MIN_RETENTION, MAX_RETENTION);

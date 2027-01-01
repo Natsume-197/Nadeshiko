@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { type KanjiSelection, MAX_SOURCES } from '@brigadasos/nadeshiko-shared/studyApi';
+import { type KanjiSelection, MAX_SOURCES, type StudyDeck } from '@brigadasos/nadeshiko-shared/studyApi';
 import { kanaCourse } from '@brigadasos/nadeshiko-shared/studyKana';
 import type { DeckWay, ListGroup } from '~/composables/useNewDeck';
 import { isMixed, type NewWordOrder } from '~/composables/useSourceChoices';
@@ -45,7 +45,7 @@ const { settings, summary } = study;
 const { overview: vocabulary, loadOverview } = useVocabulary();
 const open = useOpenDecks(() => summary.value?.decks.map(({ id }) => id) ?? []);
 const offer = useActionToast();
-const { sourceName, sourceTitle } = useStudySourceName();
+const { sourceName } = useStudySourceName();
 const draft = useDeckDraft();
 
 const trail = ref<Step[]>([]);
@@ -69,15 +69,16 @@ const name = computed({
 });
 const isNamed = ref(false);
 const level = ref<StartAnswer>('zero');
-/** Which of their decks the words go to, null for a new one. What they were looking at goes to the first, unless they say
- * another. */
+/** Which of their decks the words go to, null for a new one. What they were looking at goes to the first that is not only
+ * for kana, unless they say another. */
 const wantedDeck = ref<number | null>();
 const into = computed({
-  get: () => (wantedDeck.value === undefined && about.value.source ? (summary.value?.decks[0]?.id ?? null) : (wantedDeck.value ?? null)),
+  get: () => (wantedDeck.value === undefined && about.value.source ? (summary.value?.decks.find((one) => !isOnlyKana(one))?.id ?? null) : (wantedDeck.value ?? null)),
   set: (value) => {
     wantedDeck.value = value;
   },
 });
+const isOnlyKana = ({ sources }: Pick<StudyDeck, 'sources'>) => sources.length > 0 && sources.every(({ kana }) => kana);
 const busy = ref(false);
 
 /** What the window is about. It stays while it closes. */
@@ -260,11 +261,17 @@ function next() {
   } else if (trail.value.includes('each')) back();
   else finishWords();
 }
+/** A deck is theirs, and has many sources: it is not called like the first of them. */
+function freeName() {
+  const taken = new Set(summary.value?.decks.map(({ name: label }) => label));
+  const usual = t('study.decks.firstName');
+  let free = usual;
+  for (let i = 2; taken.has(free); i++) free = `${usual} ${i}`;
+  return free;
+}
 function finishWords() {
   if (about.value.deck) return void addTo(about.value.deck);
-  const [first] = draft.sources.value;
-  // Up to what a show has after its colon.
-  if (first && !isNamed.value) typedName.value = sourceTitle(first.source).split(/[:：]/)[0]?.trim() ?? '';
+  if (!isNamed.value) typedName.value = freeName();
   go('name');
 }
 const nextName = computed(() => {
@@ -321,7 +328,7 @@ const hasKana = (characters: string) =>
   summary.value?.decks.some((one) => one.sources.some(({ kanji }) => kanji?.characters === characters)) ?? false;
 /** The deck that the kana go to: both in one of their own, unless they are adding them to another. */
 const kanaDeck = computed(
-  () => about.value.deck ?? summary.value?.decks.find(({ sources }) => sources.length > 0 && sources.every(({ kana }) => kana)),
+  () => about.value.deck ?? summary.value?.decks.find(isOnlyKana),
 );
 /** There is nothing to set of a course of kana. Hiragana goes first, whichever was pressed first. */
 async function learnKana() {
@@ -404,6 +411,8 @@ const title = computed(() => {
       return t(`study.new.titles.${step.value}`);
   }
 });
+/** It is told once to whoever makes a deck: as they begin, or at its name if they came in further on. */
+const hasTip = computed(() => !about.value.deck && step.value === (about.value.way || about.value.source ? 'name' : 'ways') && into.value === null);
 const isChoosing = computed(() => ['shows', 'lists', 'group', 'kanji', 'kanji-more', 'kanji-group'].includes(step.value));
 /** The other decks that what they were looking at can go to. */
 const others = computed(() => (about.value.source ? (summary.value?.decks.map(({ id, name: label }) => ({ id, name: label })) ?? []) : undefined));
@@ -411,6 +420,7 @@ const others = computed(() => (about.value.source ? (summary.value?.decks.map(({
 
 <template>
   <StudyWindow :open="start !== null" :title="title" :size="SIZES[step] ?? 'list'" :back="trail.length > 1" data-testid="study-new" :data-step="step" @back="back" @close="close">
+    <StudyNewTip v-if="hasTip && summary && settings" />
     <!-- What they looked for is there when they come back. -->
     <KeepAlive :key="turn">
       <StudyNewShows v-if="step === 'shows'" :waiting="!summary || !settings" :has="draft.has" :is-here="isHere" :from-zero="fromZero" @toggle="draft.toggle" />

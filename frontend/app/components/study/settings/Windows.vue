@@ -120,7 +120,7 @@ defineExpose({ go });
   <StudyWindow
     :open="isOpen"
     :title="title"
-    :size="deck ? 'form' : 'list'"
+    :size="deck || step === 'card' ? 'form' : 'list'"
     :back="steps.length > 1 || cardPart !== null"
     :close-on-escape="!isAskingKey"
     :data-step="deck ? 'deck' : step"
@@ -130,7 +130,7 @@ defineExpose({ go });
   >
     <StudyDecksSettings v-if="deck" :key="deck.id" :deck="deck" :settings="settings" @save="study.setDeckSettings(deck.id, $event)" />
     <template v-else-if="step === 'card'">
-      <StudySettingsSample :card="card" :look="profiles.now.value.options" class="card-sample" />
+      <StudySettingsSample :card="card" :look="profiles.now.value.options" :part="cardPart" class="card-sample" />
       <StudyCardSettings v-model:page="cardPart" :profiles="profiles" :card="card" @writing="isAskingKey = $event" />
     </template>
     <StudySettingsDays v-else-if="step === 'days'" :settings="settings" :study="study" @save="save" @dates="go('dates')" />

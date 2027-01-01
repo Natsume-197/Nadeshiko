@@ -32,7 +32,7 @@ describe('settings', () => {
     const settings = await loadStudySettings(TestDataSource, reader.id);
 
     expect(settings).toMatchObject({ newPerDay: 10, retention: 0.9, dayStartHour: 4, started: false, weights: null });
-    expect(settings.options).toMatchObject({ buttons: 2, front: 'word', template: 'nadeshiko', learningSteps: [10] });
+    expect(settings.options).toMatchObject({ buttons: 2, front: 'word', template: 'senren', learningSteps: [10] });
     expect(settings.options).toMatchObject({ swipe: true, swipeMouse: false, swipeLeft: 'again', swipeRight: 'good' });
   });
 
@@ -67,6 +67,7 @@ describe('settings', () => {
     ['a sound faster than its scene', { options: { soundSpeed: 1.5 } }],
     ['the state of a word neither shown nor hidden', { options: { standing: 'yes' } }],
     ['a chart neither shown nor hidden', { options: { forecast: null } }],
+    ['first steps neither done nor to do', { options: { introduced: 'yes' } }],
     ['a paused deck that waits a little', { options: { pausedWait: 1 } }],
     ['a drag to a side that answers nothing known', { options: { swipeLeft: 'maybe' } }],
     ['an order of dictionaries without its ids', { options: { dictionaries: [{ on: true }] } }],
@@ -96,7 +97,14 @@ describe('settings', () => {
   });
 
   it('take how the cards look and sound, and the charts of the start page', () => {
-    const options = { standing: true, textSize: 'largest', soundSpeed: 0.75, calendar: false, forecast: false };
+    const options = {
+      standing: true,
+      textSize: 'largest',
+      soundSpeed: 0.75,
+      calendar: false,
+      forecast: false,
+      introduced: true,
+    };
 
     expect(readSettingsPatch({ options })).toEqual({ options });
   });

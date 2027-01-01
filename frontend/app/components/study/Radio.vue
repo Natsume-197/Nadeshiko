@@ -1,15 +1,27 @@
 <script setup lang="ts">
 /** One of a few things that are told apart by more than a name. What goes in the slot goes with it. */
-defineProps<{ title: string; about?: string; chosen: boolean; group: string }>();
+defineProps<{
+  title: string;
+  about?: string;
+  chosen: boolean;
+  group: string;
+  /** Who it is for, at its end. */
+  note?: string;
+  /** It is the one for most people. */
+  recommended?: boolean;
+  /** One of some columns, where there is room for them. */
+  tall?: boolean;
+}>();
 const emit = defineEmits<{ choose: [] }>();
 </script>
 
 <template>
-  <div class="radio" :class="{ 'is-on': chosen }">
+  <div class="radio" :class="{ 'is-on': chosen, 'is-tall': tall }">
     <label class="radio__press">
       <input type="radio" :name="group" :checked="chosen" class="sr-only" @change="emit('choose')" />
       <i />
       <span><b>{{ title }}</b><small v-if="about">{{ about }}</small></span>
+      <em v-if="note" :class="{ 'is-recommended': recommended }">{{ note }}</em>
     </label>
     <slot />
   </div>
@@ -86,6 +98,58 @@ const emit = defineEmits<{ choose: [] }>();
   font-size: 13px;
   line-height: 20px;
   color: var(--ink-muted);
+}
+
+.radio em {
+  margin-inline-start: auto;
+  font-size: 13px;
+  font-style: normal;
+  line-height: 18px;
+  text-align: end;
+  color: var(--ink-muted);
+}
+
+.radio .is-recommended {
+  font-weight: 600;
+  color: var(--study-due);
+}
+
+@media (min-width: 641px) {
+  .radio.is-tall {
+    justify-content: center;
+    padding: 52px 24px 44px;
+    border-radius: 18px;
+  }
+
+  .is-tall .radio__press {
+    flex: none;
+    flex-direction: column;
+    gap: 18px;
+    text-align: center;
+  }
+
+  .is-tall i {
+    position: absolute;
+    top: 18px;
+    right: 18px;
+  }
+
+  .is-tall b {
+    font-size: 32px;
+    line-height: 40px;
+  }
+
+  .is-tall small {
+    margin-top: 6px;
+    font-size: 16px;
+    line-height: 24px;
+  }
+
+  .is-tall em {
+    margin: 0;
+    font-size: 15px;
+    line-height: 22px;
+  }
 }
 
 @media (max-width: 640px) {

@@ -22,6 +22,8 @@ const props = defineProps<{
   keys?: readonly string[];
   drag?: Pick<CardDrag, 'touch' | 'mouse'>;
   zoom?: number;
+  /** As on a phone, wherever it is. */
+  phone?: boolean;
 }>();
 const emit = defineEmits<{
   ready: [];
@@ -96,6 +98,7 @@ defineExpose({
     :keys="keys"
     :drag="drag"
     :zoom="zoom"
+    :phone="phone"
     :idle="idle"
     @ready="emit('ready')"
     @shown="emit('shown')"

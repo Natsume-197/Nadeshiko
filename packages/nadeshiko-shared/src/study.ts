@@ -84,6 +84,8 @@ export const DEFAULT_RETENTION = 0.9;
 export const MIN_RETENTION = 0.7;
 export const MAX_RETENTION = 0.97;
 export const DEFAULT_NEW_PER_DAY = 10;
+/** The design of the cards of whoever has chosen none: one of those of the Anki community. */
+export const DEFAULT_TEMPLATE = 'senren';
 export const MAX_NEW_PER_DAY = 200;
 export const DEFAULT_STEPS: readonly number[] = [10];
 export const MAX_INTERVAL_DAYS = 36_500;

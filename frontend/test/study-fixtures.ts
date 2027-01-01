@@ -97,6 +97,7 @@ export function settings(overrides: Partial<StudySettings> = {}): StudySettings 
       calendar: true,
       forecast: true,
       profiles: [],
+      introduced: true,
       ...overrides.options,
     },
   };
