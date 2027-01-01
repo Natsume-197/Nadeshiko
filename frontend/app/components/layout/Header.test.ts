@@ -272,6 +272,26 @@ describe('what a signed-IN reader is offered', () => {
     }
   });
 
+  test('what is done here goes first, then the menus, and the API last, on a phone too', async () => {
+    const wrapper = render();
+    const order = (ids: string[]) => {
+      const selector = ids.map((id) => (id.startsWith('nav-') ? `[data-testid="${id}"]` : id)).join(', ');
+      return wrapper.findAll(selector).map((item) => item.attributes('data-testid') ?? 'layout-nav-menu-stub');
+    };
+    const wide = ['nav-study', 'nav-reader', 'layout-nav-menu-stub', 'nav-plus', 'nav-api'];
+    expect(order(wide)).toEqual(wide);
+    await openDrawer(wrapper);
+    const phone = [
+      'nav-study-mobile',
+      'nav-reader-mobile',
+      'nav-category-explore',
+      'nav-category-tools',
+      'nav-plus-mobile',
+      'nav-api-mobile',
+    ];
+    expect(order(phone)).toEqual(phone);
+  });
+
   test('the profile menu goes in groups: theirs, the account, the rest; signed out, signing in is first', () => {
     const order = () =>
       get(render(), 'profile-dropdown')

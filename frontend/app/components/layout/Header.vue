@@ -126,18 +126,18 @@ watch(isAuth, () => void vocabularyMoved.check());
             <div class="hidden xl:flex xl:flex-1 xl:items-center xl:ps-5">
                 <div class="gap-6 flex xl:flex-row xl:items-center xl:mr-auto whitespace-nowrap">
                     <StudyHeaderLink />
-                    <LayoutNavMenu :groups="groups" />
                     <NuxtLink :to="localePath('/reader')" data-testid="nav-reader"
                         class="text-sm font-semibold text-white transition-colors hover:text-white/80">
                         {{ $t("navbar.buttons.readerShort") }}
                     </NuxtLink>
-                    <NuxtLink to="/docs/api/index.html" external data-testid="nav-api"
-                        class="text-sm font-semibold text-white transition-colors hover:text-white/80">
-                        {{ $t("navbar.buttons.api") }}
-                    </NuxtLink>
+                    <LayoutNavMenu :groups="groups" />
                     <NuxtLink :to="localePath('/plus')" data-testid="nav-plus"
                         class="text-sm font-semibold text-white transition-colors hover:text-white/80">
                         {{ $t("navbar.buttons.supporters") }}
+                    </NuxtLink>
+                    <NuxtLink to="/docs/api/index.html" external data-testid="nav-api"
+                        class="text-sm font-semibold text-white transition-colors hover:text-white/80">
+                        {{ $t("navbar.buttons.api") }}
                     </NuxtLink>
                 </div>
                 <div class="gap-2 flex flex-row">
@@ -289,6 +289,11 @@ watch(isAuth, () => void vocabularyMoved.check());
                         <UiBaseIcon :path="mdiCardsOutline" :size="18" class="shrink-0 text-ink-muted" />
                         {{ $t("navbar.buttons.study") }}
                     </NuxtLink>
+                    <NuxtLink :to="localePath('/reader')" data-testid="nav-reader-mobile"
+                        class="nd-sidebar-link flex items-center gap-3 px-5 py-3 text-sm font-semibold text-gray-800 hover:bg-gray-100 dark:text-neutral-200 dark:hover:bg-neutral-700">
+                        <UiBaseIcon :path="mdiBookOpenPageVariantOutline" :size="18" class="shrink-0 text-ink-muted" />
+                        {{ $t("navbar.buttons.readerShort") }}
+                    </NuxtLink>
                     <template v-for="group in groups" :key="group.key">
                         <NuxtLink v-if="group.to" :to="localePath(group.to)" :data-testid="`nav-${group.key}-mobile`" :prefetch="false"
                             class="nd-sidebar-link flex items-center gap-3 px-5 py-3 text-sm font-medium text-ink">
@@ -309,20 +314,15 @@ watch(isAuth, () => void vocabularyMoved.check());
                         </button>
                     </template>
                     <div class="nd-menu-divider my-2" />
-                    <NuxtLink :to="localePath('/reader')" data-testid="nav-reader-mobile"
+                    <NuxtLink :to="localePath('/plus')" data-testid="nav-plus-mobile"
                         class="nd-sidebar-link flex items-center gap-3 px-5 py-3 text-sm font-medium text-gray-700 hover:bg-gray-100 dark:text-neutral-300 dark:hover:bg-neutral-700">
-                        <UiBaseIcon :path="mdiBookOpenPageVariantOutline" :size="18" class="shrink-0 text-ink-muted" />
-                        {{ $t("navbar.buttons.readerShort") }}
+                        <UiBaseIcon :path="mdiHeartOutline" :size="18" class="shrink-0 text-ink-muted" />
+                        {{ $t("navbar.buttons.supporters") }}
                     </NuxtLink>
                     <NuxtLink to="/docs/api/index.html" external data-testid="nav-api-mobile"
                         class="nd-sidebar-link flex items-center gap-3 px-5 py-3 text-sm font-medium text-gray-700 hover:bg-gray-100 dark:text-neutral-300 dark:hover:bg-neutral-700">
                         <UiBaseIcon :path="mdiCodeTags" :size="18" class="shrink-0 text-ink-muted" />
                         {{ $t("navbar.buttons.api") }}
-                    </NuxtLink>
-                    <NuxtLink :to="localePath('/plus')" data-testid="nav-plus-mobile"
-                        class="nd-sidebar-link flex items-center gap-3 px-5 py-3 text-sm font-medium text-gray-700 hover:bg-gray-100 dark:text-neutral-300 dark:hover:bg-neutral-700">
-                        <UiBaseIcon :path="mdiHeartOutline" :size="18" class="shrink-0 text-ink-muted" />
-                        {{ $t("navbar.buttons.supporters") }}
                     </NuxtLink>
                 </div>
 

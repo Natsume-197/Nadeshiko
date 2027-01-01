@@ -59,12 +59,11 @@ const title = computed(() => {
 .study-header__count {
   min-width: 20px;
   padding-inline: 6px;
-  border-radius: 999px;
-  background: #ffd5df;
-  color: #70213e;
-  font-size: 11px;
-  font-weight: 700;
-  line-height: 18px;
+  border-radius: 6px;
+  background: rgb(255 255 255 / 0.2);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 20px;
   font-variant-numeric: tabular-nums;
   text-align: center;
 }
