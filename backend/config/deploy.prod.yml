@@ -112,7 +112,6 @@ env:
     ENVIRONMENT: production
     RELEASE_SHA: <%= ENV.fetch("VERSION", "unknown") %>
     PORT: 80
-    RUN_MIGRATIONS_ON_BOOT: "true"
     BASE_URL: https://nadeshiko.co
     PATREON_OAUTH_REDIRECT_URI: https://nadeshiko.co/link/patreon/callback
     PATREON_CAMPAIGN_URL: https://www.patreon.com/c/NadeshikoApp

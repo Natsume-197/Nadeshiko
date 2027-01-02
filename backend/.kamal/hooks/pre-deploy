@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+# Apply pending migrations before Kamal starts the new version, in a one-off container of the new image, while the
+# version in service keeps answering. A failure here stops the deploy before it touches any container. Kamal holds its
+# deploy lock meanwhile. See DEPLOYMENT.md, "What happens on a backend deploy (migrations)".
+
+set -euo pipefail
+
+# A rollback goes to a version whose migrations are already applied.
+case "${KAMAL_COMMAND:-}" in
+  deploy | redeploy) ;;
+  *) exit 0 ;;
+esac
+
+: "${KAMAL_DESTINATION:?pre-deploy: no destination}" "${KAMAL_VERSION:?pre-deploy: no version}"
+
+echo "pre-deploy: applying migrations to $KAMAL_DESTINATION with $KAMAL_VERSION"
+
+# The jobs role, so that it has that role's memory limit and not the API's.
+VERSION="$KAMAL_VERSION" kamal app exec -d "$KAMAL_DESTINATION" -r jobs --version "$KAMAL_VERSION" \
+  'npm run db:migrate:deploy'

@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { AppDataSource, initializeDatabase, runMigrations } from '@config/database';
+import { MigrationExecutor } from 'typeorm';
+import { AppDataSource, initializeDatabase, requireCurrentSchema } from '@config/database';
 import { logger } from '@config/log';
 
 afterEach(() => {
@@ -33,22 +34,19 @@ describe('initializeDatabase', () => {
   });
 });
 
-describe('runMigrations', () => {
-  it('logs success when migrations complete', async () => {
-    vi.spyOn(AppDataSource, 'runMigrations').mockResolvedValueOnce([] as any);
-    const infoSpy = vi.spyOn(logger, 'info').mockImplementation(() => logger);
+describe('requireCurrentSchema', () => {
+  const pending = (...names: string[]) =>
+    vi
+      .spyOn(MigrationExecutor.prototype, 'getPendingMigrations')
+      .mockResolvedValueOnce(names.map((name) => ({ name })) as any);
 
-    await runMigrations();
-
-    expect(infoSpy).toHaveBeenCalledWith('Database migrations completed successfully');
+  it('lets a server start when every migration is applied', async () => {
+    pending();
+    await expect(requireCurrentSchema()).resolves.toBeUndefined();
   });
 
-  it('logs and rethrows when migrations fail', async () => {
-    const error = new Error('migration failed');
-    vi.spyOn(AppDataSource, 'runMigrations').mockRejectedValueOnce(error);
-    const errorSpy = vi.spyOn(logger, 'error').mockImplementation(() => logger);
-
-    await expect(runMigrations()).rejects.toThrow('migration failed');
-    expect(errorSpy).toHaveBeenCalledWith(error, 'Database migrations failed');
+  it('stops one that is ahead of its database, and says from which migration', async () => {
+    pending('AddColumn1700000000001', 'AddIndex1700000000002');
+    await expect(requireCurrentSchema()).rejects.toThrow('2 pending migration(s), from AddColumn1700000000001');
   });
 });
