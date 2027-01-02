@@ -519,7 +519,7 @@ describe('the files of its notes', () => {
     expect(await sql('SELECT 1 FROM "StudyOwnNote" WHERE batch_id = $1', [first])).toEqual([]);
     expect(await rowsOf('StudyLookFile')).toBe(5);
 
-    await deleteDeck(TestDataSource, reader.id, await deckId(), { moveTo: null, lose: false });
+    await actOnCards(TestDataSource, reader.id, 'remove', WHOLE, { existing: true });
     const removed = async (): Promise<CardPage> => (await call('get', '/cards?filter=removed')).body;
     expect((await removed()).total).toBe(5);
     await sql(`UPDATE "StudyCard" SET removed_at = now() - interval '31 days' WHERE user_id = $1`, [reader.id]);

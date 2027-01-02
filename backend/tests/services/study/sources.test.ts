@@ -637,6 +637,22 @@ describe('progress through a source', () => {
     expect(source?.words).toMatchObject({ mature: 0, young: 1 });
   });
 
+  it('offers no word again that they study in another app, or have there as new or paused', async () => {
+    await wordSet('jlpt-n5', {}, [TABERU, NOMU, KAO, KININARU]);
+    await seedSource(reader.id, { kind: 'word_set', list: 'jlpt-n5' });
+    await TestDataSource.query(
+      `INSERT INTO "UserVocabularySource" (user_id, source, word_ids, states) VALUES ($1, 'anki', $2::int[], $3::smallint[])`,
+      [
+        reader.id,
+        [TABERU, NOMU, KAO, KININARU].map(({ id }) => id),
+        [VOCAB_STATE.YOUNG, VOCAB_STATE.LEARNING, VOCAB_STATE.NEW, VOCAB_STATE.SUSPENDED],
+      ],
+    );
+    const vocabulary = await getCachedUserVocabulary(TestDataSource, reader.id, Date.now());
+    const [source] = await describeSources(TestDataSource, reader, vocabulary);
+    expect(source?.words).toMatchObject({ known: 0, mature: 0, young: 2, left: 0 });
+  });
+
   it('is done with a word the reader took out of it, and has it still to come once the deck it was in is gone', async () => {
     const progress = async () => {
       const vocabulary = await getCachedUserVocabulary(TestDataSource, reader.id, reader.vocabularyRevision);

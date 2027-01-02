@@ -13,7 +13,7 @@ beforeEach(() => {
 test('imported Anki vocabulary counts without a profile or review history', async () => {
   loadUserDetailedVocabulary.mockResolvedValue(
     new Map([
-      [1, { state: VOCAB_STATE.KNOWN, ankiNoteId: 101, contributors: [{ source: 'anki', state: 'known' }] }],
+      [1, { state: VOCAB_STATE.KNOWN, ankiNoteId: 101, contributors: [{ source: 'anki', state: 'mature' }] }],
       [2, { state: VOCAB_STATE.LEARNING, ankiNoteId: 102, contributors: [{ source: 'anki', state: 'learning' }] }],
     ]),
   );
@@ -24,6 +24,31 @@ test('imported Anki vocabulary counts without a profile or review history', asyn
   const words = await loadGridWords({ query } as unknown as DataSource, 7, '', { source: '', deck: '', archive: [] });
   expect(query).toHaveBeenCalledWith(expect.any(String), [[1, 2], '']);
   expect(classify(words)).toMatchObject({ weak: '食', learning: '読' });
+});
+
+test('has every word that is known or being studied, with one source or with all of them', async () => {
+  const entry = (state: number, name: string) => ({ state, contributors: [{ source: 'anki', state: name }] });
+  loadUserDetailedVocabulary.mockResolvedValue(
+    new Map([
+      [1, entry(VOCAB_STATE.KNOWN, 'mature')],
+      [2, entry(VOCAB_STATE.MASTERED, 'mastered')],
+      [3, entry(VOCAB_STATE.YOUNG, 'young')],
+      [4, entry(VOCAB_STATE.LEARNING, 'learning')],
+      [5, entry(VOCAB_STATE.NEW, 'new')],
+      [6, entry(VOCAB_STATE.SUSPENDED, 'suspended')],
+      [7, entry(VOCAB_STATE.IGNORED, 'ignored')],
+    ]),
+  );
+  for (const source of ['', 'anki']) {
+    const query = vi.fn(async (_sql: string, [ids]: [number[]]) => ids.map((id) => ({ id, text: '食', parts: null })));
+    const words = await loadGridWords({ query } as unknown as DataSource, 7, '', { source, deck: '', archive: [] });
+    expect(words.map(({ id, known }) => [id, known])).toEqual([
+      [1, true],
+      [2, true],
+      [3, false],
+      [4, false],
+    ]);
+  }
 });
 
 function word(text: string, ruby?: string, trouble = false, known = true): GridWord {
@@ -61,7 +86,7 @@ test('loadGridWords filters vocabulary, computes min strength and skips recent-l
         ankiNoteId: 101,
         isLeech: false,
         lapses: 0,
-        contributors: [{ source: 'anki', state: 'known' }],
+        contributors: [{ source: 'anki', state: 'mature' }],
       },
     ],
     [

@@ -81,6 +81,10 @@ export function unifiedStateOf(state: VocabStateCode, source: VocabSourceName): 
 export const isKnownState = (state: VocabStateCode): boolean =>
   state === VOCAB_STATE.KNOWN || state === VOCAB_STATE.MASTERED;
 
+/** Whether a stored state is of a word that the reader studies and does not know yet (`young` or `learning`). */
+export const isBegunState = (state: VocabStateCode): boolean =>
+  state === VOCAB_STATE.YOUNG || state === VOCAB_STATE.LEARNING;
+
 export type WordSetStateCode = typeof VOCAB_STATE.KNOWN | typeof VOCAB_STATE.IGNORED;
 
 export interface PackedSourceEntries {

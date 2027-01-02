@@ -1,7 +1,7 @@
 import type { KanjiIndexRow } from '@brigadasos/nadeshiko-shared/kanjiGrid';
 import type { DataSource } from 'typeorm';
 import { loadUserDetailedVocabulary } from '@app/services/vocabulary/repository';
-import { VOCAB_STATE } from '@app/services/vocabulary/types';
+import { isBegunState, isKnownState, type WordSourceContributor } from '@app/services/vocabulary/types';
 
 import { classify, type GridWord, type ReviewSignal, type Strength } from '@brigadasos/nadeshiko-shared/kanjiGrid';
 import { readingKey, readingInWord } from './dictionary/kanji';
@@ -12,6 +12,10 @@ export interface StudyFilter {
   archive: ReviewSignal[];
   replayOnly?: boolean;
 }
+
+const KNOWN_THERE: ReadonlySet<WordSourceContributor['state']> = new Set(['mature', 'mastered']);
+const STUDIED_THERE: ReadonlySet<WordSourceContributor['state']> = new Set([...KNOWN_THERE, 'young', 'learning']);
+
 export async function loadGridWords(
   db: DataSource,
   userId: number,
@@ -32,8 +36,8 @@ export async function loadGridWords(
   for (const [id, item] of vocabulary) {
     if ((filter.deck || filter.replayOnly) && !signals.has(item.ankiNoteId ?? 0)) continue;
     const active = filter.source
-      ? item.contributors.some((c) => c.source === filter.source && (c.state === 'known' || c.state === 'learning'))
-      : item.state === VOCAB_STATE.KNOWN || item.state === VOCAB_STATE.LEARNING;
+      ? item.contributors.some((c) => c.source === filter.source && STUDIED_THERE.has(c.state))
+      : isKnownState(item.state) || isBegunState(item.state);
     if (active) ids.push(id);
   }
   if (!ids.length) return [];
@@ -75,7 +79,7 @@ export async function loadGridWords(
       ...row,
       cards,
       strength,
-      known: source ? source.state === 'known' : entry?.state === VOCAB_STATE.KNOWN,
+      known: source ? KNOWN_THERE.has(source.state) : entry !== undefined && isKnownState(entry.state),
       trouble:
         anki &&
         (strength !== undefined

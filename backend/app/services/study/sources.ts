@@ -24,8 +24,8 @@ import { loadDerivationIndex } from '@app/services/dictionary/derivations';
 import { kanjiFormSql, usuallyKanaSql } from '@app/services/dictionary/vocabulary';
 import { hasPlus } from '@app/services/vocabulary/quota';
 import { loadCurrentWordSets, loadWordSetsMap, type WordSetRecord } from '@app/services/vocabulary/wordSets';
-import type { CachedUserVocabulary } from '@app/services/vocabulary/types';
-import { VOCAB_STATE } from '@app/services/vocabulary/types';
+import type { CachedUserVocabulary, VocabStateCode } from '@app/services/vocabulary/types';
+import { isBegunState, VOCAB_STATE } from '@app/services/vocabulary/types';
 import { episodeTimeline, titleCorpus, type TitleCorpus } from '@app/services/media/titleInsights';
 import { smartSearchSemaphore } from '@app/services/search/segmentDocument/comprehensionFilter';
 import type { Db } from './db';
@@ -569,7 +569,7 @@ export async function wordsOfLists(db: DataSource, userId: number): Promise<Read
 }
 
 /** Words the reader has in another tool (Anki, jpdb…), which no list offers again: the ones that they are `learning`
- * there, or have there as new. And the ones that the deck of their Anki will bring one day. */
+ * there, or have there as new or paused. And the ones that the deck of their Anki will bring one day. */
 export async function studiedElsewhere(
   db: Db,
   userId: number,
@@ -577,15 +577,16 @@ export async function studiedElsewhere(
   const [rows, { begun, coming }] = await Promise.all([
     db.query(`SELECT word_ids, states FROM "UserVocabularySource" WHERE user_id = $1 AND source <> 'nadeshiko'`, [
       userId,
-    ]) as Promise<Array<{ word_ids: number[]; states: number[] }>>,
+    ]) as Promise<Array<{ word_ids: number[]; states: VocabStateCode[] }>>,
     wordsInAnki(db, userId),
   ]);
   const words = new Set(begun);
   const learning = new Set(begun);
   for (const row of rows) {
     row.word_ids.forEach((id, i) => {
-      if (row.states[i] === VOCAB_STATE.LEARNING || row.states[i] === VOCAB_STATE.NEW) words.add(id);
-      if (row.states[i] === VOCAB_STATE.LEARNING) learning.add(id);
+      const state = row.states[i] ?? VOCAB_STATE.UNKNOWN;
+      if (isBegunState(state)) learning.add(id);
+      if (isBegunState(state) || state === VOCAB_STATE.NEW || state === VOCAB_STATE.SUSPENDED) words.add(id);
     });
   }
   return { words, learning, coming: new Set(coming) };

@@ -646,7 +646,7 @@ describe('changing cards', () => {
     await mark(TABERU, 'known');
     await mark(NOMU, 'ignored');
     expect(await states()).toEqual([
-      ['known', undefined],
+      ['mastered', undefined],
       ['ignored', undefined],
       ['unknown', undefined],
     ]);
@@ -1178,7 +1178,16 @@ it('emptying My Vocabulary leaves the words of the study cards, and nothing else
 
   const res = await request(app).delete('/v1/user/vocabulary');
 
-  expect(res.body.counts).toEqual({ known: 0, learning: 1, ignored: 0 });
+  expect(res.body.counts).toEqual({
+    known: 0,
+    mature: 0,
+    mastered: 0,
+    young: 1,
+    learning: 0,
+    new: 0,
+    suspended: 0,
+    ignored: 0,
+  });
   const left = await TestDataSource.query(`SELECT source, word_ids FROM "UserVocabularySource" WHERE user_id = $1`, [
     reader.id,
   ]);
