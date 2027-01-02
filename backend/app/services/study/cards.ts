@@ -95,7 +95,22 @@ export const leechSql = (settings: Pick<StudySettings, 'options'>): string =>
 export const keyOfRow = (row: Pick<StudyCardRow, 'word_id' | 'reading' | 'kind'>): string =>
   studyCardKey(row.word_id, row.reading, KINDS[row.kind] ?? 'reading');
 
-export function scheduleOfRow(row: StudyCardRow): StudySchedule {
+export function scheduleOfRow(
+  row: Pick<
+    StudyCardRow,
+    | 'state'
+    | 'step'
+    | 'stability'
+    | 'difficulty'
+    | 'stability_slow'
+    | 'stability_fast'
+    | 'due_at'
+    | 'last_review_at'
+    | 'interval_days'
+    | 'reps'
+    | 'lapses'
+  >,
+): StudySchedule {
   const { stability_slow: slow, stability_fast: fast } = row;
   return {
     state: stateName(row.state),

@@ -43,6 +43,7 @@ import {
   kindCode,
   KNOWN_SQL,
   leechSql,
+  resolveReadings,
   scheduleOfRow,
   type StudyCardRow,
 } from './cards';
@@ -52,10 +53,18 @@ import { memoryOfCard } from './memory';
 import { loadTitles, TITLE_SQL } from './own/looks';
 import { describeOwn, hasOwnScene, loadOwn, type OwnScene } from './own/scenes';
 import { countScenes, sceneTitles } from './scenes';
-import { describeStudyCards, type StudyReader, type StudySessionCard } from './session';
+import {
+  completeCards,
+  describeStudyCards,
+  newSlot,
+  sceneReader,
+  type StudyReader,
+  type StudySessionCard,
+} from './session';
 import { loadByDeck } from './decks';
 import { loadStudySettings, startOfDay, type StudySettings, todayOf } from './settings';
-import { cardsInAnki, listedCards } from './theirAnki';
+import { countedAs } from './spokenWords';
+import { browseableCards, cardsInAnki } from './theirAnki';
 
 /** The reader's cards as a list to look through, and one of them with its history. */
 
@@ -139,7 +148,8 @@ const dueSql = (settings: StudySettings, end: string): string =>
   `(c.standing IN ('learning', 'young', 'mature') AND c.due_at < ${end}::timestamptz AND ${isNotPaused(settings)})`;
 
 /** Words that were given by a deck, by an episode or by a collection are all of the decks. */
-const ORIGIN_SQL = `CASE WHEN c.added_from IN ('scene', 'word', 'import', 'anki') THEN c.added_from ELSE 'list' END`;
+const ORIGIN_SQL = `CASE WHEN c.added_from IN ('scene', 'word', 'import', 'anki') THEN c.added_from
+  WHEN c.added_from IS NULL THEN NULL ELSE 'list' END`;
 
 /** What readers may type another way: without the accent, "accion" finds "acción", or with a phone's own apostrophe. */
 const ALIKE: Record<string, string> = {
@@ -213,7 +223,7 @@ async function foundCards(
   return {
     params,
     param,
-    table: cardsWhere(settings, listedCards(CARD_COLUMNS), `${source} AND ${found}`, whole),
+    table: cardsWhere(settings, browseableCards(CARD_COLUMNS), `${source} AND ${found}`, whole),
   };
 }
 
@@ -309,7 +319,7 @@ interface Alike {
   inAnki: boolean;
   standing: CardStanding;
   due: boolean;
-  from: CardOrigin;
+  from: CardOrigin | null;
   slipping: boolean;
   cards: number;
 }
@@ -445,6 +455,47 @@ const recallToday = (schedule: StudySchedule, rules: StudyRules): number | null 
     ? recallOf(schedule, elapsedBetween(schedule.lastReviewAt, Date.now(), rules), rules)
     : null;
 
+/** A word marked as known without a StudyCard row yet, shown with its scene and when it was marked. */
+async function knownMarkDetail(
+  db: DataSource,
+  reader: StudyReader,
+  key: string,
+  word: { wordId: number; reading: string; kind: string },
+  locale: 'en' | 'es',
+): Promise<CardDetail | null> {
+  if (word.kind !== 'reading' || word.wordId <= 0) return null;
+  const [mark]: Array<{ updated_at: Date }> = await db.query(
+    `SELECT max(u.updated_at) AS updated_at
+       FROM "UserVocabularyMark" u
+      WHERE u.user_id = $1 AND u.word_id = ANY($2::int[]) AND u.state = ${VOCAB_STATE.KNOWN}
+     HAVING count(*) > 0
+        AND NOT EXISTS (
+          SELECT 1 FROM "StudyCard" c
+           WHERE c.user_id = $1 AND c.word_id = $3 AND c.kind = 0
+             AND (c.removed_at IS NULL OR c.removed_at >= max(u.updated_at)))`,
+    [reader.id, countedAs(word.wordId), word.wordId],
+  );
+  if (!mark) return null;
+  const [reading] = await resolveReadings(db, [word]);
+  if (reading !== word.reading) return null;
+  const [described] = await completeCards(db, [newSlot(key, word.wordId)], await sceneReader(db, reader), locale);
+  if (!described) return null;
+  return {
+    card: described,
+    standing: 'known',
+    slipping: false,
+    dueIn: null,
+    addedAt: mark.updated_at.getTime(),
+    addedFrom: null,
+    own: null,
+    recall: null,
+    memory: null,
+    position: null,
+    scenes: 0,
+    reviews: [],
+  };
+}
+
 /** One card in full with its history, or null when the reader has no such card. */
 export async function cardDetail(
   db: DataSource,
@@ -460,7 +511,7 @@ export async function cardDetail(
        FROM ${cardsWhere(settings, '"StudyCard"', 'c.user_id = $1 AND c.word_id = $3 AND c.reading = $4 AND c.kind = $5')}`,
     [reader.id, await wordsSaid(db, reader.id, VOCAB_STATE.KNOWN), card.wordId, card.reading, kindCode(card.kind)],
   );
-  if (!row) return null;
+  if (!row) return knownMarkDetail(db, reader, key, card, locale);
   const title = (await sceneTitles(db, reader.id, [row.source_id])).get(row.source_id ?? 0);
   const [[described], histories, brought, scenes, position] = await Promise.all([
     describeStudyCards(db, reader, [row], locale),

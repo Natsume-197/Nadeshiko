@@ -10,6 +10,11 @@ export function toHiragana(text: string): string {
   return out;
 }
 
+const KATAKANA_RANGE = Array.from({ length: 0x30f6 - 0x30a1 + 1 }, (_, i) => String.fromCodePoint(0x30a1 + i)).join('');
+const HIRAGANA_RANGE = toHiragana(KATAKANA_RANGE);
+/** Postgres expression matching `toHiragana`. */
+export const toHiraganaSql = (expr: string): string => `translate(${expr}, '${KATAKANA_RANGE}', '${HIRAGANA_RANGE}')`;
+
 /** A godan 連用形 ending to its dictionary ending (切り → 切る, 書き → 書く). */
 export const GODAN_RENYOU_TO_DICT_END: Readonly<Record<string, string>> = {
   い: 'う',

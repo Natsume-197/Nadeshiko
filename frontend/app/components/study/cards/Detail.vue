@@ -157,7 +157,13 @@ const main = computed(() => {
     ...(!isWord.value || standing.value === 'known' ? [] : [lookOf('known')]),
   ];
 });
-const isLive = computed(() => standing.value !== null && standing.value !== 'removed' && standing.value !== 'next');
+const isLive = computed(
+  () =>
+    standing.value !== null &&
+    standing.value !== 'removed' &&
+    standing.value !== 'next' &&
+    detail.value?.addedFrom !== null,
+);
 const canRestart = computed(
   () => detail.value !== null && detail.value.reviews.length > 0 && detail.value.card.schedule.state !== 'new',
 );
@@ -247,6 +253,7 @@ const openWord = (query: string) => window.open(wordPath(query), '_blank', 'noop
             </button>
             <StudyMoreMenu id="nd-study-card-more" :label="t('study.review.more')" :disabled="busy" width="min-w-60" test-id="study-card-more">
               <StudyMenuItem v-if="!isOfNoWord(card)" :icon="mdiBookOpenVariant" :text="t('study.cards.word.see')" :to="wordPath(card.word.headword)" target="_blank" data-testid="study-card-search" />
+              <StudyMenuItem v-if="isWord && standing === 'known' && !isLive" :icon="lookOf('ignore').icon" :text="lookOf('ignore').name" data-testid="study-card-ignore-word" @click="act('ignore')" />
               <template v-if="isLive">
                 <StudyMenuItem v-if="decks.length > 1" :icon="mdiFolderMoveOutline" :text="t('study.cards.deck.action')" data-testid="study-card-deck" @click="over = 'deck'" />
                 <StudyMenuItem v-if="isForToday(detail) && !isResting(detail)" :icon="lookOf('later').icon" :text="lookOf('later').name" data-testid="study-card-later" @click="act('later')" />

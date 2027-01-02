@@ -9,6 +9,10 @@ const COUNTED_AS = new Map([...SPOKEN].map(([counted, spoken]) => [spoken, count
 /** The word to study for a word id that comes from the subtitles. */
 export const spokenWord = (wordId: number): number => SPOKEN.get(wordId) ?? wordId;
 
+/** Postgres expression matching `spokenWord`. */
+export const spokenWordSql = (expr: string): string =>
+  `CASE ${[...SPOKEN].map(([counted, spoken]) => `WHEN ${expr} = ${counted} THEN ${spoken}`).join(' ')} ELSE ${expr} END`;
+
 /** The ids our subtitles count a word under. */
 export function countedAs(wordId: number): number[] {
   const counted = COUNTED_AS.get(wordId);

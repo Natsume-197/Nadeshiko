@@ -127,10 +127,13 @@ describe('the words to come', () => {
     await act('known', TABERU);
     await act('ignore', KAO);
     expect(await words()).toEqual(['飲む', 'やばい']);
-    expect((await browse({ filter: 'all' })).counts).toMatchObject({ all: 0, next: 2 });
+    expect((await browse({ filter: 'all' })).counts).toMatchObject({ all: 1, known: 1, next: 2 });
+    expect(await words({ filter: 'known' })).toEqual(['食べる']);
 
-    await act('unmark', TABERU, KAO);
+    await actOnCards(TestDataSource, reader.id, 'resume', [keyOf(TABERU)], { existing: true });
+    await act('unmark', KAO);
     expect(await words()).toEqual(['食べる', '飲む', 'やばい', '顔']);
+    expect((await browse({ filter: 'all' })).counts).toMatchObject({ all: 0, known: 0, next: 4 });
   });
 
   it('are selected all at once', async () => {

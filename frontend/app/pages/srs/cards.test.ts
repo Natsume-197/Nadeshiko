@@ -82,7 +82,7 @@ vi.stubGlobal('useAnkiDoor', () => ({ isSynced: computed(() => true), path: comp
 import Cards from './cards.vue';
 
 /** The reader's cards on the server: `standing` is all an action changes here. */
-let cards: Array<{ key: string; standing: CardStanding; deck?: number }>;
+let cards: Array<{ key: string; standing: CardStanding; deck?: number; markOnly?: boolean }>;
 let asked: URLSearchParams[];
 /** The cards that were read whole, in order. */
 let read: string[];
@@ -135,12 +135,14 @@ function serve(
       return { ...word, ...facts, key: card.key, standing, slipping: false, drawn: null, own: null };
     }
     return {
-      card: studyCard(card.key, { deck: standing === 'next' ? null : (card.deck ?? 2) }),
+      card: studyCard(card.key, { deck: standing === 'next' || card.markOnly ? null : (card.deck ?? 2) }),
       standing,
       slipping: false,
       ...(standing === 'next'
         ? { dueIn: null, addedAt: null, addedFrom: null }
-        : { dueIn: 3, addedAt: 0, addedFrom: 'list' }),
+        : card.markOnly
+          ? { dueIn: null, addedAt: 0, addedFrom: null }
+          : { dueIn: 3, addedAt: 0, addedFrom: 'list' }),
       recall: null,
       memory: null,
       position: null,
@@ -168,6 +170,7 @@ function serve(
     const { action, keys } = body as { action: string; keys: string[] };
     const touched = cards.filter(({ key }) => keys.includes(key));
     const paused = touched.filter(({ standing }) => standing === 'paused').map(({ key }) => key);
+    const known = touched.filter(({ standing }) => standing === 'known').map(({ key }) => key);
     if (action === 'known' || action === 'ignore' || action === 'unmark') {
       // A word to come has no card, only a mark.
       for (const card of touched) card.standing = action === 'unmark' ? 'next' : 'known';
@@ -180,7 +183,8 @@ function serve(
       restore: 'young',
     };
     for (const card of touched) card.standing = after[action] ?? card.standing;
-    return { cards: touched.length, undo: [], paused, known: [], ignored: [] };
+    if (action === 'resume') cards = cards.filter((card) => !(card.markOnly && keys.includes(card.key)));
+    return { cards: touched.length, undo: [], paused, known, ignored: [] };
   }
   asked.push(new URLSearchParams(query as Record<string, string>));
   const found = matching(query);
@@ -1001,5 +1005,17 @@ describe('the words to come', () => {
     expect(at('study-cards-show-next').text()).toBe('See the 3 words to come');
     await press('study-cards-show-next');
     expect(rows()).toBe(3);
+  });
+
+  test('opening a mark-only known word and resuming it closes the window cleanly', async () => {
+    cards = [{ key: '9:かな:reading', standing: 'known', markOnly: true }];
+
+    await visit('/srs/cards?filter=known&card=9:かな:reading');
+    expect(at('study-card-resume').exists()).toBe(true);
+    expect(at('study-card-edit').exists()).toBe(false);
+    await press('study-card-resume');
+    expect(query()).toEqual({ filter: 'known' });
+    expect(rows()).toBe(0);
+    expect(line?.message).toBe('1 card is back in your reviews');
   });
 });

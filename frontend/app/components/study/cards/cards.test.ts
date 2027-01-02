@@ -476,6 +476,11 @@ describe('a card', () => {
       detail({ standing: 'known', dueIn: null }),
       ['edit', 'scenes', 'resume', ...more, ...last, 'restart', 'remove'],
     ],
+    [
+      'marked known without a card yet',
+      detail({ standing: 'known', dueIn: null, addedFrom: null, reviews: [] }),
+      ['resume', 'search', 'ignore-word'],
+    ],
     ['deleted', detail({ standing: 'removed', dueIn: null }), ['restore', 'search']],
     ['to come', detail({ standing: 'next', dueIn: null, reviews: [] }), ['known', 'ignore', 'search']],
   ])('%s offers what makes sense', async (_, shown, names) => {

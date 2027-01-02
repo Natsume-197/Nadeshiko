@@ -66,6 +66,15 @@ const SAID_NUMBERS: ReadonlyArray<readonly [wordId: number, reading: string]> = 
 ];
 const SAID_FIRST = SAID_NUMBERS.map(([id, reading]) => `(k.word_id = ${id} AND k.text = '${reading}')`).join(' OR ');
 
+/** The preferred kana reading of a word, matching its shown kanji form when one exists. */
+export const preferredKanaSql = (word: string, kanjiForm = kanjiFormSql(word)): string =>
+  `(SELECT k.text FROM dict.form k
+     WHERE k.word_id = ${word} AND k.kana AND k.active
+     ORDER BY (${SAID_FIRST}) DESC,
+              (${kanjiForm} IS NULL OR k.applies_to_kanji = '{}' OR '*' = ANY (k.applies_to_kanji)
+               OR ${kanjiForm} = ANY (k.applies_to_kanji)) DESC,
+              k.common DESC, k.idx LIMIT 1)`;
+
 /** The spelling, reading, furigana, meaning and rank query shared by the JLPT lists and the episode word lists.
  * `wordsCte` selects the `word_id`s to describe; `$2` is the sense language. Names keep their kana-only spellings. */
 function summarySql(wordsCte: string, orderBy: string, episode = false): string {
@@ -77,13 +86,8 @@ function summarySql(wordsCte: string, orderBy: string, episode = false): string 
          JOIN dict.word w ON w.id = p.word_id AND w.active
      ), spelled AS MATERIALIZED (
        SELECT x.word_id, x.source, x.kanji_form, x.usually_kana,
-              (SELECT k.text FROM dict.form k
-                WHERE k.word_id = x.word_id AND k.kana AND k.active
-                -- The reading of the shown spelling first (a kana form can apply to some kanji forms only).
-                ORDER BY (${SAID_FIRST}) DESC,
-                         (x.kanji_form IS NULL OR k.applies_to_kanji = '{}' OR '*' = ANY (k.applies_to_kanji)
-                          OR x.kanji_form = ANY (k.applies_to_kanji)) DESC,
-                         k.common DESC, k.idx LIMIT 1) AS kana
+              -- The reading of the shown spelling first (a kana form can apply to some kanji forms only).
+              ${preferredKanaSql('x.word_id', 'x.kanji_form')} AS kana
          FROM words x
      ), shown AS MATERIALIZED (
        SELECT s.word_id, s.source, s.kana,

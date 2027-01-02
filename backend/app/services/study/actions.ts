@@ -84,13 +84,24 @@ interface RestingCards {
 
 async function restingCards(db: Db, userId: number, keys: readonly string[]): Promise<RestingCards> {
   const resting: RestingCards = { paused: [], known: [], ignored: [] };
-  const rows = [...(await loadCardsByKey(db, userId, keys)).values()].filter((row) => row.suspended_at !== null);
-  if (rows.length === 0) return resting;
-  const known = new Set(await wordsSaid(db, userId, VOCAB_STATE.KNOWN));
-  const ignored = new Set(await wordsSaid(db, userId, VOCAB_STATE.IGNORED));
-  for (const row of rows) {
-    const why = known.has(row.word_id) ? 'known' : ignored.has(row.word_id) ? 'ignored' : 'paused';
-    resting[why].push(keyOfRow(row));
+  if (keys.length === 0) return resting;
+  const [found, known, ignored] = await Promise.all([
+    loadCardsByKey(db, userId, keys),
+    wordsSaid(db, userId, VOCAB_STATE.KNOWN).then((ids) => new Set(ids)),
+    wordsSaid(db, userId, VOCAB_STATE.IGNORED).then((ids) => new Set(ids)),
+  ]);
+  for (const key of new Set(keys)) {
+    const row = found.get(key);
+    if (row) {
+      if (row.suspended_at === null) continue;
+      const why = known.has(row.word_id) ? 'known' : ignored.has(row.word_id) ? 'ignored' : 'paused';
+      resting[why].push(keyOfRow(row));
+      continue;
+    }
+    const card = parseStudyCardKey(key);
+    if (!card || card.kind === 'writing' || card.wordId <= 0) continue;
+    if (known.has(card.wordId)) resting.known.push(key);
+    else if (ignored.has(card.wordId)) resting.ignored.push(key);
   }
   return resting;
 }
@@ -122,10 +133,13 @@ export async function actOnCards(
     return { cards: wordIds.length, undo: [], ...resting };
   }
   const marks = GIVES_WAY[action];
-  if (marks) await takeBackMarks(dataSource, userId, wordIdsOf(keys).flatMap(countedAs), marks);
+  const taken = marks ? await takeBackMarks(dataSource, userId, wordIdsOf(keys).flatMap(countedAs), marks) : [];
   return changeStudy(dataSource, userId, async (db) => {
     const rows = await existingCards(db, userId, keys, which);
-    if (rows.length === 0) return { cards: 0, undo: [], ...resting };
+    const takenWords = new Set(taken.map(({ wordId }) => spokenWord(wordId)));
+    const rowWords = new Set(rows.map((row) => row.word_id));
+    const unmarked = action === 'resume' ? [...takenWords].filter((id) => !rowWords.has(id)).length : 0;
+    if (rows.length === 0) return { cards: unmarked, undo: [], ...resting };
     if (action === 'restart') {
       const { at = Date.now(), undoneBy } = which;
       const undo = await restartCards(
@@ -147,7 +161,7 @@ export async function actOnCards(
         rows.map((row) => row.id),
       ]);
     }
-    return { cards: rows.length, undo: [], ...resting };
+    return { cards: rows.length + unmarked, undo: [], ...resting };
   });
 }
 

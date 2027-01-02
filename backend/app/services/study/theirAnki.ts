@@ -1,4 +1,8 @@
+import { kanjiFormSql, preferredKanaSql } from '@app/services/dictionary/vocabulary';
+import { toHiraganaSql } from '@app/services/parser/combine/kana';
+import { VOCAB_STATE } from '@app/services/vocabulary/types';
 import type { Db } from './db';
+import { spokenWordSql } from './spokenWords';
 
 /**
  * The decks of the reader's Anki beside the cards they have here (task 73). A word that is in both is asked once: there,
@@ -73,3 +77,54 @@ export const listedCards = (columns: string, reviewed = false): string => `(
      AND NOT EXISTS (SELECT 1 FROM "StudyCard" c
                       WHERE c.user_id = $1 AND c.word_id = their.word_id AND c.kind = 0 AND c.removed_at IS NULL
                         AND NOT ${askedInAnki()}))`;
+
+/**
+ * Words reader `$1` marked manually as known that do not have a reading card in `"StudyCard"` or in their synced Anki
+ * decks, shaped like `CARD_COLUMNS` + `created_at` so SRS browse and card stats stay coherent with My Vocabulary. A card
+ * deleted at or after the mark stays in Deleted rather than reappearing under Already knew.
+ */
+export const knownMarkCards = (): string => `
+  SELECT (-m.word_id)::bigint AS id, m.word_id, ${toHiraganaSql('m.kana')} AS reading,
+         0::smallint AS kind, 0::smallint AS state, 0::smallint AS step,
+         NULL::float8 AS stability, NULL::float8 AS difficulty,
+         NULL::real AS stability_slow, NULL::real AS stability_fast,
+         m.updated_at AS due_at, NULL::timestamptz AS last_review_at,
+         0 AS interval_days, 0 AS reps, 0 AS lapses,
+         m.updated_at AS suspended_at, NULL::timestamptz AS removed_at,
+         NULL::int AS segment_id, false AS pinned,
+         NULL::text AS added_from, NULL::int AS source_id, NULL::int AS deck_id,
+         NULL::text AS meaning, NULL::text AS note,
+         m.updated_at AS created_at
+    FROM (
+      SELECT x.word_id, x.updated_at, ${preferredKanaSql('x.word_id', 'x.kanji_form')} AS kana
+        FROM (
+          SELECT g.word_id, g.updated_at, ${kanjiFormSql('g.word_id')} AS kanji_form
+            FROM (
+              SELECT ${spokenWordSql('u.word_id')} AS word_id, max(u.updated_at) AS updated_at
+                FROM "UserVocabularyMark" u
+               WHERE u.user_id = $1 AND u.state = ${VOCAB_STATE.KNOWN}
+               GROUP BY 1
+            ) g
+            JOIN dict.word w ON w.id = g.word_id AND w.active
+           WHERE NOT EXISTS (
+                   SELECT 1 FROM "StudyCard" c
+                    WHERE c.user_id = $1 AND c.word_id = g.word_id AND c.kind = 0
+                      AND (c.removed_at IS NULL OR c.removed_at >= g.updated_at))
+             AND NOT EXISTS (
+                   SELECT 1 FROM "AnkiDeck" d JOIN "AnkiEntry" e ON e.deck_id = d.id
+                    WHERE d.user_id = $1 AND e.word_id = g.word_id AND e.main)
+        ) x
+    ) m
+   WHERE m.kana IS NOT NULL`;
+
+/** Everything SRS browse and card stats show: the reader's cards, their Anki decks, and words they marked as known. */
+export const browseableCards = (columns: string): string => `(
+  SELECT ${columns}, c.created_at FROM "StudyCard" c
+   WHERE c.user_id = $1 AND (c.removed_at IS NOT NULL OR NOT ${askedInAnki()}) AND ${CAN_BE_SHOWN}
+  UNION ALL
+  ${cardsInAnki(false)} AND main
+     AND NOT EXISTS (SELECT 1 FROM "StudyCard" c
+                      WHERE c.user_id = $1 AND c.word_id = their.word_id AND c.kind = 0 AND c.removed_at IS NULL
+                        AND NOT ${askedInAnki()})
+  UNION ALL
+  ${knownMarkCards()})`;

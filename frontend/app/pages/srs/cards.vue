@@ -198,10 +198,11 @@ async function act(action: CardChange, keys: string[]) {
   void backToList();
 }
 const isNext = computed(() => listing.value.filter === 'next');
-/** Done from the window over the list. A word to come has no card to go on looking at. */
+/** Done from the window over the list. A word without a card has no card to go on looking at. */
 function actOnOpen(action: CardChange, key: string) {
+  const withoutCard = isNext.value || details.peek(key, isNext.value)?.detail?.addedFrom === null;
   void act(action, [key]);
-  if (isNext.value) close();
+  if (withoutCard) close();
 }
 
 /** The window that asks for the deck of the selected cards. */

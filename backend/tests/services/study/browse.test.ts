@@ -353,3 +353,71 @@ describe('one card', () => {
     expect(await cardDetail(TestDataSource, reader, 'nothing', 'en')).toBeNull();
   });
 });
+
+describe('words marked as known without a card yet', () => {
+  it('appear under Already knew and All, are searchable, and open in detail with resume support', async () => {
+    const coffee: SeedWord = { id: 1051960, kana: ['コーヒー'], gloss: 'coffee' };
+    const watashi: SeedWord = { id: 1311110, kanji: ['私'], kana: ['わたし'], gloss: 'I' };
+    await seedWords([coffee, watashi]);
+
+    await act('known', TABERU);
+    await TestDataSource.query(
+      `INSERT INTO "UserVocabularyMark" (user_id, word_id, state) VALUES ($1, $2, 1), ($1, $3, 1)`,
+      [reader.id, coffee.id, 2842390],
+    );
+
+    const page = await list();
+    expect(page.counts).toMatchObject({ all: 3, known: 3, new: 0, paused: 0 });
+    expect(page.origins).toEqual({ scene: 0, word: 0, list: 0, import: 0, anki: 0 });
+    expect((await words({ filter: 'known' })).toSorted()).toEqual(['コーヒー', '私', '食べる'].toSorted());
+    expect(await words({ q: 'コーヒー' })).toEqual(['コーヒー']);
+    expect(await words({ q: 'こーひー' })).toEqual(['コーヒー']);
+    expect(await words({ q: 'coffee' })).toEqual(['コーヒー']);
+    expect(await words({ from: 'word' })).toEqual([]);
+
+    const keys = await listCardKeys(TestDataSource, reader.id, { ...EVERY_CARD, filter: 'known' });
+    expect(keys.toSorted()).toEqual([`${coffee.id}:こーひー:reading`, keyOf(watashi), keyOf(TABERU)].toSorted());
+
+    const detail = await cardDetail(TestDataSource, reader, `${coffee.id}:こーひー:reading`, 'en');
+    expect(detail).toMatchObject({
+      standing: 'known',
+      addedFrom: null,
+      dueIn: null,
+      reviews: [],
+      card: { key: `${coffee.id}:こーひー:reading`, word: { headword: 'コーヒー' } },
+    });
+    expect(detail?.addedAt).toEqual(expect.any(Number));
+    expect(await cardDetail(TestDataSource, reader, keyOf(watashi), 'en')).toMatchObject({
+      standing: 'known',
+      addedFrom: null,
+      card: { key: keyOf(watashi), word: { headword: '私' } },
+    });
+
+    const resumed = await actOnCards(TestDataSource, reader.id, 'resume', [keyOf(TABERU), keyOf(watashi)], {
+      existing: true,
+    });
+    expect(resumed).toMatchObject({ cards: 2, paused: [], ignored: [] });
+    expect(resumed.known.toSorted()).toEqual([keyOf(watashi), keyOf(TABERU)].toSorted());
+    expect(await words({ filter: 'known' })).toEqual(['コーヒー']);
+    const studyCards = await TestDataSource.query(`SELECT id FROM "StudyCard" WHERE user_id = $1`, [reader.id]);
+    expect(studyCards).toEqual([]);
+  });
+
+  it('are not duplicated when a card exists, and stay in Deleted after a known card is deleted', async () => {
+    await add('list', TABERU, NOMU);
+    await act('known', TABERU, NOMU);
+    expect((await list()).counts).toMatchObject({ all: 2, known: 2, removed: 0 });
+
+    await act('remove', NOMU);
+    expect((await list()).counts).toMatchObject({ all: 1, known: 1, removed: 1 });
+    expect(await words({ filter: 'known' })).toEqual(['食べる']);
+    expect(await words({ filter: 'removed' })).toEqual(['飲む']);
+
+    // Re-marking a previously deleted word later surfaces it under Already knew again.
+    await TestDataSource.query(
+      `UPDATE "UserVocabularyMark" SET updated_at = now() + interval '1 minute' WHERE user_id = $1 AND word_id = $2`,
+      [reader.id, NOMU.id],
+    );
+    expect((await words({ filter: 'known' })).toSorted()).toEqual(['食べる', '飲む'].toSorted());
+  });
+});

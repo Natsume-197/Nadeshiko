@@ -96,6 +96,15 @@ describe('how the cards are', () => {
     await actOnCards(TestDataSource, reader.id, 'remove', [keyOf(KAO)]);
     await actOnCards(TestDataSource, reader.id, 'known', [keyOf(TABERU)]);
     expect((await stats()).counts).toEqual({ ...NONE, learning: 1, young: 1, mature: 1, known: 1, paused: 1 });
+
+    // A word marked as known without a StudyCard row is counted under known too, without counting as an added card.
+    const markOnly: SeedWord = { id: 1051960, kana: ['コーヒー'], gloss: 'coffee' };
+    await seedWords([markOnly]);
+    const addedBefore = (await stats()).added;
+    await actOnCards(TestDataSource, reader.id, 'known', [`${markOnly.id}:こーひー:reading`]);
+    const after = await stats();
+    expect(after.counts).toEqual({ ...NONE, learning: 1, young: 1, mature: 1, known: 2, paused: 1 });
+    expect(after.added).toEqual(addedBefore);
   });
 
   it('counts apart the ones that wait for another day', async () => {

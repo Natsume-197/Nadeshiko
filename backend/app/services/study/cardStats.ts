@@ -15,7 +15,7 @@ import { cardsWhere } from './browse';
 import { CARD_COLUMNS, comesUp, scheduleOfRow, type StudyCardRow } from './cards';
 import { loadByDeck, type OnlyDeck } from './decks';
 import { dayOf, type StudySettings, todayOf } from './settings';
-import { listedCards } from './theirAnki';
+import { browseableCards } from './theirAnki';
 import { daysOf } from './waiting';
 
 /** What the reader's cards are like now, with the words of the decks of their Anki: where they stand, how far apart their
@@ -87,11 +87,11 @@ export async function cardStats(
   ]);
   const rulesInAnki = new Map(inAnki.map((deck) => [ankiDeckNumber(deck.id), deckRules(deck, settings.timeZone)[0]]));
   const those = `c.removed_at IS NULL AND ${only ? `c.deck_id = ${only.id}` : 'TRUE'}`;
-  type Row = StudyCardRow & { standing: CardStanding; created_at: Date };
+  type Row = Omit<StudyCardRow, 'added_from'> & { added_from: string | null; standing: CardStanding; created_at: Date };
   type Which = { id: string; source: number };
   const [cards, putOff, coming]: [Row[], Which[], Pick<CardStats, 'due' | 'load'>] = await Promise.all([
     db.query(
-      `SELECT ${CARD_COLUMNS}, c.created_at, c.standing FROM ${cardsWhere(settings, listedCards(CARD_COLUMNS), those)}`,
+      `SELECT ${CARD_COLUMNS}, c.created_at, c.standing FROM ${cardsWhere(settings, browseableCards(CARD_COLUMNS), those)}`,
       [userId, said],
     ),
     db.query(
@@ -117,7 +117,7 @@ export async function cardStats(
     if (buried.has(nameOf(card.id, card.source_id))) counts.buried += 1;
     else if (standing === 'learning') counts[learning] += 1;
     else counts[standing as CardCount] += 1;
-    added.add(Math.max(0, today - dayOf(settings, card.created_at.getTime())));
+    if (card.added_from !== null) added.add(Math.max(0, today - dayOf(settings, card.created_at.getTime())));
     if (state < 2) continue;
     if (card.interval_days > 0) intervals.add(card.interval_days);
     if (card.stability === null || card.last_review_at === null) continue;
