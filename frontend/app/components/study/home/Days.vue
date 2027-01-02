@@ -16,7 +16,28 @@ const router = useRouter();
 const localePath = useLocalePath();
 const isPhone = usePhone();
 
-const weeks = computed(() => (isPhone.value ? 20 : props.wide ? 53 : 26));
+/** Width of one week column (13px square + 3px gap) so cells stay crisp as the panel widens. */
+const WEEK_STEP_PX = 16;
+const wrap = useTemplateRef<HTMLElement>('wrap');
+const fitted = ref<number | null>(null);
+const fit = (width: number) => {
+  fitted.value = width > 0 ? Math.min(53, Math.max(26, Math.floor((width + 3) / WEEK_STEP_PX))) : null;
+};
+let observer: ResizeObserver | null = null;
+onMounted(() => {
+  const el = wrap.value;
+  if (!el) return;
+  fit(el.clientWidth);
+  if (typeof ResizeObserver === 'undefined') return;
+  observer = new ResizeObserver((entries) => {
+    const width = entries[0]?.contentRect.width ?? el.clientWidth;
+    fit(width);
+  });
+  observer.observe(el);
+});
+onBeforeUnmount(() => observer?.disconnect());
+
+const weeks = computed(() => (isPhone.value ? 20 : props.wide ? 53 : (fitted.value ?? 26)));
 const today = computed(() => props.calendar.day);
 const picked = ref<number | null>(null);
 const text = computed(() => {
@@ -37,16 +58,18 @@ const text = computed(() => {
         </i18n-t>
       </h2>
     </template>
-    <StudyHeat
-      v-model:picked="picked"
-      :name="t('study.days.title')"
-      :text="text"
-      :days="calendar.days"
-      :first="mondayOf(today) - (weeks - 1) * 7"
-      :weeks="weeks"
-      :today="today"
-      @open="router.push(localePath(historyOf({ day: $event })))"
-    />
+    <div ref="wrap">
+      <StudyHeat
+        v-model:picked="picked"
+        :name="t('study.days.title')"
+        :text="text"
+        :days="calendar.days"
+        :first="mondayOf(today) - (weeks - 1) * 7"
+        :weeks="weeks"
+        :today="today"
+        @open="router.push(localePath(historyOf({ day: $event })))"
+      />
+    </div>
   </StudyPanel>
 </template>
 

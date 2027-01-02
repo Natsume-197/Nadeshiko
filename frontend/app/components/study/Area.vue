@@ -59,10 +59,8 @@ const { t } = useI18n();
 
 @media (min-width: 768px) {
   .study-area {
-    max-width: min(var(--page-width), 900px);
     padding-inline: 0;
   }
-
 }
 
 /* The tabs are right under the bar of the site there. */

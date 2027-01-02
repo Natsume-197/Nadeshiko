@@ -29,7 +29,7 @@ const picked = ref<number | null>(null);
 </script>
 
 <template>
-  <StudyPanel :title="t('study.due.title')" :picked="picked === null ? null : texts[picked]" data-testid="study-due">
+  <StudyPanel :title="t('study.due.title')" :picked="picked === null ? null : texts[picked]" class="due-panel" data-testid="study-due">
     <StudyBars
       v-model:picked="picked"
       class="due"
@@ -42,10 +42,28 @@ const picked = ref<number | null>(null);
 </template>
 
 <style scoped>
+.due-panel {
+  display: flex;
+  flex-direction: column;
+}
+
+.due-panel > :deep(.panel__body) {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+}
+
 .due {
   --bars-height: 104px;
   --bars-gap: 1.5px;
+  flex: 1;
+  grid-template-rows: minmax(var(--bars-height), 1fr) auto;
   padding-top: 0;
+}
+
+.due :deep(.bars__plot) {
+  height: 100%;
+  min-height: var(--bars-height);
 }
 
 @media (max-width: 640px) {

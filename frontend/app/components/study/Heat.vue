@@ -105,6 +105,8 @@ function press(event: MouseEvent) {
 
 <style scoped>
 .heat {
+  max-width: calc(var(--weeks) * var(--heat-max, 14px) + (var(--weeks) - 1) * 3px);
+  margin-inline: auto;
   border-radius: 4px;
   touch-action: pan-y;
 }
