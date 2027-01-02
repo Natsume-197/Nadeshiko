@@ -906,7 +906,7 @@ describe('the words the reader knows', () => {
     const arrived = await anki.post('/words', { items, config: { matureIntervalDays: 1, decksQuery: 'x' } });
     expect(arrived.status).toBe(200);
     // Twenty-five days is not thirty.
-    expect(arrived.body).toMatchObject({ matched: 6, counts: { known: 0, learning: 6 } });
+    expect(arrived.body).toMatchObject({ matched: 6, counts: { known: 0, young: 6, learning: 0 } });
     expect((await anki.state()).words).toEqual(words);
     expect((await links()).links[0].wordsAt).toEqual(expect.any(Number));
 

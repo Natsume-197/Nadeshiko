@@ -3,7 +3,7 @@ import type { Media } from '@brigadasos/nadeshiko-sdk';
 import { serverTimed } from '~/utils/serverTimed';
 import type { MediaEpisodeRow } from '~~/server/api/media/episodes/[publicId].get';
 import type { EpisodeStats } from '~~/server/api/media/episode-stats/[publicId].get';
-import { useVocabulary } from '~/composables/useVocabulary';
+import { hasVocabularyProfile, useVocabulary } from '~/composables/useVocabulary';
 import type { EpisodeImpact } from '~/utils/episodePlan';
 import type { EpisodeWordList } from '~/utils/episodePrep';
 import { apiErrorStatus, isMissing } from '~/utils/apiError';
@@ -158,12 +158,7 @@ const { data: personalEpisode } = await useAsyncData(
           ? await earlyOverview
           : await requestFetch<typeof vocabOverview.value>('/v1/user/vocabulary', { timeout: personalTimeout }));
       if (!ov) return { ov: null, states: null, impact: null };
-      const hasProf =
-        ov.enabled &&
-        (ov.counts.known > 0 ||
-          ov.counts.learning > 0 ||
-          ov.counts.ignored > 0 ||
-          Boolean(ov.frequencyBootstrapRank));
+      const hasProf = ov.enabled && hasVocabularyProfile(ov);
       if (!hasProf) return { ov, states: null, impact: null };
       const ids = [...list.value.words.map((w) => w.id), ...list.value.unlisted.map((w) => w.id)].slice(
         0,

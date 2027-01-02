@@ -12,7 +12,7 @@ import {
 import { useTimeoutFn } from '@vueuse/core';
 import type { Category, Media, MediaListResponse } from '@brigadasos/nadeshiko-sdk';
 import { userStore } from '@/stores/auth';
-import { type TitleCoverage, useVocabulary } from '~/composables/useVocabulary';
+import { hasVocabularyProfile, type TitleCoverage, useVocabulary } from '~/composables/useVocabulary';
 import { handleApiError } from '~/utils/apiError';
 import { DEFAULT_OG_IMAGE_PATH } from '~/utils/metaTags';
 import { reportError } from '~/utils/reportError';
@@ -258,12 +258,7 @@ const {
           (await requestFetch<typeof vocabOverview.value>('/v1/user/vocabulary', { timeout: personalTimeout }));
         if (ov) {
           ssrOverview = ov;
-          const hasProf =
-            ov.enabled &&
-            (ov.counts.known > 0 ||
-              ov.counts.learning > 0 ||
-              ov.counts.ignored > 0 ||
-              Boolean(ov.frequencyBootstrapRank));
+          const hasProf = ov.enabled && hasVocabularyProfile(ov);
           if (hasProf) {
             // The titles by coverage come with it.
             ssrCoverage =

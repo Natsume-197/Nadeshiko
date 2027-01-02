@@ -81,6 +81,8 @@ describe('the time a day takes', () => {
 
 describe('someone who studied this morning in Anki and brings it', () => {
   it('is not given the day a second time', async () => {
+    // Their day began hours ago, whatever the time of the test: the step of ten minutes before is of today too.
+    await updateStudySettings(TestDataSource, reader.id, { dayStartHour: (new Date(now).getUTCHours() + 12) % 24 });
     const today = now - 60_000;
     const words = manyWords(42);
     const [met, ...known] = words.slice(0, 30) as [Word, ...Word[]];

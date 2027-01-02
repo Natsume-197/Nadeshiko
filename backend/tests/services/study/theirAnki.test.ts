@@ -609,11 +609,11 @@ describe('the figures', () => {
 
     const { points } = await wordsKnown(TestDataSource, reader.id, await settings(), 30);
     const on = (day: number) => points.find((point) => point.day === day)?.known;
-    // 飲む is only here. Of the deck: 食べる, 顔 and a sentence.
-    expect(on(today())).toBe(4);
-    expect(on(today() - 1)).toBe(5);
-    expect(on(today() - 10)).toBe(5);
-    expect(on(today() - 11)).toBe(3);
+    // 飲む is only here. Of the deck: 食べる and 顔, and not the sentence, which is paused.
+    expect(on(today())).toBe(3);
+    expect(on(today() - 1)).toBe(4);
+    expect(on(today() - 10)).toBe(4);
+    expect(on(today() - 11)).toBe(2);
   });
 });
 
