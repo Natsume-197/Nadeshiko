@@ -104,6 +104,8 @@ const emit = defineEmits<{ choose: [] }>();
   margin-inline-start: auto;
   font-size: 13px;
   font-style: normal;
+  /* The search and sentence pages underline every `em` of the site, and here it would look like a link. */
+  text-decoration: none;
   line-height: 18px;
   text-align: end;
   color: var(--ink-muted);
