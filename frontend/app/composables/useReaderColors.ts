@@ -69,15 +69,25 @@ export function useReaderColors(tell: (message: DictionaryMessage) => void, comm
   const isWanted = (id: number, state: Colored) =>
     state !== 'unknown' || !common.value || (ranks.get(id) ?? 0) <= common.value;
 
+  /** Maps unified word states into the reader's colour buckets (`young` → `learning`, `suspended` → `unknown`). */
+  function colorBucketOf(id: number): Colored | 'known' | 'ignored' | undefined {
+    const raw = stateOf(id);
+    if (!raw) return undefined;
+    if (raw === 'known' || raw === 'mature' || raw === 'mastered' || raw === 'covered') return 'known';
+    if (raw === 'young' || raw === 'learning') return 'learning';
+    if (raw === 'suspended') return 'unknown';
+    return raw;
+  }
+
   function paint() {
     if (keys.size === 0) return;
     const marks = (Object.keys(COLORS) as Colored[]).map((state) => ({
       id: state,
       name: t(`reader.colors.${state}`),
       color: COLORS[state][dark ? 'dark' : 'light'],
-      keys: [...keys].filter((id) => stateOf(id) === state && isWanted(id, state)),
+      keys: [...keys].filter((id) => colorBucketOf(id) === state && isWanted(id, state)),
     }));
-    const known = [...keys].filter((id) => ['known', 'covered'].includes(stateOf(id) ?? ''));
+    const known = [...keys].filter((id) => colorBucketOf(id) === 'known');
     tell({ type: 'reader:marks', marks, known });
   }
 

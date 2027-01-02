@@ -47,9 +47,12 @@ const isMoving = ref(false);
 const moveTo = ref(0);
 /** Its history goes too. */
 const isForgetting = ref(false);
+/** Words learned to maturity in this deck are forgotten too so the reader can start over. */
+const isForgettingKnown = ref(false);
 const deleting = ref(false);
 const lost = computed(() => (deck.value?.view ? props.outside(deck.value.view) : 0));
 const rest = computed(() => (deck.value ? deck.value.cards - deck.value.known : 0));
+const canForgetKnown = computed(() => (deck.value?.known ?? 0) > 0 && !(isMoving.value && rest.value > 0));
 function askRemove(one: Deck) {
   // With nothing to be lost there is nothing to ask, and it can be brought back.
   if (one.cards === 0 && one.anki === null) return void props.actions.deleteDeck(one, {});
@@ -57,6 +60,7 @@ function askRemove(one: Deck) {
   moveTo.value = others.value[0]?.value ?? 0;
   isMoving.value = moveTo.value > 0;
   isForgetting.value = false;
+  isForgettingKnown.value = false;
 }
 async function remove() {
   if (!deck.value) return;
@@ -65,6 +69,7 @@ async function remove() {
     ...(isMoving.value && rest.value > 0 ? { moveTo: moveTo.value } : {}),
     ...(lost.value > 0 ? { lose: true } : {}),
     ...(isForgetting.value ? { forget: true } : {}),
+    ...(canForgetKnown.value && isForgettingKnown.value ? { forgetKnown: true } : {}),
   });
   deleting.value = false;
   // What is still there says now what would be lost.
@@ -128,7 +133,7 @@ defineExpose({
 
   <StudyWindow :open="isOpen('remove')" :title="t('study.decks.deleteTitle', { name: deck?.name ?? '' })" size="small" data-testid="study-deck-delete-window" @close="close">
     <div v-if="deck" class="deck-goes">
-      <p v-if="deck.known > 0" class="deck-goes__stays">
+      <p v-if="deck.known > 0 && !(canForgetKnown && isForgettingKnown)" class="deck-goes__stays">
         <UiBaseIcon :path="mdiCheckCircle" w="w-[18px]" h="h-[18px]" :size="18" />
         <i18n-t keypath="study.decks.knownStay" :plural="deck.known" tag="span" scope="global">
           <template #count><b>{{ formatNumber(deck.known) }}</b></template>
@@ -148,6 +153,9 @@ defineExpose({
       </div>
       <StudyLine :name="t('study.decks.forget')" :about="t('study.decks.forgetAbout')" class="deck-goes__history">
         <StudySwitch v-model="isForgetting" :label="t('study.decks.forget')" data-testid="study-deck-forget" />
+      </StudyLine>
+      <StudyLine v-if="canForgetKnown" :name="t('study.decks.forgetKnown')" :about="t('study.decks.forgetKnownAbout')" class="deck-goes__history">
+        <StudySwitch v-model="isForgettingKnown" :label="t('study.decks.forgetKnown')" data-testid="study-deck-forget-known" />
       </StudyLine>
     </div>
     <template #foot>

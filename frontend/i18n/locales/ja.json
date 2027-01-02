@@ -3565,6 +3565,12 @@
     },
     "counts": {
       "known": "既知",
+      "mature": "習熟",
+      "mastered": "マスター済み",
+      "young": "未習熟",
+      "learning": "習得中",
+      "new": "新規",
+      "suspended": "休止中",
       "studying": "学習中",
       "ignored": "無視"
     },
@@ -3745,7 +3751,13 @@
     "wordState": {
       "unknown": "未知",
       "known": "既知",
+      "mature": "習熟",
+      "mastered": "マスター済み",
       "covered": "既知（関連形）",
+      "young": "未習熟",
+      "learning": "習得中",
+      "new": "新規",
+      "suspended": "休止中",
       "studying": "学習中",
       "ignored": "無視"
     },
@@ -3805,6 +3817,14 @@
       "clearedSummary": "Cleared {source}.",
       "syncNow": "Sync",
       "reviewHere": "ここで復習する"
+    },
+    "deletedDecks": {
+      "title": "削除したデッキから残っている単語",
+      "wordsKept": "定着済みの単語 {count} 語を保持中",
+      "forget": "忘れる",
+      "confirmTitle": "「{name}」の単語を忘れますか？",
+      "confirmDesc": "削除したこのデッキから保持している {count} 語は、別の有効なデッキやソースに含まれていない限り既知として数えられなくなります。",
+      "forgotSummary": "「{name}」から保持していた単語を忘れました。"
     },
     "importSummaryJpdb": "Imported {matched} words from JPDB ({unmatched} unmatched).",
     "importSummaryWaniKani": "Imported {matched} words from WaniKani ({unmatched} unmatched)."
@@ -4964,12 +4984,12 @@
         "due": "今日の分",
         "young": "未習熟",
         "mature": "習熟",
-        "known": "元から知っていた"
+        "known": "マスター済み"
       },
       "standing": {
         "new": "新規",
         "learning": "習得中",
-        "known": "元から知っていた",
+        "known": "マスター済み",
         "paused": "休止中",
         "removed": "削除済み",
         "next": "未学習",
@@ -5335,6 +5355,7 @@
         "notes": "{count}語にはメモが付いていて、答えと一緒に表示されます。 | {count}語にはメモが付いていて、答えと一緒に表示されます。",
         "vocabulary": "ほかに、既知または無視の単語が{count}語あります。カードは作らず、{vocabulary}に入れます。 | ほかに、既知または無視の単語が{count}語あります。カードは作らず、{vocabulary}に入れます。",
         "paused": "{count}語は元のまま休止中で取り込みます。 | {count}語は元のまま休止中で取り込みます。",
+        "unmarked": "マスター済みにしていた{count}語が復習に戻ります。 | マスター済みにしていた{count}語が復習に戻ります。",
         "due": "今日の復習は{count}語です。 | 今日の復習は{count}語です。",
         "many": "すべてを今日終える必要はありません。取り込んだあと、数日に分けられます。",
         "none": "取り込める単語がありません。",
@@ -5546,6 +5567,8 @@
       "stopAbout": "記録は引き継がれず、別のデッキにある場合は最初からになります。すでに覚えた単語はそのままです。",
       "forget": "履歴も消去する",
       "forgetAbout": "このデッキの復習がカレンダーと統計から消えます",
+      "forgetKnown": "ここで覚えた単語も忘れる",
+      "forgetKnownAbout": "習熟した単語が既知から外れ、最初からやり直せます",
       "didDelete": "{name}を削除しました"
     },
     "strip": {
@@ -5628,7 +5651,7 @@
       "wordsOf": "{all}語中{count}語",
       "mature": "習熟 {count}",
       "young": "未習熟 {count}",
-      "known": "元から知っていた {count}",
+      "known": "マスター済み {count}",
       "out": "除外 {count}",
       "toGo": "残り {count}",
       "move": "{name}を移動、{count}件中{number}番目",

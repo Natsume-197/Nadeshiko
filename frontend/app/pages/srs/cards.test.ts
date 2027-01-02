@@ -486,7 +486,7 @@ describe('what it is narrowed to', () => {
     cards[1] = { key: '2:かな:reading', standing: 'known' };
     await visit('/srs/cards');
     expect(at('study-filter-mature').text()).toMatch(/^Mature\s*1$/);
-    expect(at('study-filter-known').text()).toMatch(/^Already knew\s*1$/);
+    expect(at('study-filter-known').text()).toMatch(/^Mastered\s*1$/);
     await press('study-filter-known');
     expect(query()).toEqual({ filter: 'known' });
     expect(rows()).toBe(1);

@@ -3565,6 +3565,12 @@
     },
     "counts": {
       "known": "Dikenal",
+      "mature": "Matang",
+      "mastered": "Dikuasai",
+      "young": "Belum matang",
+      "learning": "Dipelajari",
+      "new": "Baru",
+      "suspended": "Ditangguhkan",
       "studying": "Dipelajari",
       "ignored": "Diabaikan"
     },
@@ -3745,7 +3751,13 @@
     "wordState": {
       "unknown": "Belum dikenal",
       "known": "Dikenal",
+      "mature": "Matang",
+      "mastered": "Dikuasai",
       "covered": "Dikenal (bentuk terkait)",
+      "young": "Belum matang",
+      "learning": "Dipelajari",
+      "new": "Baru",
+      "suspended": "Ditangguhkan",
       "studying": "Dipelajari",
       "ignored": "Diabaikan"
     },
@@ -3805,6 +3817,14 @@
       "clearedSummary": "Cleared {source}.",
       "syncNow": "Sync",
       "reviewHere": "Tinjau di sini"
+    },
+    "deletedDecks": {
+      "title": "Kata tersimpan dari dek yang dihapus",
+      "wordsKept": "{count} kata matang tersimpan",
+      "forget": "Lupakan",
+      "confirmTitle": "Lupakan kata dari {name}?",
+      "confirmDesc": "{count} kata yang tersimpan dari dek yang dihapus ini tidak lagi dihitung sebagai dikenal, kecuali dek aktif atau sumber lain mengenalnya.",
+      "forgotSummary": "Melupakan kata yang tersimpan dari {name}."
     },
     "importSummaryJpdb": "Imported {matched} words from JPDB ({unmatched} unmatched).",
     "importSummaryWaniKani": "Imported {matched} words from WaniKani ({unmatched} unmatched)."
@@ -4964,12 +4984,12 @@
         "due": "Jatuh tempo",
         "young": "Belum matang",
         "mature": "Matang",
-        "known": "Sudah tahu"
+        "known": "Dikuasai"
       },
       "standing": {
         "new": "Baru",
         "learning": "Dipelajari",
-        "known": "Sudah tahu",
+        "known": "Dikuasai",
         "paused": "Ditangguhkan",
         "removed": "Dihapus",
         "next": "Belum dimulai",
@@ -5335,6 +5355,7 @@
         "notes": "{count} punya catatan, yang tampil bersama jawabannya. | {count} punya catatan, yang tampil bersama jawabannya.",
         "vocabulary": "{count} lagi yang sudah kamu kuasai atau abaikan. Masuk ke {vocabulary}, tanpa kartu. | {count} lagi yang sudah kamu kuasai atau abaikan. Masuk ke {vocabulary}, tanpa kartu.",
         "paused": "{count} datang dalam keadaan ditangguhkan, seperti semula. | {count} datang dalam keadaan ditangguhkan, seperti semula.",
+        "unmarked": "{count} yang kamu tandai dikuasai akan kembali ke tinjauanmu. | {count} yang kamu tandai dikuasai akan kembali ke tinjauanmu.",
         "due": "{count} menunggumu hari ini. | {count} menunggumu hari ini.",
         "many": "Tidak harus semuanya hari ini: setelah masuk, kamu bisa membaginya ke beberapa hari.",
         "none": "Tidak ada kata yang bisa dimasukkan.",
@@ -5546,6 +5567,8 @@
       "stopAbout": "Kata itu dilupakan dan mulai dari awal jika ada di dek lain. Yang sudah kamu kuasai tetap dianggap dikuasai.",
       "forget": "Hapus juga riwayatnya",
       "forgetAbout": "Tinjauannya hilang dari kalender dan statistikmu",
+      "forgetKnown": "Lupakan juga kata yang dipelajari di sini",
+      "forgetKnownAbout": "Kata matang dari dek ini tidak lagi dianggap dikenal agar bisa mulai dari awal",
       "didDelete": "{name} dihapus"
     },
     "strip": {
@@ -5628,7 +5651,7 @@
       "wordsOf": "{count} dari {all} kata",
       "mature": "{count} matang",
       "young": "{count} belum matang",
-      "known": "{count} sudah kamu tahu",
+      "known": "{count} dikuasai",
       "out": "{count} disisihkan",
       "toGo": "{count} tersisa",
       "move": "Pindahkan {name}, {number} dari {count}",

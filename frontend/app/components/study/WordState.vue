@@ -16,9 +16,13 @@ const { placeOf } = useWordPlace();
 
 const DOTS: Record<WordStanding, string> = {
   unknown: 'var(--ink-faint)',
-  known: 'var(--study-mature)',
+  mature: 'var(--study-mature)',
+  mastered: 'var(--study-known)',
   covered: 'var(--study-mature)',
-  studying: 'var(--study-young)',
+  young: 'var(--study-young)',
+  learning: 'var(--study-learn)',
+  new: 'var(--study-new)',
+  suspended: 'var(--ink-faint)',
   ignored: 'var(--ink-faint)',
 };
 const standing = computed(() => standingOf(props.word.state));

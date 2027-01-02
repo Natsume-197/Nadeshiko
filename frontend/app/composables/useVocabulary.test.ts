@@ -118,7 +118,7 @@ describe('useVocabulary', () => {
     await vocab.markWord(42, 'known');
     finish({ states: { 42: { state: 'unknown', manual: false } } });
     await pending;
-    expect(vocab.wordStates.value[42]).toEqual({ state: 'known', manual: true });
+    expect(vocab.wordStates.value[42]).toEqual({ state: 'mastered', manual: true });
   });
 
   test('the words of a list are asked about fifty at a time, and a mark saved meanwhile stays', async () => {
@@ -141,7 +141,7 @@ describe('useVocabulary', () => {
     finish();
     await pending;
     expect(asked).toEqual(['1-50 (50)', '51-60 (10)']);
-    expect(vocab.wordStates.value[3]).toEqual({ state: 'known', manual: true });
+    expect(vocab.wordStates.value[3]).toEqual({ state: 'mastered', manual: true });
     expect(vocab.wordStates.value[60]).toEqual({ state: 'learning', manual: false, deck: 'My deck' });
   });
 
@@ -165,12 +165,12 @@ describe('useVocabulary', () => {
     );
     await vocab.loadWordState(42);
     expect(await vocab.markWord(42, 'known')).toBe(true);
-    expect(vocab.wordStates.value[42]).toEqual({ state: 'known', manual: true, card, paused: true });
+    expect(vocab.wordStates.value[42]).toEqual({ state: 'mastered', manual: true, card, paused: true });
     expect(vocab.sessionOverrides.value).toEqual({ 42: 'known' });
 
     fetchMock.mockRejectedValueOnce(new Error('down'));
     expect(await vocab.markWord(42, 'unknown')).toBe(false);
-    expect(vocab.wordStates.value[42]).toEqual({ state: 'known', manual: true, card, paused: true });
+    expect(vocab.wordStates.value[42]).toEqual({ state: 'mastered', manual: true, card, paused: true });
     expect(await vocab.markWord(42, 'unknown')).toBe(true);
     expect(vocab.wordStates.value[42]).toEqual({ state: 'learning', manual: false, card });
     expect(vocab.sessionOverrides.value).toEqual({});

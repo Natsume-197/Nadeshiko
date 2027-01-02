@@ -3565,6 +3565,12 @@
     },
     "counts": {
       "known": "Known",
+      "mature": "Mature",
+      "mastered": "Mastered",
+      "young": "Young",
+      "learning": "Learning",
+      "new": "New",
+      "suspended": "Suspended",
       "studying": "Studying",
       "ignored": "Ignored"
     },
@@ -3745,7 +3751,13 @@
     "wordState": {
       "unknown": "Not known",
       "known": "Known",
+      "mature": "Mature",
+      "mastered": "Mastered",
       "covered": "Known (related form)",
+      "young": "Young",
+      "learning": "Learning",
+      "new": "New",
+      "suspended": "Suspended",
       "studying": "Studying",
       "ignored": "Ignored"
     },
@@ -3805,6 +3817,14 @@
       "clearedSummary": "Cleared {source}.",
       "syncNow": "Sync",
       "reviewHere": "Review them here"
+    },
+    "deletedDecks": {
+      "title": "Words kept from deleted decks",
+      "wordsKept": "{count} mature words kept",
+      "forget": "Forget",
+      "confirmTitle": "Forget words from {name}?",
+      "confirmDesc": "The {count} words kept from this deleted deck will no longer count as known, unless another active deck or source knows them.",
+      "forgotSummary": "Forgot words kept from {name}."
     },
     "importSummaryJpdb": "Imported {matched} words from JPDB ({unmatched} unmatched).",
     "importSummaryWaniKani": "Imported {matched} words from WaniKani ({unmatched} unmatched)."
@@ -4964,12 +4984,12 @@
         "due": "Due",
         "young": "Young",
         "mature": "Mature",
-        "known": "Already knew"
+        "known": "Mastered"
       },
       "standing": {
         "new": "New",
         "learning": "Learning",
-        "known": "Already knew it",
+        "known": "Mastered",
         "paused": "Suspended",
         "removed": "Deleted",
         "next": "Not started",
@@ -5335,6 +5355,7 @@
         "notes": "{count} comes with a note, shown with the answer. | {count} come with a note, shown with the answer.",
         "vocabulary": "{count} more you know or ignore. It goes to {vocabulary}, without a card. | {count} more you know or ignore. They go to {vocabulary}, without a card.",
         "paused": "{count} comes suspended, as it was. | {count} come suspended, as they were.",
+        "unmarked": "{count} you marked as mastered will return to your reviews. | {count} you marked as mastered will return to your reviews.",
         "due": "{count} waits for you today. | {count} wait for you today.",
         "many": "They don’t all have to be done today: once they are in, you can spread them over several days.",
         "none": "None of these words can come in.",
@@ -5546,6 +5567,8 @@
       "stopAbout": "They are forgotten, and start over if another deck has them. The ones you already know stay known.",
       "forget": "Clear its history too",
       "forgetAbout": "Its reviews go from your calendar and your stats",
+      "forgetKnown": "Forget words learned here too",
+      "forgetKnownAbout": "Its mature words stop counting as known so you can start over",
       "didDelete": "{name} deleted"
     },
     "strip": {
@@ -5628,7 +5651,7 @@
       "wordsOf": "{count} of {all} word | {count} of {all} words",
       "mature": "{count} mature",
       "young": "{count} young",
-      "known": "{count} you already knew",
+      "known": "{count} mastered",
       "out": "{count} left out",
       "toGo": "{count} to go",
       "move": "Move {name}, {number} of {count}",

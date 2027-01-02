@@ -240,7 +240,7 @@ describe('the cards of each kind', () => {
   test('has the ones known already apart from the mature, when there are some', () => {
     const { box } = show(Counts, { counts: { ...cardStats().counts, known: 5 }, deck: null });
     const known = box.get('[data-testid="study-stats-counts-known"]');
-    expect(plain(known.text())).toBe('Already knew 5 4.8%');
+    expect(plain(known.text())).toBe('Mastered 5 4.8%');
     expect(known.attributes('href')).toBe('/srs/cards?filter=known');
   });
 

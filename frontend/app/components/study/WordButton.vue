@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { onClickOutside, onKeyStroke } from '@vueuse/core';
 import { mdiCards, mdiCheckCircle, mdiCheckCircleOutline, mdiEyeOff, mdiPauseCircleOutline } from '@mdi/js';
-import { standingOf, type WordChoice, type WordStanding } from '~/utils/wordMenu';
+import { isStudyingStanding, standingOf, type WordChoice, type WordStanding } from '~/utils/wordMenu';
 
 /**
  * How the reader stands with one JMdict word, as an icon, with what they can say of it and do about its card in a
@@ -47,15 +47,19 @@ watch(
 
 const ICONS: Record<WordStanding, string> = {
   unknown: mdiCheckCircleOutline,
-  known: mdiCheckCircle,
+  mature: mdiCheckCircle,
+  mastered: mdiCheckCircle,
   covered: mdiCheckCircleOutline,
-  studying: mdiCards,
+  young: mdiCards,
+  learning: mdiCards,
+  new: mdiCards,
+  suspended: mdiPauseCircleOutline,
   ignored: mdiEyeOff,
 };
 const info = computed(() => (user.isLoggedIn ? wordStates.value[props.wordId] : undefined));
 const standing = computed(() => standingOf(info.value?.state));
 const icon = computed(() =>
-  standing.value === 'studying' && info.value?.paused ? mdiPauseCircleOutline : ICONS[standing.value],
+  isStudyingStanding(standing.value) && info.value?.paused ? mdiPauseCircleOutline : ICONS[standing.value],
 );
 const label = computed(() => {
   if (standing.value === 'unknown') return t('vocabulary.wordMenu.ask');
@@ -132,13 +136,17 @@ async function pick(choice: WordChoice) {
 .is-unknown {
   color: var(--ink-faint);
 }
-.is-known,
+.is-mature,
+.is-mastered,
 .is-covered {
   color: rgb(34 197 94);
 }
-.is-studying {
+.is-young,
+.is-learning,
+.is-new {
   color: rgb(56 189 248);
 }
+.is-suspended,
 .is-ignored {
   color: var(--ink-muted);
 }

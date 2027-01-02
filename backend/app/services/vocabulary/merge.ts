@@ -12,6 +12,8 @@
  */
 
 import {
+  isKnownState,
+  unifiedStateOf,
   VOCAB_STATE,
   VOCAB_STATE_TO_NAME,
   type ManualMarkEntry,
@@ -63,12 +65,12 @@ export interface EffectiveEntry {
  */
 function newObservationWins(prev: EffectiveEntry, state: VocabStateCode, observedAtMs: number): boolean {
   if (prev.priority > 2) {
-    return !(state === VOCAB_STATE.NEW && prev.state === VOCAB_STATE.KNOWN);
+    return !((state === VOCAB_STATE.NEW || state === VOCAB_STATE.SUSPENDED) && isKnownState(prev.state));
   }
-  const prevIsNew = prev.state === VOCAB_STATE.NEW;
-  const nextIsNew = state === VOCAB_STATE.NEW;
-  if (nextIsNew && !prevIsNew && prev.state !== VOCAB_STATE.UNKNOWN) return false;
-  if (prevIsNew && !nextIsNew) return true;
+  const prevIsWeak = prev.state === VOCAB_STATE.NEW || prev.state === VOCAB_STATE.SUSPENDED;
+  const nextIsWeak = state === VOCAB_STATE.NEW || state === VOCAB_STATE.SUSPENDED;
+  if (nextIsWeak && !prevIsWeak && prev.state !== VOCAB_STATE.UNKNOWN) return false;
+  if (prevIsWeak && !nextIsWeak) return true;
   return prev.observedAtMs <= observedAtMs;
 }
 
@@ -81,15 +83,15 @@ function deniedWords({ marks, sources }: MergeVocabularyInput): Set<number> {
   const denied = new Set(marks.flatMap((mark) => (mark.state === VOCAB_STATE.UNKNOWN ? mark.wordId : [])));
   const own = denied.size > 0 ? sources.find(({ source }) => source === 'nadeshiko') : undefined;
   own?.wordIds.forEach((wordId, i) => {
-    if (own.states[i] === VOCAB_STATE.KNOWN) denied.delete(wordId);
+    if (isKnownState(own.states[i]!)) denied.delete(wordId);
   });
   return denied;
 }
 
 /** What a source still says of one of those words, if anything: that they study it, in an app that has it as known. */
 function deniedState(source: VocabSourceName, state: VocabStateCode): VocabStateCode | null {
-  if (state !== VOCAB_STATE.KNOWN && state !== VOCAB_STATE.IGNORED) return state;
-  return state === VOCAB_STATE.KNOWN && HAS_CARDS.has(source) ? VOCAB_STATE.LEARNING : null;
+  if (!isKnownState(state) && state !== VOCAB_STATE.IGNORED) return state;
+  return isKnownState(state) && HAS_CARDS.has(source) ? VOCAB_STATE.LEARNING : null;
 }
 
 /** Whether a source says better than the mark how a word goes: a mark that says it is being studied yields to what came
@@ -190,7 +192,7 @@ export function resolveEffectiveVocabularyDetailed(input: MergeVocabularyInput):
     const wordSetName = entry.wordSetSlug ? wordSetNameBySlug.get(entry.wordSetSlug) : undefined;
     const primary: WordSourceContributor = {
       source: entry.source,
-      state: VOCAB_STATE_TO_NAME[entry.state],
+      state: unifiedStateOf(entry.state, entry.source),
       ...(wordSetName ? { label: wordSetName } : {}),
       ...(entry.wordSetSlug ? { wordSetSlug: entry.wordSetSlug } : {}),
     };
@@ -219,7 +221,7 @@ export function resolveEffectiveVocabularyDetailed(input: MergeVocabularyInput):
   for (const mark of input.marks) {
     pushContributor(mark.wordId, {
       source: 'manual',
-      state: VOCAB_STATE_TO_NAME[mark.state],
+      state: unifiedStateOf(mark.state, 'manual'),
     });
   }
 
@@ -229,7 +231,7 @@ export function resolveEffectiveVocabularyDetailed(input: MergeVocabularyInput):
       const wordId = src.wordIds[i]!;
       pushContributor(wordId, {
         source: src.source,
-        state: VOCAB_STATE_TO_NAME[src.states[i]!],
+        state: unifiedStateOf(src.states[i]!, src.source),
       });
       const lapseVal = src.lapses?.[i] ?? 0;
       const leechVal = Boolean(src.isLeech?.[i]);
@@ -253,7 +255,7 @@ export function resolveEffectiveVocabularyDetailed(input: MergeVocabularyInput):
     for (const wordId of ws.wordIds) {
       pushContributor(wordId, {
         source: 'word_set',
-        state: VOCAB_STATE_TO_NAME[ws.state],
+        state: unifiedStateOf(ws.state, 'word_set'),
         ...(ws.name ? { label: ws.name } : {}),
         wordSetSlug: ws.slug,
       });
@@ -263,7 +265,7 @@ export function resolveEffectiveVocabularyDetailed(input: MergeVocabularyInput):
   for (const wordId of input.bootstrapWordIds) {
     pushContributor(wordId, {
       source: 'frequency',
-      state: 'known',
+      state: 'mastered',
     });
   }
 
@@ -283,14 +285,32 @@ export function mergeVocabularyProfile(input: MergeVocabularyInput): MergedVocab
 
   const knownIds: number[] = [];
   const ignoredIds: number[] = [];
+  let matureCount = 0;
+  let masteredCount = 0;
+  let youngCount = 0;
   let learningCount = 0;
   let newCount = 0;
+  let suspendedCount = 0;
 
   for (const [wordId, entry] of effective) {
-    if (entry.state === VOCAB_STATE.KNOWN) knownIds.push(wordId);
-    else if (entry.state === VOCAB_STATE.IGNORED) ignoredIds.push(wordId);
-    else if (entry.state === VOCAB_STATE.LEARNING) learningCount++;
-    else if (entry.state === VOCAB_STATE.NEW) newCount++;
+    const unified = unifiedStateOf(entry.state, entry.source);
+    if (unified === 'mature') {
+      knownIds.push(wordId);
+      matureCount++;
+    } else if (unified === 'mastered') {
+      knownIds.push(wordId);
+      masteredCount++;
+    } else if (unified === 'young') {
+      youngCount++;
+    } else if (unified === 'learning') {
+      learningCount++;
+    } else if (unified === 'new') {
+      newCount++;
+    } else if (unified === 'suspended') {
+      suspendedCount++;
+    } else if (unified === 'ignored') {
+      ignoredIds.push(wordId);
+    }
   }
 
   knownIds.sort((a, b) => a - b);
@@ -308,7 +328,8 @@ export function mergeVocabularyProfile(input: MergeVocabularyInput): MergedVocab
     }
   }
   for (const [before, now] of READ_BEFORE_AS) {
-    if (effective.get(before)?.state === VOCAB_STATE.KNOWN && !effective.has(now)) covered.add(now);
+    const prev = effective.get(before);
+    if (prev && isKnownState(prev.state) && !effective.has(now)) covered.add(now);
   }
   const coveredIds = [...covered].sort((a, b) => a - b);
 
@@ -316,9 +337,13 @@ export function mergeVocabularyProfile(input: MergeVocabularyInput): MergedVocab
     knownIds,
     ignoredIds,
     coveredIds,
-    knownCount: knownIds.length,
+    matureCount,
+    masteredCount,
+    youngCount,
     learningCount,
     newCount,
+    suspendedCount,
+    knownCount: knownIds.length,
     ignoredCount: ignoredIds.length,
   };
 }

@@ -420,4 +420,27 @@ describe('words marked as known without a card yet', () => {
     );
     expect((await words({ filter: 'known' })).toSorted()).toEqual(['食べる', '飲む'].toSorted());
   });
+
+  it('keeps mastered words visible and hides cards from Deleted when their whole deck was deleted', async () => {
+    const [{ id: deckId }]: Array<{ id: number }> = await TestDataSource.query(
+      `INSERT INTO "StudyDeck" (user_id, name) VALUES ($1, 'Temp') RETURNING id`,
+      [reader.id],
+    );
+    await TestDataSource.query(
+      `INSERT INTO "UserVocabularyMark" (user_id, word_id, state, updated_at) VALUES ($1, $2, 1, now() - interval '1 hour')`,
+      [reader.id, NOMU.id],
+    );
+    await addCards(TestDataSource, reader.id, [
+      { wordId: NOMU.id, reading: NOMU.kana[0] as string, origin: 'anki', deckId },
+    ]);
+    await TestDataSource.query(`UPDATE "StudyCard" SET removed_at = now() WHERE user_id = $1 AND deck_id = $2`, [
+      reader.id,
+      deckId,
+    ]);
+    await TestDataSource.query(`UPDATE "StudyDeck" SET removed_at = now() WHERE id = $1`, [deckId]);
+
+    expect((await list()).counts).toMatchObject({ all: 1, known: 1, removed: 0 });
+    expect(await words({ filter: 'known' })).toEqual(['飲む']);
+    expect(await words({ filter: 'removed' })).toEqual([]);
+  });
 });

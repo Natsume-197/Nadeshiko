@@ -13,8 +13,16 @@ import { markLevel } from '~/utils/studyStart';
 
 export type ComprehensionLevel = 0 | 1 | 2 | 3;
 export type ComprehensionMode = 'exact' | 'at_most';
-/** `new`: on an Anki card the reader has not reviewed yet; counts as unknown for i+N. */
-export type VocabStateName = 'known' | 'learning' | 'new' | 'unknown' | 'ignored';
+/** Unified vocabulary states across My Vocabulary, Learn, search, media, and dictionary. */
+export type VocabStateName =
+  'known' | 'mature' | 'mastered' | 'young' | 'learning' | 'new' | 'suspended' | 'unknown' | 'ignored';
+
+export interface DeletedDeckKnown {
+  id: number;
+  name: string;
+  words: number;
+  removedAt: string;
+}
 
 export interface VocabularyOverview {
   enabled: boolean;
@@ -26,15 +34,20 @@ export interface VocabularyOverview {
   derivationGroups?: DerivationGroup[];
   counts: {
     known: number;
+    mature?: number;
+    mastered?: number;
+    young?: number;
     learning: number;
-    /** Words on unreviewed Anki cards; absent from servers older than the `new` state. */
+    /** Words on unreviewed cards; absent from servers older than the `new` state. */
     new?: number;
+    suspended?: number;
     ignored: number;
     leeches?: number;
     manualMarks: number;
     activeWordSets: number;
   };
   sources: Array<{ source: string; count: number; updatedAt: string }>;
+  deletedDecks?: DeletedDeckKnown[];
   ankiConfig: {
     decks_query: string;
     note_type: string | null;
@@ -79,8 +92,10 @@ export function hasVocabularyProfile(overview: VocabularyOverview | null): boole
   const { known, learning, ignored } = overview.counts;
   return (
     known > 0 ||
+    (overview.counts.young ?? 0) > 0 ||
     learning > 0 ||
     (overview.counts.new ?? 0) > 0 ||
+    (overview.counts.suspended ?? 0) > 0 ||
     ignored > 0 ||
     Boolean(overview.frequencyBootstrapRank)
   );
@@ -510,7 +525,7 @@ export function useVocabulary() {
   }
 
   /** Whether a mark says all there is to say of a word. With any other, the rest of what is known of it decides. */
-  const decides = (state: VocabStateName | null) => state === 'known' || state === 'ignored';
+  const decides = (state: VocabStateName | null) => state === 'known' || state === 'mastered' || state === 'ignored';
 
   /**
    * Sets the reader's mark for a word; `unknown` takes back that they know it, or that they do not want it.
@@ -532,9 +547,10 @@ export function useVocabulary() {
       sessionOverrides.value = { ...sessionOverrides.value, [wordId]: state };
       // As the server does: a word marked known or ignored stops coming up in the reviews.
       const paused = saved?.card && decides(state) ? true : undefined;
+      const optimisticState: VocabStateName = state === 'known' ? 'mastered' : (state ?? 'unknown');
       wordStates.value = {
         ...wordStates.value,
-        [wordId]: { ...saved, state: state ?? 'unknown', manual: true, paused },
+        [wordId]: { ...saved, state: optimisticState, manual: true, paused },
       };
     }
     working.value = true;
@@ -1316,6 +1332,20 @@ export function useVocabulary() {
     }
   }
 
+  async function forgetDeletedDeck(deckId: number): Promise<boolean> {
+    working.value = true;
+    try {
+      await sendChange(`/v1/user/vocabulary/deleted-decks/${deckId}`, { method: 'DELETE' });
+      await loadOverview(true);
+      return true;
+    } catch (error) {
+      handleApiError('vocabulary.forgetDeletedDeck', error);
+      return false;
+    } finally {
+      working.value = false;
+    }
+  }
+
   async function resetAll(): Promise<void> {
     working.value = true;
     try {
@@ -1389,6 +1419,7 @@ export function useVocabulary() {
     saveAlias,
     dismissNonWordUnmatched,
     clearSource,
+    forgetDeletedDeck,
     resetAll,
     setComprehensionFilter,
   };

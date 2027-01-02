@@ -513,7 +513,7 @@ describe('words known', () => {
     ]);
   });
 
-  it('count a word by its reading card, paused ones too, and forget the removed ones', async () => {
+  it('count a word by its active reading card, leaving out paused and removed ones', async () => {
     await card(TABERU, [
       { at: '2026-03-10T12:00:00Z', gave: 25 },
       { at: '2026-03-20T12:00:00Z', gave: -600, rating: 1 },
@@ -527,8 +527,7 @@ describe('words known', () => {
     expect(await known()).toEqual([
       ['2026-03-01', 0],
       ['2026-03-10', 1],
-      ['2026-03-18', 2],
-      ['2026-03-20', 1],
+      ['2026-03-20', 0],
     ]);
   });
 });

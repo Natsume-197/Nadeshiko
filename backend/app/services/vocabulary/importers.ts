@@ -37,12 +37,15 @@ export interface ParsedImportEntry {
 }
 
 const STATE_PRIORITY: Readonly<Record<VocabStateCode, number>> = {
-  [VOCAB_STATE.KNOWN]: 5,
+  [VOCAB_STATE.MASTERED]: 7,
+  [VOCAB_STATE.KNOWN]: 6,
+  [VOCAB_STATE.YOUNG]: 5,
   [VOCAB_STATE.LEARNING]: 4,
   [VOCAB_STATE.IGNORED]: 3,
   // Another note for the same word that has been studied says more than one still waiting in Anki's new queue.
   [VOCAB_STATE.NEW]: 2,
-  [VOCAB_STATE.UNKNOWN]: 1,
+  [VOCAB_STATE.SUSPENDED]: 1,
+  [VOCAB_STATE.UNKNOWN]: 0,
 };
 
 function mapJitenState(item: JitenExportItem): VocabStateCode | null {
@@ -52,18 +55,23 @@ function mapJitenState(item: JitenExportItem): VocabStateCode | null {
   const single = item.state ?? item.State;
   if (typeof single === 'string') rawStates.push(single);
   if (typeof single === 'number') {
-    // Jiten KnownState enum: 1=New, 2=Young, 3=Mature, 4=Mastered, 5=Blacklisted (or flags)
-    if (single === 3 || single === 4) return VOCAB_STATE.KNOWN;
+    // Jiten KnownState enum: 1=New, 2=Young, 3=Mature, 4=Mastered, 5=Blacklisted, 6=Suspended
+    if (single === 4) return VOCAB_STATE.MASTERED;
+    if (single === 3) return VOCAB_STATE.KNOWN;
     if (single === 5) return VOCAB_STATE.IGNORED;
-    if (single === 1 || single === 2) return VOCAB_STATE.LEARNING;
+    if (single === 6) return VOCAB_STATE.SUSPENDED;
+    if (single === 2) return VOCAB_STATE.YOUNG;
+    if (single === 1) return VOCAB_STATE.LEARNING;
   }
 
   const lower = rawStates.map((s) => s.toLowerCase());
-  if (lower.some((s) => s.includes('master') || s.includes('mature') || s === 'known')) return VOCAB_STATE.KNOWN;
+  if (lower.some((s) => s.includes('master'))) return VOCAB_STATE.MASTERED;
+  if (lower.some((s) => s.includes('mature') || s === 'known')) return VOCAB_STATE.KNOWN;
   if (lower.some((s) => s.includes('blacklist') || s.includes('ignor'))) return VOCAB_STATE.IGNORED;
-  if (lower.some((s) => s.includes('young') || s.includes('learn') || s.includes('due') || s === 'new')) {
-    return VOCAB_STATE.LEARNING;
-  }
+  if (lower.some((s) => s.includes('suspend'))) return VOCAB_STATE.SUSPENDED;
+  if (lower.some((s) => s.includes('young'))) return VOCAB_STATE.YOUNG;
+  if (lower.some((s) => s.includes('learn') || s.includes('due'))) return VOCAB_STATE.LEARNING;
+  if (lower.some((s) => s === 'new')) return VOCAB_STATE.NEW;
   return null;
 }
 
@@ -85,14 +93,15 @@ const MATURE_INTERVAL_SECONDS = 21 * 24 * 60 * 60;
 function mapFsrsBackupCard(card: FsrsBackupCard): VocabStateCode | null {
   switch (card.s) {
     case 5:
-      return VOCAB_STATE.KNOWN;
+      return VOCAB_STATE.MASTERED;
     case 4:
       return VOCAB_STATE.IGNORED;
+    case 6:
+      return VOCAB_STATE.SUSPENDED;
     case 1:
       return VOCAB_STATE.LEARNING;
     case 2:
-    case 3:
-    case 6: {
+    case 3: {
       const due = Number(card.du);
       const lastReview = Number(card.lr);
       const mature =
@@ -100,7 +109,8 @@ function mapFsrsBackupCard(card: FsrsBackupCard): VocabStateCode | null {
         Number.isFinite(due) &&
         Number.isFinite(lastReview) &&
         due - lastReview >= MATURE_INTERVAL_SECONDS;
-      return mature ? VOCAB_STATE.KNOWN : VOCAB_STATE.LEARNING;
+      if (mature) return VOCAB_STATE.KNOWN;
+      return card.s === 2 ? VOCAB_STATE.YOUNG : VOCAB_STATE.LEARNING;
     }
     default:
       // 0 New: never studied, so it says nothing about what the user knows.
@@ -349,7 +359,15 @@ export function matchAnkiItems(
     const neverReviewed = item.reps <= 0 && item.intervalDays <= 0;
     const state: VocabStateCode =
       item.explicitState ??
-      (neverReviewed ? VOCAB_STATE.NEW : item.intervalDays >= matureDays ? VOCAB_STATE.KNOWN : VOCAB_STATE.LEARNING);
+      (item.suspended
+        ? VOCAB_STATE.SUSPENDED
+        : neverReviewed
+          ? VOCAB_STATE.NEW
+          : item.intervalDays >= matureDays
+            ? VOCAB_STATE.KNOWN
+            : item.intervalDays >= 1
+              ? VOCAB_STATE.YOUNG
+              : VOCAB_STATE.LEARNING);
     const itemObservedAt = item.observedAtMs && item.observedAtMs > 0 ? item.observedAtMs : nowMs;
     const itemLapses =
       typeof item.lapses === 'number' && Number.isFinite(item.lapses) && item.lapses > 0
@@ -495,7 +513,9 @@ export function mapJpdbCardState(raw: unknown): VocabStateCode | null {
       : [];
   if (states.length === 0) return null;
   if (states.includes('blacklisted')) return VOCAB_STATE.IGNORED;
-  if (states.includes('known') || states.includes('never-forget')) return VOCAB_STATE.KNOWN;
+  if (states.includes('never-forget')) return VOCAB_STATE.MASTERED;
+  if (states.includes('known')) return VOCAB_STATE.KNOWN;
+  if (states.includes('suspended')) return VOCAB_STATE.SUSPENDED;
   if (
     states.includes('learning') ||
     states.includes('failed') ||

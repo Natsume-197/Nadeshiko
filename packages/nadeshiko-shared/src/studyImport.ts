@@ -210,6 +210,8 @@ export interface ImportFound {
   /** Words that only join the reader's vocabulary, as known or ignored. */
   vocabulary: number;
   paused: number;
+  /** Words the reader had marked as mastered that arrive as active cards and will return to reviews. */
+  unmarked?: number;
   /** Cards waiting for an answer today, once everything is in. */
   due: number;
   /** Pictures and sounds that the cards bring, and the bytes to send for them. */

@@ -413,7 +413,7 @@ export const studyApi = {
   orderDecks: (ids: number[]) => sendChange(`${STUDY_API}/decks`, { method: 'PUT', body: { ids } }),
   /** `moveTo` is the deck for its cards; without it they stop. `lose` accepts that the answers that are not in Anki yet
    * never get there, and `forget` clears its history too. `anki` is the deck of their Anki that it had, to have it back with. */
-  deleteDeck: (id: number, how: { moveTo?: number | null; lose?: boolean; forget?: boolean }) =>
+  deleteDeck: (id: number, how: { moveTo?: number | null; lose?: boolean; forget?: boolean; forgetKnown?: boolean }) =>
     sendChange<{ anki: string | null }>(`${STUDY_API}/decks/${id}`, { method: 'DELETE', body: how }),
   restoreDeck: (id: number, anki: string | null) =>
     sendChange(`${STUDY_API}/decks/${id}/restore`, { method: 'POST', body: { anki } }),

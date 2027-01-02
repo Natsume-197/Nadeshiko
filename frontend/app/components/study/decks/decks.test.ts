@@ -180,7 +180,7 @@ describe('the table', () => {
     const page = table([IMMERSION]);
     const [show, list] = [at(page, 'study-source-21'), at(page, 'study-source-22')];
     expect(show.get('.source__facts').text()).toBe('Anime12 episodes3,276 words42%');
-    expect(show.get('.source__counts').text()).toBe('1,000 mature96 young300 you already knew72 left out1,808 to go');
+    expect(show.get('.source__counts').text()).toBe('1,000 mature96 young300 mastered72 left out1,808 to go');
     expect(show.get('.source__name a').attributes('href')).toBe('/media/bocchi-the-rock');
     expect(list.get('.source__facts').text()).toBe('Word list313 of 700 words0%');
     // Without young ones they are not said, nor the ones known without a card.
@@ -781,6 +781,17 @@ describe('the windows', () => {
       page.vm.remove(deck(3));
       await flushPromises();
       expect(at(page, 'study-deck-forget').attributes('aria-checked')).toBe('false');
+    });
+
+    test('lets the reader forget words learned in the deck too when starting over', async () => {
+      const { page, deck } = windows([{ ...IMMERSION, cards: 5, known: 5 }]);
+      page.vm.remove(deck(3));
+      await flushPromises();
+      expect(at(page, 'study-deck-forget-known').attributes('aria-checked')).toBe('false');
+      await at(page, 'study-deck-forget-known').trigger('click');
+      await at(page, 'study-deck-delete-go').trigger('click');
+      await flushPromises();
+      expect(study.deleteDeck).toHaveBeenCalledWith(3, { forgetKnown: true });
     });
 
     test('with nothing in it, is gone without a question', async () => {

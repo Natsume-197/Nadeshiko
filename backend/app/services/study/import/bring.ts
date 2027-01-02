@@ -11,6 +11,9 @@ import {
 import { studyDayStart } from '@brigadasos/nadeshiko-shared/studyDay';
 import type { ImportedCard, ImportedLook, ImportFound, ImportSource } from '@brigadasos/nadeshiko-shared/studyImport';
 import type { WordAttributionLookup } from '@app/services/search/segmentDocument/wordAttribution';
+import { recomputeUserVocabulary } from '@app/services/vocabulary/repository';
+import { VOCAB_STATE } from '@app/services/vocabulary/types';
+import { wordsSaid } from '../actions';
 import {
   CARD_COLUMNS,
   FOUND_COLUMNS,
@@ -392,6 +395,8 @@ export async function checkImport(
     ...{ pictures: 0, sounds: 0, bytes: 0, scenes: 0, notes: 0, back: 0, texts: 0 },
     ...left,
   };
+  const knownMarks = new Set(await wordsSaid(dataSource, job.user_id, VOCAB_STATE.KNOWN));
+  const unmarked = new Set<number>();
   let looks = 0;
   const addFiles = ({ pictures, sounds, bytes }: ReturnType<typeof countComing>) => {
     found.pictures += pictures;
@@ -411,6 +416,10 @@ export async function checkImport(
     for (const plan of plans) {
       const { row, added, schedule } = plan;
       const paused = row ? row.suspended_at !== null : isPaused(plan);
+      const parsed = parseStudyCardKey(plan.key);
+      if (!paused && parsed?.kind === 'reading' && parsed.wordId > 0 && knownMarks.has(parsed.wordId)) {
+        unmarked.add(parsed.wordId);
+      }
       const counts = (of: StudySchedule) => Number(!paused && waits(of));
       found.reviews += added.filter((event) => event.rating > 0).length;
       found.due += counts(schedule);
@@ -434,7 +443,12 @@ export async function checkImport(
   await dataSource.query(
     `UPDATE "StudyBatch" SET status = 'ready', summary = summary || $2::jsonb, updated_at = now()
       WHERE id = $1 AND status = 'checking'`,
-    [importId, JSON.stringify({ found: { ...found, ...(looks > 0 ? { looks } : {}) } })],
+    [
+      importId,
+      JSON.stringify({
+        found: { ...found, ...(looks > 0 ? { looks } : {}), ...(unmarked.size > 0 ? { unmarked: unmarked.size } : {}) },
+      }),
+    ],
   );
 }
 
@@ -598,6 +612,33 @@ async function bringStep(db: EntityManager, importId: string, step: Step): Promi
       return back || countChanged(row, texts) > 0 ? [{ row, texts, back, deck: deckOf(plan) }] : [];
     }),
   );
+  // Active imported reading cards are studied, so clear any Mastered/Ignored marks and remember them for undo.
+  const activeWordIds = [
+    ...new Set(
+      [...rows.values()]
+        .filter((row) => row.kind === 0 && row.word_id > 0 && row.suspended_at === null)
+        .flatMap((row) => countedAs(row.word_id)),
+    ),
+  ];
+  if (activeWordIds.length > 0) {
+    const cleared: Array<{ word_id: number; state: number; updated_at: string }> = await db.query(
+      `WITH d AS (
+         DELETE FROM "UserVocabularyMark"
+          WHERE user_id = $1 AND word_id = ANY($2::int[]) AND state = ANY($3::smallint[])
+          RETURNING word_id, state, updated_at::text AS updated_at
+       )
+       SELECT word_id, state, updated_at FROM d`,
+      [job.user_id, activeWordIds, [VOCAB_STATE.KNOWN, VOCAB_STATE.IGNORED]],
+    );
+    if (cleared.length > 0) {
+      const moves = cleared.map((row) => [row.word_id, row.state, row.updated_at]);
+      await db.query(
+        `UPDATE "StudyBatch" SET before = jsonb_set(before, '{marks}', COALESCE(before->'marks', '[]') || $2::jsonb)
+          WHERE id = $1`,
+        [job.id, JSON.stringify(moves)],
+      );
+    }
+  }
   const answered = plans.filter((plan) => plan.added.length > 0);
   await insertAnswers(
     db,
@@ -666,6 +707,11 @@ async function finish(
   if (isLeaving && (await addLateRows(db, job, tried))) return false;
   const words = await bringWords(db, job.user_id, job.summary.source, said);
   const left = isLeaving ? await leaveAnki(db, job) : null;
+  const [batch]: Array<{ has_marks: boolean }> = await db.query(
+    `SELECT jsonb_array_length(COALESCE(before->'marks', '[]')) > 0 AS has_marks FROM "StudyBatch" WHERE id = $1`,
+    [job.id],
+  );
+  if (batch?.has_marks) await recomputeUserVocabulary(db, job.user_id);
   await db.query('DELETE FROM "StudyImportRow" WHERE batch_id = $1', [job.id]);
   // With all these answers, the reader's own weights are worth another look.
   await db.query('UPDATE "StudySettings" SET weights_checked_at = NULL WHERE user_id = $1', [job.user_id]);

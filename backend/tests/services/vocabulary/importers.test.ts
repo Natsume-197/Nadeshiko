@@ -57,7 +57,7 @@ describe('vocabulary importers', () => {
 
     expect(entries).toEqual([
       { wordId: 1196010, state: VOCAB_STATE.LEARNING, observedAtMs: 10_000 },
-      { wordId: 1358280, state: VOCAB_STATE.KNOWN, observedAtMs: 10_000 },
+      { wordId: 1358280, state: VOCAB_STATE.MASTERED, observedAtMs: 10_000 },
       { wordId: 1529560, state: VOCAB_STATE.IGNORED, observedAtMs: 10_000 },
     ]);
   });
@@ -88,12 +88,12 @@ describe('vocabulary importers', () => {
     );
 
     expect(entries).toEqual([
-      { wordId: 1000010, state: VOCAB_STATE.KNOWN, observedAtMs: 10_000 },
+      { wordId: 1000010, state: VOCAB_STATE.MASTERED, observedAtMs: 10_000 },
       { wordId: 1000020, state: VOCAB_STATE.IGNORED, observedAtMs: 10_000 },
       { wordId: 1000030, state: VOCAB_STATE.KNOWN, observedAtMs: lr * 1000 },
       { wordId: 1000040, state: VOCAB_STATE.KNOWN, observedAtMs: lr * 1000 },
       { wordId: 1000050, state: VOCAB_STATE.LEARNING, observedAtMs: lr * 1000 },
-      { wordId: 1000070, state: VOCAB_STATE.KNOWN, observedAtMs: lr * 1000 },
+      { wordId: 1000070, state: VOCAB_STATE.SUSPENDED, observedAtMs: lr * 1000 },
     ]);
   });
 
@@ -205,7 +205,7 @@ describe('vocabulary importers', () => {
     );
 
     expect(res.matched).toEqual([
-      { wordId: 1196010, state: VOCAB_STATE.LEARNING, observedAtMs: 5_000, noteId: 2 },
+      { wordId: 1196010, state: VOCAB_STATE.YOUNG, observedAtMs: 5_000, noteId: 2 },
       { wordId: 1358280, state: VOCAB_STATE.KNOWN, observedAtMs: 5_000, noteId: 1 },
     ]);
     expect(res.ambiguous.map((a) => a.noteId)).toEqual([3]);
@@ -243,7 +243,7 @@ describe('vocabulary importers', () => {
     );
 
     expect(res.matched).toEqual([
-      { wordId: 1196010, state: VOCAB_STATE.LEARNING, observedAtMs: 9_000, noteId: 3 },
+      { wordId: 1196010, state: VOCAB_STATE.YOUNG, observedAtMs: 9_000, noteId: 3 },
       { wordId: 1358280, state: VOCAB_STATE.NEW, observedAtMs: 9_000, noteId: 1 },
     ]);
     expect(res.skipped).toBe(1);
@@ -286,8 +286,9 @@ describe('vocabulary importers', () => {
 
   it('maps JPDB card states and parses reviews.json', () => {
     expect(mapJpdbCardState(['known'])).toBe(VOCAB_STATE.KNOWN);
-    expect(mapJpdbCardState(['never-forget'])).toBe(VOCAB_STATE.KNOWN);
+    expect(mapJpdbCardState(['never-forget'])).toBe(VOCAB_STATE.MASTERED);
     expect(mapJpdbCardState(['blacklisted'])).toBe(VOCAB_STATE.IGNORED);
+    expect(mapJpdbCardState(['suspended'])).toBe(VOCAB_STATE.SUSPENDED);
     expect(mapJpdbCardState(['learning'])).toBe(VOCAB_STATE.LEARNING);
     expect(mapJpdbCardState(['new'])).toBeNull();
 

@@ -1,6 +1,7 @@
 import type { DataSource, EntityManager } from 'typeorm';
 import type { ImportSource } from '@brigadasos/nadeshiko-shared/studyImport';
 import { InvalidRequestError } from '@app/errors';
+import { recomputeUserVocabulary } from '@app/services/vocabulary/repository';
 import { CARD_COLUMNS, keyOfRow, saveSchedules, type StudyCardRow } from '../cards';
 import { changeStudy } from '../db';
 import { loadByDeck, type ByDeck } from '../decks';
@@ -191,6 +192,22 @@ export async function undoImport(dataSource: DataSource, userId: number, id: num
       cards.filter(([card]) => !since.has(card)),
     );
     await takeBackWords(db, userId, source, before.words ?? []);
+    const restoredMarks = before.marks ?? [];
+    if (restoredMarks.length > 0) {
+      await db.query(
+        `INSERT INTO "UserVocabularyMark" (user_id, word_id, state, updated_at)
+         SELECT $1, v.word_id, v.state, v.updated_at
+           FROM unnest($2::int[], $3::smallint[], $4::timestamptz[]) AS v(word_id, state, updated_at)
+         ON CONFLICT (user_id, word_id) DO NOTHING`,
+        [
+          userId,
+          restoredMarks.map(([wordId]) => wordId),
+          restoredMarks.map(([, state]) => state),
+          restoredMarks.map(([, , updatedAt]) => updatedAt),
+        ],
+      );
+      await recomputeUserVocabulary(db, userId);
+    }
     await db.query(
       `DELETE FROM "StudyDeck" d WHERE d.user_id = $1 AND d.id = ANY($2::int[])
           AND NOT EXISTS (SELECT 1 FROM "StudyCard" c WHERE c.deck_id = d.id)

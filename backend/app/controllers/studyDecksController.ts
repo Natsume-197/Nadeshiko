@@ -55,14 +55,15 @@ export async function orderStudyDecks(req: Request, res: Response): Promise<void
   res.status(204).end();
 }
 
-/** `moveTo` is the deck for its cards; without it they stop. `forget` clears its history too. */
+/** `moveTo` is the deck for its cards; without it they stop. `forget` clears its history too; `forgetKnown` forgets words learned in it. */
 export async function deleteStudyDeck(req: Request, res: Response): Promise<void> {
   const user = assertReader(req);
-  const { moveTo, lose, forget } = bodyOf(req);
+  const { moveTo, lose, forget, forgetKnown } = bodyOf(req);
   const gone = await deleteDeck(AppDataSource, user.id, deckId(req.params.id), {
     moveTo: moveTo == null ? null : deckId(moveTo),
     lose: lose === true,
     forget: forget === true,
+    forgetKnown: forgetKnown === true,
   });
   if (gone.anki !== null) sweepTrashSoon(AppDataSource);
   await syncStudyVocabulary(AppDataSource, user.id);

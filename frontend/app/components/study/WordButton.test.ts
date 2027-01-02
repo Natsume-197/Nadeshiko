@@ -66,9 +66,14 @@ test('one button says how the word stands and where it is studied', async () => 
   const { page, label } = render();
   expect(label()).toBe('Do you know this word?');
   for (const [info, says] of [
-    [{ state: 'known', manual: true }, 'Known'],
-    [CARD, 'Studying · JLPT N5 · tomorrow'],
-    [{ state: 'new', manual: false, app: 'wanikani' }, 'Studying · WaniKani'],
+    [{ state: 'mastered', manual: true }, 'Mastered'],
+    [{ state: 'mature', manual: false }, 'Mature'],
+    [CARD, 'Learning · JLPT N5 · tomorrow'],
+    [{ state: 'new', manual: false, app: 'wanikani' }, 'New · WaniKani'],
+    [
+      { state: 'suspended', manual: false, card: CARD.card, deck: 'JLPT N5', paused: true },
+      'Suspended · JLPT N5 · suspended',
+    ],
     [{ state: 'ignored', manual: true }, 'Ignored'],
   ] as Array<[WordStateInfo, string]>) {
     wordStates.value = { 1: info };
@@ -102,7 +107,7 @@ test('a word that is studied can be left, or its card seen', async () => {
 test('one that comes with a deck of their Anki leads to its card there, and gets no other here', async () => {
   wordStates.value = { 1: { state: 'learning', manual: false, anki: 'anki:77', deck: 'Mining' } };
   const { button, label, menu } = render();
-  expect(label()).toBe('Studying · Mining');
+  expect(label()).toBe('Learning · Mining');
   await button.trigger('click');
   expect(menu()).toEqual(['I know it', 'Ignore it', 'See its cardMining']);
 });

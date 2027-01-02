@@ -3,9 +3,16 @@ import type { User } from '@app/models';
 import { actOnCards } from '@app/services/study/actions';
 import { listCards } from '@app/services/study/browse';
 import { addCards } from '@app/services/study/cards';
+import { createDeck, deleteDeck } from '@app/services/study/deckChanges';
 import { saveReviews } from '@app/services/study/reviews';
 import { updateStudySettings } from '@app/services/study/settings';
-import { leechesOf, syncStudyVocabulary } from '@app/services/study/vocabulary';
+import {
+  deletedDeckKnownWords,
+  forgetAllDeletedDecksKnown,
+  forgetDeletedDeckKnown,
+  leechesOf,
+  syncStudyVocabulary,
+} from '@app/services/study/vocabulary';
 import {
   loadUserDetailedVocabulary,
   replaceSourceVocabulary,
@@ -42,13 +49,24 @@ beforeEach(async () => {
 });
 
 describe('the vocabulary profile', () => {
-  it('gets each word as new, being learned or known', async () => {
+  it('gets each word as new, young, suspended or mature', async () => {
     await addCards(TestDataSource, reader.id, [{ wordId: KAO.id, reading: 'かお', origin: 'word' }]);
     await saveReviews(TestDataSource, reader.id, [knew(TABERU, now), knew(NOMU, now)]);
     await TestDataSource.query(`UPDATE "StudyCard" SET interval_days = 21 WHERE word_id = $1`, [NOMU.id]);
 
-    expect(await sync()).toMatchObject({ knownIds: [NOMU.id], learningCount: 1, newCount: 1 });
-    expect(await stored()).toEqual({ [KAO.id]: 5, [TABERU.id]: 2, [NOMU.id]: 1 });
+    expect(await sync()).toMatchObject({
+      knownIds: [NOMU.id],
+      matureCount: 1,
+      youngCount: 1,
+      learningCount: 0,
+      newCount: 1,
+    });
+    expect(await stored()).toEqual({ [KAO.id]: 5, [TABERU.id]: 6, [NOMU.id]: 1 });
+
+    // Suspending a mature card moves it to Suspended and excludes it from knownIds.
+    await actOnCards(TestDataSource, reader.id, 'suspend', [keyOf(NOMU)]);
+    expect(await sync()).toMatchObject({ knownIds: [], matureCount: 0, suspendedCount: 1 });
+    expect(await stored()).toEqual({ [KAO.id]: 5, [TABERU.id]: 6, [NOMU.id]: 7 });
   });
 
   it('is not written again while no word changes state, so searches keep their results', async () => {
@@ -85,7 +103,7 @@ describe('the vocabulary profile', () => {
 
     await sync();
 
-    expect(await stored()).toEqual({ [TABERU.id]: 2 });
+    expect(await stored()).toEqual({ [TABERU.id]: 6 });
   });
 
   it('forgets a removed word, and the whole source with the last one', async () => {
@@ -94,7 +112,7 @@ describe('the vocabulary profile', () => {
 
     await actOnCards(TestDataSource, reader.id, 'remove', [keyOf(TABERU)]);
     await sync();
-    expect(await stored()).toEqual({ [NOMU.id]: 2 });
+    expect(await stored()).toEqual({ [NOMU.id]: 6 });
 
     await actOnCards(TestDataSource, reader.id, 'remove', [keyOf(NOMU)]);
     expect(await sync()).toMatchObject({ learningCount: 0 });
@@ -215,5 +233,51 @@ describe('a word the reader says they do not know', () => {
 
     expect(await mark(TABERU, 'UNKNOWN')).toMatchObject({ knownIds: [], learningCount: 0 });
     expect(await stored()).toBeUndefined();
+  });
+});
+
+describe('words kept from deleted decks', () => {
+  it('lists each deleted deck with kept mature words and forgets them individually or all at once', async () => {
+    const deckA = await createDeck(TestDataSource, reader.id, { name: 'Core 2k', settings: {}, sources: [] });
+    const deckB = await createDeck(TestDataSource, reader.id, { name: 'Anime Deck', settings: {}, sources: [] });
+    const liveDeck = await createDeck(TestDataSource, reader.id, { name: 'Active Deck', settings: {}, sources: [] });
+
+    await addCards(TestDataSource, reader.id, [
+      { wordId: TABERU.id, reading: 'たべる', origin: 'word', deckId: deckA },
+    ]);
+    await addCards(TestDataSource, reader.id, [{ wordId: NOMU.id, reading: 'のむ', origin: 'word', deckId: deckB }]);
+    await addCards(TestDataSource, reader.id, [{ wordId: KAO.id, reading: 'かお', origin: 'word', deckId: liveDeck }]);
+    await saveReviews(TestDataSource, reader.id, [
+      knew(TABERU, now - DAY),
+      knew(NOMU, now - DAY),
+      knew(KAO, now - DAY),
+    ]);
+    await firm(TABERU);
+    await firm(NOMU);
+    await firm(KAO);
+
+    await deleteDeck(TestDataSource, reader.id, deckA, { moveTo: null, lose: true });
+    await deleteDeck(TestDataSource, reader.id, deckB, { moveTo: null, lose: true });
+    await sync();
+
+    const listed = await deletedDeckKnownWords(TestDataSource, reader.id);
+    expect(listed.map((d) => ({ id: d.id, name: d.name, words: d.words }))).toEqual([
+      { id: deckB, name: 'Anime Deck', words: 1 },
+      { id: deckA, name: 'Core 2k', words: 1 },
+    ]);
+
+    // Forgetting deckA removes TABERU from knownIds while keeping NOMU (deckB) and KAO (liveDeck).
+    const forgotA = await forgetDeletedDeckKnown(TestDataSource, reader.id, deckA);
+    expect(forgotA.found).toBe(true);
+    expect(forgotA.merged?.knownIds.sort((a, b) => a - b)).toEqual([NOMU.id, KAO.id].sort((a, b) => a - b));
+    expect((await deletedDeckKnownWords(TestDataSource, reader.id)).map((d) => d.id)).toEqual([deckB]);
+
+    // Forgetting an active deck returns found: false.
+    expect((await forgetDeletedDeckKnown(TestDataSource, reader.id, liveDeck)).found).toBe(false);
+
+    // Forgetting all deleted decks clears deckB while leaving liveDeck untouched.
+    await forgetAllDeletedDecksKnown(TestDataSource, reader.id);
+    expect(await sync()).toMatchObject({ knownIds: [KAO.id] });
+    expect(await deletedDeckKnownWords(TestDataSource, reader.id)).toEqual([]);
   });
 });

@@ -194,13 +194,17 @@ export function useStudy() {
    * not in Anki yet would be lost and `lose` does not accept it; and with null when it could not be deleted. */
   async function deleteDeck(
     id: number,
-    how: { moveTo?: number; lose?: boolean; forget?: boolean },
+    how: { moveTo?: number; lose?: boolean; forget?: boolean; forgetKnown?: boolean },
   ): Promise<{ anki: string | null } | 'waiting' | null> {
     let gone: { anki: string | null } | 'waiting' | null = null;
     await change('study:deck-delete-failed', async () => {
       try {
         gone = await studyApi.deleteDeck(id, how);
-        posthog.capture('study_deck_deleted', { moved: how.moveTo !== undefined, forgotten: how.forget === true });
+        posthog.capture('study_deck_deleted', {
+          moved: how.moveTo !== undefined,
+          forgotten: how.forget === true,
+          forgotKnown: how.forgetKnown === true,
+        });
       } catch (error) {
         if (apiErrorStatus(error) !== 409) throw error;
         gone = 'waiting';

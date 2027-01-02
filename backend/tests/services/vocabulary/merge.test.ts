@@ -309,4 +309,40 @@ describe('vocabulary merge rule', () => {
     expect(w200?.source).toBe('anki');
     expect(w200?.contributors.map((c) => c.label ?? c.source)).toEqual(['anki', 'JLPT N5']);
   });
+
+  it('splits mature and mastered counts, tracks young and suspended, and excludes suspended from knownIds', () => {
+    const result = mergeVocabularyProfile({
+      marks: [
+        { wordId: 10, state: VOCAB_STATE.KNOWN, updatedAtMs: 100 },
+        { wordId: 50, state: VOCAB_STATE.IGNORED, updatedAtMs: 100 },
+      ],
+      sources: [
+        {
+          source: 'nadeshiko',
+          wordIds: [20, 30, 40, 60, 70],
+          states: [VOCAB_STATE.KNOWN, VOCAB_STATE.YOUNG, VOCAB_STATE.LEARNING, VOCAB_STATE.NEW, VOCAB_STATE.SUSPENDED],
+          observedAt: [10, 10, 10, 10, 10],
+        },
+        {
+          source: 'jiten',
+          wordIds: [80],
+          states: [VOCAB_STATE.MASTERED],
+          observedAt: [10],
+        },
+      ],
+      wordSets: [{ setId: 1, slug: 'jlpt-n5', state: VOCAB_STATE.KNOWN, wordIds: [90] }],
+      bootstrapWordIds: [],
+    });
+
+    expect(result.knownIds).toEqual([10, 20, 80, 90]);
+    expect(result.knownCount).toBe(4);
+    expect(result.matureCount).toBe(1);
+    expect(result.masteredCount).toBe(3);
+    expect(result.youngCount).toBe(1);
+    expect(result.learningCount).toBe(1);
+    expect(result.newCount).toBe(1);
+    expect(result.suspendedCount).toBe(1);
+    expect(result.ignoredCount).toBe(1);
+    expect(result.knownIds).not.toContain(70);
+  });
 });

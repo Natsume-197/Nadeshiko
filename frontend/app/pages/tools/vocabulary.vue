@@ -35,7 +35,13 @@ import VocabularyPreferences from '~/components/user/VocabularyPreferences.vue';
 import AdminUiBadge from '~/components/admin/ui/Badge.vue';
 import AdminUiEmpty from '~/components/admin/ui/Empty.vue';
 import SearchDropdownContainer from '~/components/search/dropdown/DropdownContainer.vue';
-import { useVocabulary, type VocabStateName, type WordSetItem, type WordStateInfo } from '~/composables/useVocabulary';
+import {
+  useVocabulary,
+  type DeletedDeckKnown,
+  type VocabStateName,
+  type WordSetItem,
+  type WordStateInfo,
+} from '~/composables/useVocabulary';
 import type { AnkiCardsQuery } from '@brigadasos/nadeshiko-shared/ankiAddon';
 import { knowledgeOf, START_LEVELS, type StartAnswer } from '@brigadasos/nadeshiko-shared/startLevels';
 import { ankiSearch, readAnkiSearch } from '~/utils/ankiSearch';
@@ -79,6 +85,7 @@ const {
   saveAlias,
   dismissNonWordUnmatched,
   clearSource,
+  forgetDeletedDeck,
   resetAll,
 } = useVocabulary();
 
@@ -151,11 +158,11 @@ const showOnboarding = computed(() => activeTab.value === 'words' && Boolean(ove
 
 const studyingCount = computed(() => {
   const counts = overview.value?.counts;
-  return counts ? counts.learning + (counts.new ?? 0) : 0;
+  return counts ? (counts.young ?? 0) + counts.learning + (counts.new ?? 0) : 0;
 });
 const totalWordsCount = computed(() => {
   const counts = overview.value?.counts;
-  return counts ? counts.known + studyingCount.value + counts.ignored : 0;
+  return counts ? counts.known + studyingCount.value + (counts.suspended ?? 0) + counts.ignored : 0;
 });
 
 const totalUnmatched = computed(() =>
@@ -1042,6 +1049,24 @@ function confirmClearSource(
   };
 }
 
+const deletedDecks = computed(() => overview.value?.deletedDecks ?? []);
+
+function confirmForgetDeletedDeck(deck: DeletedDeckKnown) {
+  pendingConfirm.value = {
+    title: t('vocabulary.deletedDecks.confirmTitle', { name: deck.name }),
+    description: t('vocabulary.deletedDecks.confirmDesc', { count: formatNumber(deck.words) }),
+    confirmLabel: t('vocabulary.deletedDecks.forget'),
+    onConfirm: async () => {
+      banner.value = null;
+      const ok = await forgetDeletedDeck(deck.id);
+      if (ok) {
+        if (activeTab.value === 'words') void loadMyWords();
+        banner.value = { kind: 'ok', text: t('vocabulary.deletedDecks.forgotSummary', { name: deck.name }) };
+      }
+    },
+  };
+}
+
 function jumpToManualWords() {
   browseSource.value = 'manual';
   browseState.value = 'all';
@@ -1080,8 +1105,22 @@ const sourcesOf = ({ sources, source, sourceLabel, state }: UserVocabWord): Word
   sources?.length ? sources : [{ source, label: sourceLabel ?? undefined, state }];
 
 const PAGE_SIZE = 20;
-/** The lists by state. What is studied was two of them once, and old links ask for either. */
+/** The lists for export. */
 const LISTS = ['all', 'known', 'studying', 'ignored'] as const;
+const BROWSE_STATES = [
+  'all',
+  'known',
+  'mature',
+  'mastered',
+  'young',
+  'learning',
+  'new',
+  'suspended',
+  'ignored',
+  'studying',
+  'leeches',
+] as const;
+type BrowseState = (typeof BROWSE_STATES)[number];
 const exportLists = computed(() =>
   LISTS.map((value) => ({
     value,
@@ -1102,8 +1141,11 @@ const exportFiles = computed(() =>
   })),
 );
 type WordList = (typeof LISTS)[number];
-const listAsked = standingOf(route.query.state as VocabStateName);
-const browseState = ref<WordList | 'leeches'>(LISTS.find((list) => list === listAsked) ?? 'all');
+const rawQueryState = typeof route.query.state === 'string' ? route.query.state : '';
+const initialBrowseState = (BROWSE_STATES as readonly string[]).includes(rawQueryState)
+  ? (rawQueryState as BrowseState)
+  : 'all';
+const browseState = ref<BrowseState>(initialBrowseState);
 const browseSource = ref<string>('all');
 const browseQuery = ref(typeof route.query.q === 'string' ? route.query.q : '');
 watch(() => route.query.q, q => {
@@ -1120,13 +1162,19 @@ watch(() => route.query.add,handleStudioAction);
 const browseSort = ref<'default' | 'word:asc' | 'word:desc' | 'meaning:asc' | 'meaning:desc'>('default');
 const currentPage = ref(1);
 
-/** The lists of words there are, each in the colour that it has in the study pages. */
+/** The unified 7 states, matching Learn's colours and counts. */
 const states = computed(() => {
   const counts = overview.value?.counts;
+  const mature = counts?.mature ?? 0;
+  const mastered = counts?.mastered ?? Math.max(0, (counts?.known ?? 0) - mature);
   return [
     { value: 'all' as const, label: t('vocabulary.wordsTable.allWords'), count: totalWordsCount.value },
-    { value: 'known' as const, label: t('vocabulary.counts.known'), count: counts?.known ?? 0, colour: 'var(--study-mature)' },
-    { value: 'studying' as const, label: t('vocabulary.counts.studying'), count: studyingCount.value, colour: 'var(--study-young)' },
+    { value: 'mature' as const, label: t('vocabulary.counts.mature'), count: mature, colour: 'var(--study-mature)' },
+    { value: 'mastered' as const, label: t('vocabulary.counts.mastered'), count: mastered, colour: 'var(--study-known)' },
+    { value: 'young' as const, label: t('vocabulary.counts.young'), count: counts?.young ?? 0, colour: 'var(--study-young)' },
+    { value: 'learning' as const, label: t('vocabulary.counts.learning'), count: counts?.learning ?? 0, colour: 'var(--study-learn)' },
+    { value: 'new' as const, label: t('vocabulary.counts.new'), count: counts?.new ?? 0, colour: 'var(--study-new)' },
+    { value: 'suspended' as const, label: t('vocabulary.counts.suspended'), count: counts?.suspended ?? 0, colour: 'var(--ink-faint)' },
     { value: 'ignored' as const, label: t('vocabulary.counts.ignored'), count: counts?.ignored ?? 0, colour: 'var(--ink-faint)' },
     ...((counts?.leeches ?? 0) > 0 || browseState.value === 'leeches'
       ? [{ value: 'leeches' as const, label: t('vocabulary.wordsTable.leeches'), count: counts?.leeches ?? 0, colour: 'var(--study-learn)' }]
@@ -1780,7 +1828,7 @@ onMounted(async () => {
           <!-- What can be done with the words that are picked. -->
           <div v-if="selectedWordIds.length > 0" class="vocabulary-picked">
             <span>{{ t('vocabulary.wordsTable.selectedCount', { n: formatNumber(selectedWordIds.length) }) }}</span>
-            <button type="button" :disabled="working" class="nd-btn nd-study-btn" @click="applyBulkState('known')">{{ t('vocabulary.counts.known') }}</button>
+            <button type="button" :disabled="working" class="nd-btn nd-study-btn" @click="applyBulkState('known')">{{ t('vocabulary.counts.mastered') }}</button>
             <button type="button" :disabled="working" class="nd-btn nd-study-btn" @click="applyBulkState('ignored')">{{ t('vocabulary.counts.ignored') }}</button>
             <button type="button" :disabled="working" class="nd-btn nd-study-btn" @click="applyBulkState('unknown')">{{ t('vocabulary.wordsTable.notKnown') }}</button>
             <button type="button" class="vocabulary-picked__clear" @click="selectedWordIds = []">{{ t('vocabulary.wordsTable.clearSelection') }}</button>
@@ -2186,6 +2234,32 @@ onMounted(async () => {
           <p class="mt-3 text-[13px] text-ink-muted leading-relaxed">
             {{ t('vocabulary.overview.nexusHint') }}
           </p>
+
+          <StudyGroup
+            v-if="deletedDecks.length > 0"
+            page
+            :title="t('vocabulary.deletedDecks.title')"
+            class="mt-5"
+            data-testid="vocabulary-deleted-decks"
+          >
+            <StudyLine
+              v-for="deck in deletedDecks"
+              :key="deck.id"
+              :name="deck.name"
+              :about="t('vocabulary.deletedDecks.wordsKept', { count: formatNumber(deck.words) })"
+            >
+              <button
+                type="button"
+                :disabled="working"
+                :data-testid="`forget-deleted-deck-${deck.id}`"
+                class="nd-btn nd-study-btn shrink-0 text-ink-muted hover:text-red-400"
+                @click="confirmForgetDeletedDeck(deck)"
+              >
+                <UiBaseIcon :path="mdiDeleteOutline" size="15" />
+                {{ t('vocabulary.deletedDecks.forget') }}
+              </button>
+            </StudyLine>
+          </StudyGroup>
 
           <StudyGroup v-if="hasProfile" page :title="t('vocabulary.exportModal.title')" class="mt-5">
             <StudyLine class="export-lists" :name="t('vocabulary.export.filterLabel')" :about="t('vocabulary.export.filterDesc')">

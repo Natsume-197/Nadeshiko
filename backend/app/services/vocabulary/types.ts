@@ -4,12 +4,22 @@ export const VOCAB_STATE = {
   LEARNING: 2,
   UNKNOWN: 3,
   IGNORED: 4,
-  /** On an Anki card the reader has not reviewed yet (mined or added, never studied). Counts as unknown in i+N. */
+  /** On an Anki/Learn card the reader has not reviewed yet. Counts as unknown in i+N. */
   NEW: 5,
+  /** Reviewed SRS card with an interval under the mature threshold (21 days). Counts as unknown in i+N. */
+  YOUNG: 6,
+  /** Suspended SRS card. Counts as unknown in i+N (only Mature + Mastered count as known). */
+  SUSPENDED: 7,
+  /** Explicitly mastered / "never forget" word from an external SRS import. Counts as known in i+N. */
+  MASTERED: 8,
 } as const;
 
 export type VocabStateCode = (typeof VOCAB_STATE)[keyof typeof VOCAB_STATE];
-export type VocabStateName = 'known' | 'learning' | 'unknown' | 'ignored' | 'new';
+export type VocabStateName = 'known' | 'learning' | 'unknown' | 'ignored' | 'new' | 'young' | 'suspended' | 'mastered';
+
+/** The unified display state shared by My Vocabulary, Learn, search, media, and dictionary badges. */
+export type UnifiedVocabState =
+  'mature' | 'mastered' | 'young' | 'learning' | 'new' | 'suspended' | 'ignored' | 'unknown' | 'covered';
 
 export const VOCAB_STATE_TO_NAME: Readonly<Record<VocabStateCode, VocabStateName>> = {
   [VOCAB_STATE.KNOWN]: 'known',
@@ -17,6 +27,9 @@ export const VOCAB_STATE_TO_NAME: Readonly<Record<VocabStateCode, VocabStateName
   [VOCAB_STATE.UNKNOWN]: 'unknown',
   [VOCAB_STATE.IGNORED]: 'ignored',
   [VOCAB_STATE.NEW]: 'new',
+  [VOCAB_STATE.YOUNG]: 'young',
+  [VOCAB_STATE.SUSPENDED]: 'suspended',
+  [VOCAB_STATE.MASTERED]: 'mastered',
 };
 
 export const NAME_TO_VOCAB_STATE: Readonly<Record<VocabStateName, VocabStateCode>> = {
@@ -25,10 +38,48 @@ export const NAME_TO_VOCAB_STATE: Readonly<Record<VocabStateName, VocabStateCode
   unknown: VOCAB_STATE.UNKNOWN,
   ignored: VOCAB_STATE.IGNORED,
   new: VOCAB_STATE.NEW,
+  young: VOCAB_STATE.YOUNG,
+  suspended: VOCAB_STATE.SUSPENDED,
+  mastered: VOCAB_STATE.MASTERED,
 };
 
 export type VocabSourceName =
   'manual' | 'word_set' | 'frequency' | 'nadeshiko' | 'anki' | 'jiten' | 'jpdb' | 'wanikani' | 'text' | 'export';
+
+/** Sources whose `KNOWN` observations represent SRS maturity (`mature`) rather than manual/list mastery (`mastered`). */
+export const SRS_VOCAB_SOURCES: ReadonlySet<VocabSourceName> = new Set([
+  'nadeshiko',
+  'anki',
+  'jiten',
+  'jpdb',
+  'wanikani',
+]);
+
+/** Maps a stored `(state, source)` pair to its unified display state. */
+export function unifiedStateOf(state: VocabStateCode, source: VocabSourceName): Exclude<UnifiedVocabState, 'covered'> {
+  switch (state) {
+    case VOCAB_STATE.MASTERED:
+      return 'mastered';
+    case VOCAB_STATE.KNOWN:
+      return SRS_VOCAB_SOURCES.has(source) ? 'mature' : 'mastered';
+    case VOCAB_STATE.YOUNG:
+      return 'young';
+    case VOCAB_STATE.LEARNING:
+      return 'learning';
+    case VOCAB_STATE.NEW:
+      return 'new';
+    case VOCAB_STATE.SUSPENDED:
+      return 'suspended';
+    case VOCAB_STATE.IGNORED:
+      return 'ignored';
+    default:
+      return 'unknown';
+  }
+}
+
+/** Whether a stored state counts as known for comprehension / coverage (`mature` or `mastered`). */
+export const isKnownState = (state: VocabStateCode): boolean =>
+  state === VOCAB_STATE.KNOWN || state === VOCAB_STATE.MASTERED;
 
 export type WordSetStateCode = typeof VOCAB_STATE.KNOWN | typeof VOCAB_STATE.IGNORED;
 
@@ -66,23 +117,32 @@ export interface SubscribedWordSetInput {
 
 export interface WordSourceContributor {
   source: VocabSourceName;
-  state: VocabStateName;
+  state: UnifiedVocabState | VocabStateName;
   label?: string;
   wordSetSlug?: string;
 }
 
 export interface MergedVocabularyProfile {
-  /** Distinct sorted JMdict word ids confirmed known. */
+  /** Distinct sorted JMdict word ids confirmed known (`mature` + `mastered`). */
   knownIds: number[];
   /** Distinct sorted JMdict word ids explicitly ignored (excluded from sentence counts). */
   ignoredIds: number[];
   /** Distinct sorted ids of words with no state of their own that the reader knows through their base (お約束
    * through 約束). Searches count them as known; counts and lists do not. */
   coveredIds: number[];
-  /** Distinct words currently in `learning` state (counted as unknown in i+N, shown distinctly on the card). */
+  /** Distinct words currently in `mature` state (known via SRS). */
+  matureCount: number;
+  /** Distinct words currently in `mastered` state (manual marks, word sets, frequency, lists, never-forget). */
+  masteredCount: number;
+  /** Distinct words in `young` state (reviewed SRS card < 21d interval). */
+  youngCount: number;
+  /** Distinct words currently in `learning` state (counted as unknown in i+N). */
   learningCount: number;
-  /** Distinct words in `new` state (on an unreviewed Anki card); unknown for i+N. */
+  /** Distinct words in `new` state (on an unreviewed card); unknown for i+N. */
   newCount: number;
+  /** Distinct words in `suspended` state (paused SRS card); unknown for i+N. */
+  suspendedCount: number;
+  /** Total known words (`matureCount + masteredCount`). */
   knownCount: number;
   ignoredCount: number;
 }

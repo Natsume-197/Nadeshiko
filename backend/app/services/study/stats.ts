@@ -491,14 +491,14 @@ export async function wordsKnown(
     db.query(
       `SELECT word_id, count(*)::int AS cards FROM "StudyCard"
         WHERE id IN (${cardsIn(only)}) AND kind = 0 AND state = 2 AND interval_days >= $2 AND removed_at IS NULL
-          AND id NOT IN (${CARDS_IN_ANKI})
+          AND suspended_at IS NULL AND id NOT IN (${CARDS_IN_ANKI})
         GROUP BY word_id`,
       [userId, KNOWN_INTERVAL_DAYS],
     ),
     db.query(
       `SELECT count(*)::int AS words FROM "AnkiDeck" d JOIN "AnkiEntry" e ON e.deck_id = d.id
         WHERE d.user_id = $1 AND d.history IS NOT NULL AND main AND state = 2 AND interval_days >= $2
-          AND ${only ? `d.id = ${only.anki}` : 'TRUE'}`,
+          AND NOT e.suspended AND ${only ? `d.id = ${only.anki}` : 'TRUE'}`,
       [userId, KNOWN_INTERVAL_DAYS],
     ),
     db.query(
@@ -507,7 +507,8 @@ export async function wordsKnown(
          FROM (SELECT card_id, reviewed_at, forgotten_at, interval >= $4 AS known, lag(interval >= $4, 1, false) OVER
                         (PARTITION BY card_id ORDER BY reviewed_at, client_id) AS before
                  FROM (${historySql(only)}) history) answer
-         JOIN "StudyCard" card ON card.id = answer.card_id AND card.user_id = $1 AND card.kind = 0 AND card.removed_at IS NULL
+         JOIN "StudyCard" card ON card.id = answer.card_id AND card.user_id = $1 AND card.kind = 0
+          AND card.removed_at IS NULL AND card.suspended_at IS NULL
         WHERE known <> before AND reviewed_at >= $2 AND forgotten_at IS NULL AND card.id NOT IN (${CARDS_IN_ANKI})
         GROUP BY 1, 2`,
       [userId, starts[0], starts, KNOWN_INTERVAL_DAYS],

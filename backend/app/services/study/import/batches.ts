@@ -64,11 +64,15 @@ export type FilledCard = [
   noteBefore?: string | null,
 ];
 
+/** A manual vocabulary mark cleared when an active card for the same word was imported. */
+export type MarkMove = [wordId: number, state: number, updatedAt: string];
+
 /** `StudyBatch.before` of an import, from the moment it begins to bring cards in: what taking it back needs. */
 export interface ImportBefore {
   settings?: SettingsMove;
   cards?: FilledCard[];
   words?: WordMove[];
+  marks?: MarkMove[];
   /** The decks it made. */
   decks?: number[];
   left?: LeftDeck;

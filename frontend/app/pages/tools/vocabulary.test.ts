@@ -99,6 +99,7 @@ const importFromAnkiConnect = vi.fn();
 const saveAlias = vi.fn();
 const dismissNonWordUnmatched = vi.fn();
 const clearSource = vi.fn();
+const forgetDeletedDeck = vi.fn();
 const resetAll = vi.fn();
 
 vi.mock('~/composables/useVocabulary', () => ({
@@ -130,6 +131,7 @@ vi.mock('~/composables/useVocabulary', () => ({
     saveAlias,
     dismissNonWordUnmatched,
     clearSource,
+    forgetDeletedDeck,
     resetAll,
   }),
 }));
@@ -422,8 +424,8 @@ describe('the list of words', () => {
     const page = mountPage();
     await flushPromises();
     const [cat, dog] = page.findAll('tbody tr');
-    expect(cat?.get('[data-testid="word-state-button"]').text()).toContain('vocabulary.wordState.known');
-    expect(dog?.get('[data-testid="word-state-button"]').text()).toBe('vocabulary.wordState.studyingJLPT N5');
+    expect(cat?.get('[data-testid="word-state-button"]').text()).toContain('vocabulary.wordState.mastered');
+    expect(dog?.get('[data-testid="word-state-button"]').text()).toBe('vocabulary.wordState.learningJLPT N5');
     await dog?.get('[data-testid="word-menu-stop"]').trigger('click');
     expect(choose).toHaveBeenCalledWith(
       'stop',
@@ -468,13 +470,13 @@ describe('the list of words', () => {
     page.unmount();
   });
 
-  test('has what is studied in one, and says of many words at once that they are not known', async () => {
+  test('filters by unified states, and says of many words at once that they are not known', async () => {
     markWordsBulk.mockResolvedValueOnce(true);
     const page = mountPage();
     await flushPromises();
-    await button(page, 'vocabulary.counts.studying30')?.trigger('click');
+    await button(page, 'vocabulary.counts.learning30')?.trigger('click');
     await flushPromises();
-    expect(lists().at(-1)).toContain('state=studying');
+    expect(lists().at(-1)).toContain('state=learning');
     await page.get('tbody input[type="checkbox"]').setValue(true);
     await button(page, 'vocabulary.wordsTable.notKnown')?.trigger('click');
     await flushPromises();
@@ -497,7 +499,7 @@ describe('the list of words', () => {
     expect(loadWordStates).toHaveBeenCalledWith([3, 4]);
     const [first, second] = page.findAll('[data-testid="word-search-state"]');
     expect(first?.get('[data-testid="word-state-button"]').text()).toContain('vocabulary.wordState.unknown');
-    expect(second?.get('[data-testid="word-state-button"]').text()).toContain('vocabulary.wordState.studying');
+    expect(second?.get('[data-testid="word-state-button"]').text()).toContain('vocabulary.wordState.learning');
     await first?.get('[data-testid="word-menu-study"]').trigger('click');
     expect(choose).toHaveBeenCalledWith(
       'study',
@@ -531,8 +533,8 @@ describe('the list of words', () => {
     await flushPromises();
     expect(loadWordStates).toHaveBeenCalledWith([6, 7]);
     const [kept, studying] = page.findAll('[data-testid="word-set-state"]');
-    expect(kept?.get('[data-testid="word-state-button"]').text()).toContain('vocabulary.wordState.known');
-    expect(studying?.get('[data-testid="word-state-button"]').text()).toBe('vocabulary.wordState.studyingJLPT N5');
+    expect(kept?.get('[data-testid="word-state-button"]').text()).toContain('vocabulary.wordState.mastered');
+    expect(studying?.get('[data-testid="word-state-button"]').text()).toBe('vocabulary.wordState.learningJLPT N5');
     await studying?.get('[data-testid="word-menu-know"]').trigger('click');
     expect(choose).toHaveBeenCalledWith(
       'know',
@@ -544,15 +546,18 @@ describe('the list of words', () => {
   });
 });
 
-test.each(['learning', 'new', 'studying'])('opens the search and the words %s in the first request', async (state) => {
-  route.query = { q: '鼓動', state };
-  const page = mountPage();
-  await flushPromises();
-  const params = new URL(fetchMock.mock.calls[0]![0], 'https://example.org').searchParams;
-  expect(params.get('q')).toBe('鼓動');
-  expect(params.get('state')).toBe('studying');
-  page.unmount();
-});
+test.each(['learning', 'new', 'studying', 'mature', 'mastered', 'young', 'suspended'])(
+  'opens the search and the words %s in the first request',
+  async (state) => {
+    route.query = { q: '鼓動', state };
+    const page = mountPage();
+    await flushPromises();
+    const params = new URL(fetchMock.mock.calls[0]![0], 'https://example.org').searchParams;
+    expect(params.get('q')).toBe('鼓動');
+    expect(params.get('state')).toBe(state);
+    page.unmount();
+  },
+);
 
 test('opens the add words dialog from Studio and consumes the action', async () => {
   route.query = { add: '1' };
@@ -1077,5 +1082,30 @@ describe('what they say that they know', () => {
     const page = mountPage();
     await flushPromises();
     expect(page.text()).toContain(`vocabulary.recommendedSets.desc${names}vocabulary`);
+  });
+
+  test('lists each deleted deck with kept words in Sources and forgets one after confirmation', async () => {
+    route.query = { tab: 'sources' };
+    forgetDeletedDeck.mockResolvedValue(true);
+    overview.value = makeOverview({
+      deletedDecks: [
+        { id: 12, name: 'Core 2k', words: 420, removedAt: '2026-12-01T00:00:00Z' },
+        { id: 15, name: 'Anime Deck', words: 85, removedAt: '2026-12-02T00:00:00Z' },
+      ],
+    });
+    const page = mountPage();
+    await flushPromises();
+
+    const section = page.get('[data-testid="vocabulary-deleted-decks"]');
+    expect(section.text()).toContain('Core 2k');
+    expect(section.text()).toContain('Anime Deck');
+
+    await page.get('[data-testid="forget-deleted-deck-12"]').trigger('click');
+    await flushPromises();
+    const modal = page.findComponent({ name: 'CommonConfirmModal' });
+    expect(modal.props('title') ?? modal.attributes('title')).toBe('vocabulary.deletedDecks.confirmTitle');
+    modal.vm.$emit('confirm');
+    await flushPromises();
+    expect(forgetDeletedDeck).toHaveBeenCalledWith(12);
   });
 });

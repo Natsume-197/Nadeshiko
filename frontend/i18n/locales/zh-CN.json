@@ -3565,6 +3565,12 @@
     },
     "counts": {
       "known": "已知",
+      "mature": "已熟练",
+      "mastered": "已掌握",
+      "young": "欠熟练",
+      "learning": "学习中",
+      "new": "未学习",
+      "suspended": "已暂停",
       "studying": "学习中",
       "ignored": "已忽略"
     },
@@ -3745,7 +3751,13 @@
     "wordState": {
       "unknown": "生词",
       "known": "已知",
+      "mature": "已熟练",
+      "mastered": "已掌握",
       "covered": "已知（相关形式）",
+      "young": "欠熟练",
+      "learning": "学习中",
+      "new": "未学习",
+      "suspended": "已暂停",
       "studying": "学习中",
       "ignored": "已忽略"
     },
@@ -3805,6 +3817,14 @@
       "clearedSummary": "Cleared {source}.",
       "syncNow": "Sync",
       "reviewHere": "在这里复习"
+    },
+    "deletedDecks": {
+      "title": "从已删除牌组保留的词汇",
+      "wordsKept": "保留了 {count} 个成熟词汇",
+      "forget": "忘记",
+      "confirmTitle": "忘记来自「{name}」的词汇？",
+      "confirmDesc": "从此已删除牌组保留的 {count} 个词汇将不再计为已知，除非其他有效牌组或来源包含它们。",
+      "forgotSummary": "已忘记来自「{name}」的保留词汇。"
     },
     "importSummaryJpdb": "Imported {matched} words from JPDB ({unmatched} unmatched).",
     "importSummaryWaniKani": "Imported {matched} words from WaniKani ({unmatched} unmatched)."
@@ -4964,12 +4984,12 @@
         "due": "今天到期",
         "young": "欠熟练",
         "mature": "已熟练",
-        "known": "原本就认识"
+        "known": "已掌握"
       },
       "standing": {
         "new": "未学习",
         "learning": "学习中",
-        "known": "原本就认识",
+        "known": "已掌握",
         "paused": "已暂停",
         "removed": "已删除",
         "next": "未开始",
@@ -5335,6 +5355,7 @@
         "notes": "其中 {count} 个带有笔记，会和答案一起显示。 | 其中 {count} 个带有笔记，会和答案一起显示。",
         "vocabulary": "另有 {count} 个你已掌握或忽略的单词，会加入{vocabulary}，不生成卡片。 | 另有 {count} 个你已掌握或忽略的单词，会加入{vocabulary}，不生成卡片。",
         "paused": "{count} 个保持原来的暂停状态。 | {count} 个保持原来的暂停状态。",
+        "unmarked": "你曾标记为已掌握的 {count} 个单词将回到复习中。 | 你曾标记为已掌握的 {count} 个单词将回到复习中。",
         "due": "今天有 {count} 个等你复习。 | 今天有 {count} 个等你复习。",
         "many": "不必今天全部完成：导入后可以分摊到几天。",
         "none": "没有可以导入的单词。",
@@ -5546,6 +5567,8 @@
       "stopAbout": "这些单词会被忘记；如果其他牌组里有，会从头开始。你已掌握的仍算已掌握。",
       "forget": "同时清除它的历史记录",
       "forgetAbout": "它的复习会从你的日历和统计中移除",
+      "forgetKnown": "同时忘记在这里学过的单词",
+      "forgetKnownAbout": "已熟练的单词不再计为已知，方便从头开始",
       "didDelete": "已删除 {name}"
     },
     "strip": {
@@ -5628,7 +5651,7 @@
       "wordsOf": "{all} 个单词中的 {count} 个",
       "mature": "已熟练 {count}",
       "young": "欠熟练 {count}",
-      "known": "原本就认识 {count}",
+      "known": "已掌握 {count}",
       "out": "已排除 {count}",
       "toGo": "还剩 {count}",
       "move": "移动 {name}，第 {number} 个，共 {count} 个",

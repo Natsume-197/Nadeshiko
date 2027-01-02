@@ -23,6 +23,7 @@ import {
   dismissNonWordUnmatched,
   exportUserVocabulary,
   findSentenceWords,
+  forgetDeletedDeck,
   getVocabularyOverview,
   getVocabularyWordStates,
   lookupVocabularyWordStates,
@@ -83,8 +84,12 @@ const mergedStub = {
   ignoredIds: [],
   coveredIds: [],
   knownCount: 1,
+  matureCount: 0,
+  masteredCount: 1,
+  youngCount: 0,
   learningCount: 0,
   newCount: 0,
+  suspendedCount: 0,
   ignoredCount: 0,
   revision: 3,
 };
@@ -104,6 +109,7 @@ describe('vocabularyController', () => {
 
   function mockOverviewQueries() {
     vi.spyOn(studyVocabulary, 'leechesOf').mockResolvedValue(new Map([[1, 7]]));
+    vi.spyOn(studyVocabulary, 'deletedDeckKnownWords').mockResolvedValue([]);
     const query = vi.spyOn(AppDataSource, 'query');
     query.mockReset();
     query
@@ -184,7 +190,7 @@ describe('vocabularyController', () => {
     query.mockReset();
     query.mockImplementation(async (sql: string) => {
       if (sql.includes('FROM "User" WHERE id')) return [{ vocabulary_revision: 2, frequency_bootstrap_rank: null }];
-      if (sql.includes('known_count, learning_count')) {
+      if (sql.includes('FROM "UserVocabulary" WHERE user_id')) {
         return [{ known_count: 4792, learning_count: 959, ignored_count: 0, revision: 2, updated_at: new Date() }];
       }
       if (sql.includes('FROM dict.frequency f')) return [{ known: 27, total: 1000 }];
@@ -309,7 +315,7 @@ describe('vocabularyController', () => {
     const wordsRes = makeRes();
     await getWordSetWords(makeReq({ params: { setId: '1' }, query: { limit: '10', offset: '0' } }), wordsRes.res);
     expect(wordsRes.state.statusCode).toBe(200);
-    expect((wordsRes.state.body as { words: Array<{ state: string }> }).words[0]?.state).toBe('known');
+    expect((wordsRes.state.body as { words: Array<{ state: string }> }).words[0]?.state).toBe('mastered');
 
     const badSub = makeRes();
     await updateWordSetSubscription(makeReq({ params: { setId: '1' }, body: { state: 'bad' } }), badSub.res);
@@ -371,6 +377,8 @@ describe('vocabularyController', () => {
     expect(okAlias.state.statusCode).toBe(200);
 
     vi.spyOn(repoSvc, 'clearManualMarks').mockResolvedValueOnce(undefined);
+    vi.spyOn(studyVocabulary, 'forgetAllDeletedDecksKnown').mockResolvedValueOnce(undefined);
+    vi.spyOn(studyVocabulary, 'syncStudyVocabulary').mockResolvedValueOnce(null);
     vi.spyOn(repoSvc, 'recomputeUserVocabulary').mockResolvedValueOnce(mergedStub);
     const resetRes = makeRes();
     await resetUserVocabulary(makeReq(), resetRes.res);
@@ -736,6 +744,22 @@ describe('vocabularyController', () => {
     await deleteVocabularySource(makeReq({ params: { source: 'jpdb' } }), okDel.res);
     expect(okDel.state.statusCode).toBe(200);
 
+    // forgetDeletedDeck (validation + 404 + success)
+    const badDeck = makeRes();
+    await forgetDeletedDeck(makeReq({ params: { deckId: 'abc' } }), badDeck.res);
+    expect(badDeck.state.statusCode).toBe(400);
+
+    vi.spyOn(studyVocabulary, 'forgetDeletedDeckKnown').mockResolvedValueOnce({ found: false, merged: null });
+    const missingDeck = makeRes();
+    await forgetDeletedDeck(makeReq({ params: { deckId: '99' } }), missingDeck.res);
+    expect(missingDeck.state.statusCode).toBe(404);
+
+    vi.spyOn(studyVocabulary, 'forgetDeletedDeckKnown').mockResolvedValueOnce({ found: true, merged: mergedStub });
+    const okDeck = makeRes();
+    await forgetDeletedDeck(makeReq({ params: { deckId: '42' } }), okDeck.res);
+    expect(okDeck.state.statusCode).toBe(200);
+    expect(okDeck.state.body).toMatchObject({ deckId: 42, revision: 3 });
+
     // JPDB & WaniKani upstream 401/500 error branches
     const errFetch = vi
       .spyOn(globalThis, 'fetch')
@@ -817,7 +841,7 @@ describe('getVocabularyWordStates', () => {
     expect(state.statusCode).toBe(200);
     expect(state.body).toEqual({
       states: {
-        1: { state: 'known', manual: false },
+        1: { state: 'mature', manual: false },
         2: { state: 'learning', manual: false, card: '2:たべる:reading', deck: 'Beginner', dueIn: 1 },
         3: { state: 'covered', manual: false, card: '3:のむ:reading', paused: true },
         4: { state: 'unknown', manual: false, anki: 'anki:77', deck: 'Core' },

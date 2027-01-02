@@ -204,6 +204,7 @@ import {
   deleteVocabularySource,
   dismissNonWordUnmatched,
   exportUserVocabulary,
+  forgetDeletedDeck,
   getVocabularyOverview,
   getVocabularyWordStates,
   lookupVocabularyWordStates,
@@ -987,6 +988,13 @@ router.delete(
   setRouteTemplate('/v1/user/vocabulary/sources/:source'),
   requireSessionAuth,
   deleteVocabularySource,
+);
+router.delete(
+  '/v1/user/vocabulary/deleted-decks/:deckId',
+  noCache,
+  setRouteTemplate('/v1/user/vocabulary/deleted-decks/:deckId'),
+  requireSessionAuth,
+  forgetDeletedDeck,
 );
 router.post(
   '/v1/user/vocabulary/aliases',

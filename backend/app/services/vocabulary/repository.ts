@@ -57,8 +57,9 @@ export async function getCachedUserVocabulary(
     return vocabularyProfileCache.set(userId, revision, [], []);
   }
   if (row.covered_ids === null) {
-    // Saved before derivation families existed, or the families were rebuilt since: merge again once.
-    const merged = await recomputeUserVocabulary(dataSource, userId);
+    // Saved before derivation families or unified counts existed: sync study cards and merge again once.
+    const merged =
+      (await syncStudyVocabulary(dataSource, userId)) ?? (await recomputeUserVocabulary(dataSource, userId));
     return (
       vocabularyProfileCache.get(userId, merged.revision) ??
       vocabularyProfileCache.set(userId, merged.revision, merged.knownIds, merged.ignoredIds, merged.coveredIds)
@@ -189,16 +190,20 @@ export async function recomputeUserVocabulary(
     }
 
     await dataSource.query(
-      `INSERT INTO "UserVocabulary" (user_id, known_ids, ignored_ids, covered_ids, known_count, learning_count, ignored_count, revision, new_count, updated_at)
-       VALUES ($1, $2::int[], $3::int[], $8::int[], $4, $5, $6, $7, $9, now())
+      `INSERT INTO "UserVocabulary" (user_id, known_ids, ignored_ids, covered_ids, known_count, mature_count, mastered_count, young_count, learning_count, ignored_count, revision, new_count, suspended_count, updated_at)
+       VALUES ($1, $2::int[], $3::int[], $8::int[], $4, $10, $11, $12, $5, $6, $7, $9, $13, now())
        ON CONFLICT (user_id) DO UPDATE SET
          known_ids = EXCLUDED.known_ids,
          ignored_ids = EXCLUDED.ignored_ids,
          covered_ids = EXCLUDED.covered_ids,
          known_count = EXCLUDED.known_count,
+         mature_count = EXCLUDED.mature_count,
+         mastered_count = EXCLUDED.mastered_count,
+         young_count = EXCLUDED.young_count,
          learning_count = EXCLUDED.learning_count,
          ignored_count = EXCLUDED.ignored_count,
          new_count = EXCLUDED.new_count,
+         suspended_count = EXCLUDED.suspended_count,
          revision = EXCLUDED.revision,
          updated_at = now()`,
       [
@@ -211,6 +216,10 @@ export async function recomputeUserVocabulary(
         nextRevision,
         merged.coveredIds,
         merged.newCount,
+        merged.matureCount,
+        merged.masteredCount,
+        merged.youngCount,
+        merged.suspendedCount,
       ],
     );
 

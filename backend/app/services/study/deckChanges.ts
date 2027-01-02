@@ -175,7 +175,12 @@ export async function deleteDeck(
   dataSource: DataSource,
   userId: number,
   id: number,
-  { moveTo, lose, forget = false }: { moveTo: number | null; lose: boolean; forget?: boolean },
+  {
+    moveTo,
+    lose,
+    forget = false,
+    forgetKnown = false,
+  }: { moveTo: number | null; lose: boolean; forget?: boolean; forgetKnown?: boolean },
 ): Promise<{ anki: string | null }> {
   await assertDeck(dataSource, userId, id);
   if (moveTo === id) throw new InvalidRequestError('Choose another deck for its cards');
@@ -194,9 +199,10 @@ export async function deleteDeck(
       [userId, id, moveTo],
     );
     await db.query(`UPDATE "StudySource" SET removed_at = now() WHERE deck_id = $1 AND removed_at IS NULL`, [id]);
-    await db.query(`UPDATE "StudyDeck" SET removed_at = now(), moved = $2::bigint[] WHERE id = $1`, [
+    await db.query(`UPDATE "StudyDeck" SET removed_at = now(), moved = $2::bigint[], forgot_known = $3 WHERE id = $1`, [
       id,
       moveTo === null ? null : cards.map((card) => card.id),
+      moveTo === null && forgetKnown,
     ]);
   });
   return { anki: linked?.name ?? null };
@@ -216,7 +222,7 @@ export async function restoreDeck(
       [userId, id],
     );
     if (!deck) throw new NotFoundError('Deck not found');
-    await db.query(`UPDATE "StudyDeck" SET removed_at = NULL, moved = NULL WHERE id = $1`, [id]);
+    await db.query(`UPDATE "StudyDeck" SET removed_at = NULL, moved = NULL, forgot_known = false WHERE id = $1`, [id]);
     await db.query(`UPDATE "StudySource" SET removed_at = NULL WHERE deck_id = $1 AND removed_at = $2::timestamptz`, [
       id,
       deck.at,

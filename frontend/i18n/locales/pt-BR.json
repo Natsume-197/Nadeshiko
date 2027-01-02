@@ -3565,6 +3565,12 @@
     },
     "counts": {
       "known": "Conhecidas",
+      "mature": "Maduras",
+      "mastered": "Dominadas",
+      "young": "Recentes",
+      "learning": "Aprendendo",
+      "new": "Novas",
+      "suspended": "Suspensas",
       "studying": "Estudando",
       "ignored": "Ignoradas"
     },
@@ -3745,7 +3751,13 @@
     "wordState": {
       "unknown": "Não conhecida",
       "known": "Conhecida",
+      "mature": "Madura",
+      "mastered": "Dominada",
       "covered": "Conhecida (forma relacionada)",
+      "young": "Recente",
+      "learning": "Aprendendo",
+      "new": "Nova",
+      "suspended": "Suspensa",
       "studying": "Estudando",
       "ignored": "Ignorada"
     },
@@ -3805,6 +3817,14 @@
       "clearedSummary": "Cleared {source}.",
       "syncNow": "Sync",
       "reviewHere": "Revisá-las aqui"
+    },
+    "deletedDecks": {
+      "title": "Palavras mantidas de baralhos excluídos",
+      "wordsKept": "{count} palavras maduras mantidas",
+      "forget": "Esquecer",
+      "confirmTitle": "Esquecer as palavras de {name}?",
+      "confirmDesc": "As {count} palavras mantidas deste baralho excluído deixarão de contar como conhecidas, a menos que outro baralho ativo ou fonte as conheça.",
+      "forgotSummary": "Palavras mantidas de {name} esquecidas."
     },
     "importSummaryJpdb": "Imported {matched} words from JPDB ({unmatched} unmatched).",
     "importSummaryWaniKani": "Imported {matched} words from WaniKani ({unmatched} unmatched)."
@@ -4964,12 +4984,12 @@
         "due": "Para hoje",
         "young": "Recentes",
         "mature": "Maduros",
-        "known": "Já sabia"
+        "known": "Dominados"
       },
       "standing": {
         "new": "Novo",
         "learning": "Aprendendo",
-        "known": "Você já sabia",
+        "known": "Dominado",
         "paused": "Suspenso",
         "removed": "Excluído",
         "next": "Não iniciado",
@@ -5335,6 +5355,7 @@
         "notes": "{count} vem com uma nota, que aparece com a resposta. | {count} vêm com uma nota, que aparece com a resposta.",
         "vocabulary": "Mais {count} que você já sabe ou ignora. Vai para o {vocabulary}, sem cartão. | Mais {count} que você já sabe ou ignora. Vão para o {vocabulary}, sem cartão.",
         "paused": "{count} vem suspensa, como estava. | {count} vêm suspensas, como estavam.",
+        "unmarked": "{count} que você marcou como dominada voltará às suas revisões. | {count} que você marcou como dominadas voltarão às suas revisões.",
         "due": "{count} espera você hoje. | {count} esperam você hoje.",
         "many": "Não precisa fazer todas hoje: quando chegarem, você pode dividi-las em vários dias.",
         "none": "Nenhuma destas palavras pode vir.",
@@ -5546,6 +5567,8 @@
       "stopAbout": "São esquecidas e, se outro baralho as tiver, começam do zero. As que você já sabe continuam como conhecidas.",
       "forget": "Apagar também o histórico dele",
       "forgetAbout": "As revisões dele saem do seu calendário e das suas estatísticas",
+      "forgetKnown": "Esquecer também o que aprendeu aqui",
+      "forgetKnownAbout": "As palavras maduras deixam de contar como conhecidas para recomeçar do zero",
       "didDelete": "{name} excluído"
     },
     "strip": {
@@ -5628,7 +5651,7 @@
       "wordsOf": "{count} de {all} palavra | {count} de {all} palavras",
       "mature": "{count} madura | {count} maduras",
       "young": "{count} recente | {count} recentes",
-      "known": "{count} você já sabia",
+      "known": "{count} dominada | {count} dominadas",
       "out": "{count} descartada | {count} descartadas",
       "toGo": "{count} pela frente",
       "move": "Mover {name}, {number} de {count}",

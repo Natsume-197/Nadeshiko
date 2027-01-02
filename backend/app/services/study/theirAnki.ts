@@ -67,11 +67,15 @@ export const cardsInAnki = (reviewed = false): string => `
 /** With a card as `c`: there is something to show of it. One of no word that was deleted long ago has nothing left. */
 const CAN_BE_SHOWN = '(c.kind <> 4 OR EXISTS (SELECT 1 FROM "StudyCardLook" l WHERE l.card_id = c.id))';
 
+/** With a card as `c`: it went away because its whole deck was deleted (not deleted individually from a live deck). */
+const fromDeletedDeck = (card = 'c'): string =>
+  `(${card}.removed_at IS NOT NULL AND EXISTS (SELECT 1 FROM "StudyDeck" d WHERE d.id = ${card}.deck_id AND d.removed_at IS NOT NULL))`;
+
 /** All that a list of cards can show, with the same columns: the cards of reader `$1`, and the words of the decks of their
  * Anki, also of a paused one, or only `reviewed`. Of a word that is in both, the one that is asked. */
 export const listedCards = (columns: string, reviewed = false): string => `(
   SELECT ${columns}, c.created_at FROM "StudyCard" c
-   WHERE c.user_id = $1 AND (c.removed_at IS NOT NULL OR NOT ${askedInAnki()}) AND ${CAN_BE_SHOWN}
+   WHERE c.user_id = $1 AND (c.removed_at IS NOT NULL OR NOT ${askedInAnki()}) AND NOT ${fromDeletedDeck()} AND ${CAN_BE_SHOWN}
   UNION ALL
   ${cardsInAnki(reviewed)} AND main
      AND NOT EXISTS (SELECT 1 FROM "StudyCard" c
@@ -109,7 +113,7 @@ export const knownMarkCards = (): string => `
            WHERE NOT EXISTS (
                    SELECT 1 FROM "StudyCard" c
                     WHERE c.user_id = $1 AND c.word_id = g.word_id AND c.kind = 0
-                      AND (c.removed_at IS NULL OR c.removed_at >= g.updated_at))
+                      AND (c.removed_at IS NULL OR (c.removed_at >= g.updated_at AND NOT ${fromDeletedDeck('c')})))
              AND NOT EXISTS (
                    SELECT 1 FROM "AnkiDeck" d JOIN "AnkiEntry" e ON e.deck_id = d.id
                     WHERE d.user_id = $1 AND e.word_id = g.word_id AND e.main)
@@ -120,7 +124,7 @@ export const knownMarkCards = (): string => `
 /** Everything SRS browse and card stats show: the reader's cards, their Anki decks, and words they marked as known. */
 export const browseableCards = (columns: string): string => `(
   SELECT ${columns}, c.created_at FROM "StudyCard" c
-   WHERE c.user_id = $1 AND (c.removed_at IS NOT NULL OR NOT ${askedInAnki()}) AND ${CAN_BE_SHOWN}
+   WHERE c.user_id = $1 AND (c.removed_at IS NOT NULL OR NOT ${askedInAnki()}) AND NOT ${fromDeletedDeck()} AND ${CAN_BE_SHOWN}
   UNION ALL
   ${cardsInAnki(false)} AND main
      AND NOT EXISTS (SELECT 1 FROM "StudyCard" c

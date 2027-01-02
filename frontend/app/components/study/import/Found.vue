@@ -41,7 +41,7 @@ const say = (key: string, count: number) =>
   );
 
 const lines = computed(() =>
-  (['looks', 'scenes', 'notes', 'back', 'merged', 'texts', 'vocabulary', 'paused', 'due'] as const).flatMap((what) => {
+  (['looks', 'scenes', 'notes', 'back', 'merged', 'texts', 'vocabulary', 'paused', 'unmarked', 'due'] as const).flatMap((what) => {
     if (isOnlyOurs(found.value, what)) return [];
     const count = found.value?.[what] ?? 0;
     // Without a review that they do not have, there is no history to join to theirs.
