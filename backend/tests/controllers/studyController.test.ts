@@ -44,6 +44,9 @@ import { router } from '@config/routes';
 import { AuthType } from '@app/models/ApiPermission';
 import { tokenAttributionCacheKey } from '@app/services/search/segmentDocument/wordAttribution';
 import { resetStudySourceCaches } from '@app/services/study/sources';
+import { vocabularyProfileCache } from '@app/services/vocabulary/profileCache';
+import { getCachedUserVocabulary } from '@app/services/vocabulary/repository';
+import { VOCAB_STATE } from '@app/services/vocabulary/types';
 import { resetWordSetCache } from '@app/services/vocabulary/wordSets';
 
 setupTestSuite();
@@ -1192,4 +1195,81 @@ it('emptying My Vocabulary leaves the words of the study cards, and nothing else
     reader.id,
   ]);
   expect(left).toEqual([{ source: 'nadeshiko', word_ids: [TABERU.id] }]);
+});
+
+describe('a profile that the version before wrote during a deploy, when the migrations were already applied', () => {
+  /** Its own statement, which knows nothing of the newer counts. Returns the revision it leaves. */
+  const writtenBefore = async (known: number[], learning: number): Promise<number> => {
+    const [{ revision }] = await TestDataSource.query(
+      `WITH u AS (
+         UPDATE "User" SET vocabulary_revision = vocabulary_revision + 1 WHERE id = $1 RETURNING vocabulary_revision
+       )
+       SELECT vocabulary_revision AS revision FROM u`,
+      [reader.id],
+    );
+    await TestDataSource.query(
+      `INSERT INTO "UserVocabulary" (user_id, known_ids, ignored_ids, covered_ids, known_count, learning_count,
+                                     ignored_count, revision, new_count, updated_at)
+       VALUES ($1, $2::int[], '{}', '{}', $3, $4, 0, $5, 0, now())
+       ON CONFLICT (user_id) DO UPDATE SET
+         known_ids = EXCLUDED.known_ids,
+         ignored_ids = EXCLUDED.ignored_ids,
+         covered_ids = EXCLUDED.covered_ids,
+         known_count = EXCLUDED.known_count,
+         learning_count = EXCLUDED.learning_count,
+         ignored_count = EXCLUDED.ignored_count,
+         new_count = EXCLUDED.new_count,
+         revision = EXCLUDED.revision,
+         updated_at = now()`,
+      [reader.id, known, known.length, learning, revision],
+    );
+    vocabularyProfileCache.clear();
+    return revision;
+  };
+  const overview = async () => (await request(app).get('/v1/user/vocabulary')).body;
+
+  it('is counted again when they have mature words, and only once', async () => {
+    await TestDataSource.query(
+      `INSERT INTO "UserVocabularySource" (user_id, source, word_ids, states) VALUES ($1, 'jpdb', $2, $3)`,
+      [reader.id, [NOMU.id], [VOCAB_STATE.KNOWN]],
+    );
+    const revision = await writtenBefore([NOMU.id], 0);
+
+    const first = await overview();
+    expect(first.counts).toMatchObject({ known: 1, mature: 1, mastered: 0, young: 0, learning: 0 });
+    expect(first.revision).toBe(revision + 1);
+    expect((await overview()).revision).toBe(revision + 1);
+  });
+
+  it('is counted again when they have only young words, and only once', async () => {
+    await call('post', '/reviews', { reviews: [knew(TABERU, Date.now())] });
+    await call('post', '/finish', {});
+    // For that version a young word was one being learned.
+    await TestDataSource.query(
+      `UPDATE "UserVocabularySource" SET states = $2 WHERE user_id = $1 AND source = 'nadeshiko'`,
+      [reader.id, [VOCAB_STATE.LEARNING]],
+    );
+    await TestDataSource.query(`DELETE FROM "UserVocabulary" WHERE user_id = $1`, [reader.id]);
+    const revision = await writtenBefore([], 1);
+
+    const first = await overview();
+    expect(first.counts).toMatchObject({ known: 0, mature: 0, mastered: 0, young: 1, learning: 0 });
+    expect(first.revision).toBe(revision + 1);
+    expect((await overview()).revision).toBe(revision + 1);
+  });
+
+  it('is merged again for the searches too, and only once', async () => {
+    await TestDataSource.query(
+      `INSERT INTO "UserVocabularySource" (user_id, source, word_ids, states) VALUES ($1, 'jpdb', $2, $3)`,
+      [reader.id, [NOMU.id, KAO.id], [VOCAB_STATE.KNOWN, VOCAB_STATE.SUSPENDED]],
+    );
+    const revision = await writtenBefore([NOMU.id, KAO.id], 0);
+
+    for (let read = 0; read < 2; read++) {
+      const profile = await getCachedUserVocabulary(TestDataSource, reader.id, revision + read);
+      expect(profile.knownIds).toEqual([NOMU.id]);
+      expect(profile.revision).toBe(revision + 1);
+      vocabularyProfileCache.clear();
+    }
+  });
 });

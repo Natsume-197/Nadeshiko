@@ -38,6 +38,7 @@ import {
   setManualMark,
   setManualMarksBulk,
   setWordSetSubscription,
+  STALE_PROFILE_SQL,
 } from '@app/services/vocabulary/repository';
 import { HAS_CARDS, type EffectiveEntry } from '@app/services/vocabulary/merge';
 import { wordsOfSentences } from '@app/services/vocabulary/sentenceWords';
@@ -143,7 +144,7 @@ export async function getVocabularyOverview(req: Request, res: Response): Promis
     >,
     AppDataSource.query(
       `SELECT known_count, mature_count, mastered_count, young_count, learning_count, new_count, suspended_count,
-                ignored_count, covered_ids IS NULL AS needs_recompute, revision, updated_at
+                ignored_count, ${STALE_PROFILE_SQL} AS needs_recompute, revision, updated_at
            FROM "UserVocabulary" WHERE user_id = $1`,
       [userId],
     ) as Promise<

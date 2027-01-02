@@ -25,6 +25,10 @@ import {
 
 const MAX_CAS_RETRIES = 4;
 
+/** Whether a row of `UserVocabulary` has to be merged again: the derivation families or the counts were reset since, or
+ * another version of the app wrote it during a deploy, without the counts that it did not have. */
+export const STALE_PROFILE_SQL = `(covered_ids IS NULL OR counted_revision IS DISTINCT FROM revision)`;
+
 /** A transaction has one connection: queue its queries instead of overlapping them (`pg` deprecates overlap). */
 function serializeQueries(manager: EntityManager): Pick<EntityManager, 'query'> {
   let tail: Promise<unknown> = Promise.resolve();
@@ -46,18 +50,24 @@ export async function getCachedUserVocabulary(
   const hit = vocabularyProfileCache.get(userId, revision);
   if (hit) return hit;
 
-  const rows: Array<{ known_ids: number[]; ignored_ids: number[]; covered_ids: number[] | null; revision: number }> =
-    await dataSource.query(
-      `SELECT known_ids, ignored_ids, covered_ids, revision FROM "UserVocabulary" WHERE user_id = $1`,
-      [userId],
-    );
+  const rows: Array<{
+    known_ids: number[];
+    ignored_ids: number[];
+    covered_ids: number[];
+    revision: number;
+    needs_recompute: boolean;
+  }> = await dataSource.query(
+    `SELECT known_ids, ignored_ids, covered_ids, revision, ${STALE_PROFILE_SQL} AS needs_recompute
+       FROM "UserVocabulary" WHERE user_id = $1`,
+    [userId],
+  );
 
   const row = rows[0];
   if (!row) {
     return vocabularyProfileCache.set(userId, revision, [], []);
   }
-  if (row.covered_ids === null) {
-    // Saved before derivation families or unified counts existed: sync study cards and merge again once.
+  if (row.needs_recompute) {
+    // Sync study cards and merge again, once.
     const merged =
       (await syncStudyVocabulary(dataSource, userId)) ?? (await recomputeUserVocabulary(dataSource, userId));
     return (
@@ -190,8 +200,8 @@ export async function recomputeUserVocabulary(
     }
 
     await dataSource.query(
-      `INSERT INTO "UserVocabulary" (user_id, known_ids, ignored_ids, covered_ids, known_count, mature_count, mastered_count, young_count, learning_count, ignored_count, revision, new_count, suspended_count, updated_at)
-       VALUES ($1, $2::int[], $3::int[], $8::int[], $4, $10, $11, $12, $5, $6, $7, $9, $13, now())
+      `INSERT INTO "UserVocabulary" (user_id, known_ids, ignored_ids, covered_ids, known_count, mature_count, mastered_count, young_count, learning_count, ignored_count, revision, counted_revision, new_count, suspended_count, updated_at)
+       VALUES ($1, $2::int[], $3::int[], $8::int[], $4, $10, $11, $12, $5, $6, $7, $7, $9, $13, now())
        ON CONFLICT (user_id) DO UPDATE SET
          known_ids = EXCLUDED.known_ids,
          ignored_ids = EXCLUDED.ignored_ids,
@@ -205,6 +215,7 @@ export async function recomputeUserVocabulary(
          new_count = EXCLUDED.new_count,
          suspended_count = EXCLUDED.suspended_count,
          revision = EXCLUDED.revision,
+         counted_revision = EXCLUDED.counted_revision,
          updated_at = now()`,
       [
         userId,
