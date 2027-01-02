@@ -57,7 +57,7 @@ Require all of the following before starting a backend:
 - Pre-established network containment for ingress and unintended external egress. `backend/main.ts` calls `server.listen(port)` without a host, so it binds wildcard. Setting `HOST=127.0.0.1` does not isolate it. If containment is unavailable, report launch blocked rather than changing firewall/network configuration as part of this skill.
 - A free port 5000 (`ss -ltnp 'sport = :5000'`), no competing backend process in this checkout, and no other runtime using the fixture database/index. The stable lock below prevents only cooperating runs; process/resource checks are still required.
 
-Backend startup is not read-only: workers create/update queues, schedule jobs, and may process existing work (`backend/config/initializers/workers.ts`). `RUN_MIGRATIONS_ON_BOOT=false` disables boot migrations, not workers. The direct entry point avoids dev-time generation/watch mode and does not invoke setup; there is no bootstrap-disable or worker-disable flag to invent.
+Backend startup is not read-only: workers create/update queues, schedule jobs, and may process existing work (`backend/config/initializers/workers.ts`). It does not apply migrations: with `ENVIRONMENT=local` it starts on whatever schema it finds. The direct entry point avoids dev-time generation/watch mode and does not invoke setup; there is no bootstrap-disable or worker-disable flag to invent.
 
 From the repository root, compute a stable per-checkout lock, carry its absolute path and the private env path into subsequent tool calls, and start this command as a managed background job:
 
@@ -68,7 +68,7 @@ flock -n "$VERIFY_BACKEND_LOCK" \
   env -i PATH="$PATH" HOME="$HOME" \
     ENVIRONMENT=local PORT=5000 BASE_URL=http://127.0.0.1:5000 \
     RELEASE_SHA="$(git rev-parse HEAD)" \
-    RUN_MIGRATIONS_ON_BOOT=false LIFECYCLE_EMAILS_ENABLED=false \
+    LIFECYCLE_EMAILS_ENABLED=false \
     POSTHOG_API_KEY= OTEL_EXPORTER_OTLP_ENDPOINT= \
     POSTGRES_ADMIN_PASSWORD= ELASTICSEARCH_ADMIN_PASSWORD= \
     node --env-file="$VERIFY_BACKEND_ENV" --import tsx main.ts \

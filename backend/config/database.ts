@@ -1,5 +1,5 @@
 import '@config/boot';
-import { DataSource } from 'typeorm';
+import { DataSource, MigrationExecutor } from 'typeorm';
 import { APP_ENTITIES, APP_SUBSCRIBERS } from '@config/schema';
 import { getAppPostgresConfig } from '@config/postgresConfig';
 import { InstrumentedTypeOrmLogger } from '@app/middleware/dbInstrumentation';
@@ -99,14 +99,15 @@ export async function initializeDatabase(): Promise<void> {
   }
 }
 
-export async function runMigrations(): Promise<void> {
-  try {
-    await AppDataSource.runMigrations();
-    logger.info('Database migrations completed successfully');
-  } catch (error) {
-    logger.error(error, 'Database migrations failed');
-    throw error;
-  }
+/** Stops a server whose code is ahead of its database. A deploy applies the migrations before it starts the new version
+ * (`.kamal/hooks/pre-deploy`), so this only finds one that was started in another way. */
+export async function requireCurrentSchema(): Promise<void> {
+  const pending = await new MigrationExecutor(AppDataSource).getPendingMigrations();
+  if (pending.length === 0) return;
+  throw new Error(
+    `The database has ${pending.length} pending migration(s), from ${pending[0]?.name}. ` +
+      'Apply them before starting this version: scripts/remote-db.sh <env> migrate, or kamal deploy, which does it first.',
+  );
 }
 
 export { AppDataSource as connection };

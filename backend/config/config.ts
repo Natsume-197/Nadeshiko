@@ -188,12 +188,6 @@ const envSchema = z.object({
 
   DB_SLOW_QUERY_THRESHOLD_MS: z.coerce.number().int().nonnegative().default(200),
 
-  // When enabled, pending TypeORM migrations run automatically on app boot
-  // (before workers start). Set to "true" in deployed environments so a deploy
-  // applies schema changes; left off for local/test where the schema is managed
-  // explicitly via the db: scripts.
-  RUN_MIGRATIONS_ON_BOOT: booleanString,
-
   LOG_LEVEL: optionalString,
   DB_LOG_LEVEL: optionalString,
 });

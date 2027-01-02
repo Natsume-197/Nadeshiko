@@ -38,6 +38,10 @@ assert!(backend_staging.dig("proxy", "host") == "api-stg.nadeshiko.co", "staging
   assert!(jobs.dig("options", "memory"), "#{name} backend jobs role must set its own memory limit")
   assert!(jobs["cmd"].to_s.include?("bin/similarityWorker.ts"), "#{name} backend jobs role must run the similar-titles worker")
 end
+# A migration longer than `deploy_timeout` would fail the deploy if the server applied it at boot.
+migrations_hook = File.join(ROOT, "backend/.kamal/hooks/pre-deploy")
+assert!(File.executable?(migrations_hook), "backend/.kamal/hooks/pre-deploy must exist and be executable: it applies the migrations")
+assert!(File.read(migrations_hook).match?(/kamal app exec [^\n]*-r jobs --version "\$KAMAL_VERSION"/), "migrations must run on the jobs role with the image being deployed")
 # The site first: kamal-proxy answers with the certificate of the first one when the tunnel names none.
 [[frontend_prod, "production", %w[nadeshiko.co cards.nadeshiko.co]], [frontend_staging, "staging", %w[stg.nadeshiko.co cards-stg.nadeshiko.co]]].each do |frontend, name, hosts|
   assert!(frontend.dig("proxy", "hosts") == hosts, "#{name} frontend hosts must be #{hosts.join(" and ")}, in that order")

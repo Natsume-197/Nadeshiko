@@ -25,7 +25,13 @@ ssh:
 
 # The backend transpiles with tsx on start and took 25-28s to answer /up on the staging host as of 2026-10, against
 # Kamal's 30s default; the October dependency bump pushed it to 30-32s and every deploy failed. 90s leaves headroom.
+# Migrations are not part of it: .kamal/hooks/pre-deploy applies them first. The 38 of 2027-01-01 ran at boot and took
+# it to 89.6s in production, where it takes about 23s.
 deploy_timeout: 90
+
+# Shows in the deploy's log how long each migration took.
+hooks_output:
+  pre-deploy: :verbose
 
 # Set log rotation explicitly: Kamal has limited defaults for the app and none for accessories.
 logging:

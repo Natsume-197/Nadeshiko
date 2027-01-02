@@ -3,6 +3,7 @@ import { AppDataSource } from '@config/database';
 import { cleanupE2ETestUsers, seed, seedE2ETestUsers } from '@db/seeds';
 import { bootstrapPostgresWithOptions } from './dbBootstrap';
 import { ensureDestructiveAllowed } from './destructiveGuard';
+import { withMigrationLock } from './lib/migrations';
 import { reportFatalError } from './reportFatal';
 import { getAppPostgresConfig } from '@config/postgresConfig';
 import { logger } from '@config/log';
@@ -14,7 +15,9 @@ const commandArgs = process.argv.slice(3);
 
 async function migrate(): Promise<void> {
   logger.info('Running pending migrations...');
-  await AppDataSource.runMigrations();
+  await withMigrationLock(AppDataSource, () => AppDataSource.runMigrations(), {
+    say: (message) => logger.info(message),
+  });
   logger.info('Migrations completed');
 }
 

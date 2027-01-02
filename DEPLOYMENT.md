@@ -251,20 +251,39 @@ severs the continuity of every historical usage metric.
 
 ## What happens on a backend deploy (migrations)
 
-The backend applies pending database migrations automatically on boot in the
-deployed environments. This is controlled by the `RUN_MIGRATIONS_ON_BOOT` flag,
-set to `"true"` in `backend/config/deploy.prod.yml` and
-`backend/config/deploy.staging.yml`.
+Pending database migrations are applied before the new version starts, by Kamal's
+`backend/.kamal/hooks/pre-deploy`. It runs on every `kamal deploy` and
+`kamal redeploy`, from GitHub Actions or from a laptop, for staging and
+production alike:
 
-Each deploy starts a fresh container. `main.ts` runs the initializers — database
-connect, pending TypeORM migrations (as the app DB role), then workers — and
-only calls `server.listen()` once they all succeed. A failed migration therefore
-does not produce an unhealthy container: `runInitializers` throws, the shutdown
-initializers roll back what started, and the process exits 1 without ever
-binding a port. kamal-proxy's health check gets connection-refused for the whole
-deploy timeout, the deploy fails, and the previous container keeps serving. Either
-way a bad migration fails the deploy instead of shipping a broken app, but the
-mechanism is process exit, not a health-check response.
+1. Kamal pulls the new image and takes its deploy lock.
+2. The hook runs `npm run db:migrate:deploy` (`bin/migrate.ts`) in a one-off
+   container of the new image, on the `jobs` role. The version in service keeps
+   answering meanwhile.
+3. Kamal starts the new version, waits for `/up` and moves the traffic to it.
+
+So a migration can take as long as the workflow's job allows (60 minutes in
+production, 30 in staging), and `deploy_timeout` only has to fit a normal boot.
+The deploy's log says how long each migration took.
+
+- **The previous version has to work on the new schema.** It serves while the
+  migrations run and until the new one is healthy. Remove a column in a later
+  release than the code that stopped using it.
+- **When a migration fails,** its transaction is undone, the hook fails and the
+  deploy stops there: no container is touched and the previous version keeps
+  serving. The migrations before it stay applied, and the next deploy begins at
+  the one that failed.
+- **A migration with `transaction = false`** (a `CREATE INDEX CONCURRENTLY`) is
+  not undone. If it is cut, Postgres keeps an invalid index with that name, and
+  `IF NOT EXISTS` would take it for a good one: drop it before the next deploy.
+- **Two runs at once** never apply the same migration: whoever applies them holds
+  a Postgres advisory lock, `npm run db:migrate` included.
+- **The server does not apply any.** If it finds pending ones it exits without
+  binding a port and says which, so `kamal app boot` needs them applied by hand
+  first. A rollback skips the hook, since the older version has none pending.
+- **The one-off container has the secrets of the last deploy,** because Kamal
+  uploads the new ones when it starts the new version. `bin/migrate.ts` reads only
+  the Postgres ones for that reason.
 
 This covers applying migrations to an already-provisioned database. Creating a
 brand-new environment (role, database, grants) is still a one-time
