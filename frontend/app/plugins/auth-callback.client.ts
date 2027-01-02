@@ -61,7 +61,7 @@ export default defineNuxtPlugin({
     const fromAnki = route.query[AUTH_GATE_PARAM] === 'anki_addon';
     const isStableCallback = isAuthCallbackPath(route.path);
     const returnTo = isStableCallback ? consumeAuthReturnTo(authReturnToStorage()) : null;
-    const locale = route.path.match(/^\/(en|es|ja|zh|zh-hant|id|pt-BR)(?:\/|$)/)?.[1];
+    const locale = route.path.match(/^\/(en|es|ja|zh|zh-hant|id|pt-BR|ru)(?:\/|$)/)?.[1];
     const fallbackPath = locale ? `/${locale}` : '/en';
 
     // Deferred to `app:mounted` for the router, not for the plugins: the initial

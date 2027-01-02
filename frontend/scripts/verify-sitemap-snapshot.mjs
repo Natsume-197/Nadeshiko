@@ -116,7 +116,7 @@ try {
   assert.equal(redirectResponse.headers.location, '/sitemap_index.xml', '/sitemap.xml');
   const paths = [
     '/sitemap_index.xml',
-    ...['en', 'es', 'zh', 'zh-hant', 'id', 'pt-BR'].map((l) => `/__sitemap__/${l}.xml`),
+    ...['en', 'es', 'zh', 'zh-hant', 'id', 'pt-BR', 'ru'].map((l) => `/__sitemap__/${l}.xml`),
   ];
   for (let round = 0; round < 3; round++)
     for (const path of paths) {
