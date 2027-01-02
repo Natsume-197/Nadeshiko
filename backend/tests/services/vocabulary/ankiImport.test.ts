@@ -180,13 +180,13 @@ describe('vocabulary/ankiImport', () => {
     expect(done).toMatchObject({ status: 'applied', matched: 3, unmatched: 0, skipped: 0 });
     expect(await ankiSource()).toEqual({
       word_ids: [1001, 1002, 1003],
-      states: [VOCAB_STATE.KNOWN, VOCAB_STATE.LEARNING, VOCAB_STATE.NEW],
+      states: [VOCAB_STATE.KNOWN, VOCAB_STATE.YOUNG, VOCAB_STATE.NEW],
     });
     const [profile] = await TestDataSource.query(
-      `SELECT known_count, learning_count, new_count FROM "UserVocabulary" WHERE user_id = $1`,
+      `SELECT known_count, young_count, learning_count, new_count FROM "UserVocabulary" WHERE user_id = $1`,
       [userId],
     );
-    expect(profile).toEqual({ known_count: 1, learning_count: 1, new_count: 1 });
+    expect(profile).toEqual({ known_count: 1, young_count: 1, learning_count: 0, new_count: 1 });
     expect(await chunkCount(first.importId)).toBe(0);
     expect(await getAnkiImportStatus(TestDataSource, userId, first.importId)).toMatchObject({
       status: 'applied',
@@ -259,7 +259,7 @@ describe('vocabulary/ankiImport', () => {
     await runImport([[note(5, '猫', 0, 0), note(6, '魚', 0, 0)]], false);
     expect(await ankiSource()).toEqual({
       word_ids: [1001, 1002, 1004],
-      states: [VOCAB_STATE.KNOWN, VOCAB_STATE.LEARNING, VOCAB_STATE.NEW],
+      states: [VOCAB_STATE.KNOWN, VOCAB_STATE.YOUNG, VOCAB_STATE.NEW],
     });
   });
 

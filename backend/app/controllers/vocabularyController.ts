@@ -808,7 +808,7 @@ export async function resetUserVocabulary(req: Request, res: Response): Promise<
   res.json({
     reset: true,
     revision: merged.revision,
-    counts: { known: merged.knownCount, learning: merged.learningCount, ignored: merged.ignoredCount },
+    counts: vocabCounts(merged),
   });
 }
 
