@@ -22,7 +22,8 @@ async function readerWho(knownIds: number[]) {
     isVerified: true,
   }).save();
   await TestDataSource.query(
-    `INSERT INTO "UserVocabulary" (user_id, known_ids, covered_ids, revision) VALUES ($1, $2, '{}', 1)`,
+    `INSERT INTO "UserVocabulary" (user_id, known_ids, covered_ids, revision, counted_revision)
+     VALUES ($1, $2, '{}', 1, 1)`,
     [user.id, knownIds],
   );
   return { id: user.id, vocabularyRevision: 1 };
